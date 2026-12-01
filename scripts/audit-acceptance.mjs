@@ -30,23 +30,23 @@ const EVIDENCE = [
       'docs/spikes/P2-netease.md', 'docs/spikes/P4-P5-platforms.md',
       'test/providers.test.mjs', 'test/providers-qq.test.mjs', 'test/qq-source.test.mjs', 'docs/spikes/N8-qq-provider-implementation.md', 'test/login-flow.test.mjs',
       'test/playback.test.mjs', 'test/music-account.test.mjs',
-      'test/netease-qr.test.mjs', 'docs/spikes/U6-qr-login-repair.md', 'docs/spikes/P3-real-loop.md',
+      'test/netease-qr.test.mjs', 'docs/spikes/U6-qr-login-repair.md', 'docs/spikes/P3-real-loop.md', 'docs/releases/0.2.0.md',
     ],
     tests: [
       { file: 'test/providers.test.mjs', name: 'the NetEase adapter passes the shared provider contract' },
       { file: 'test/providers-qq.test.mjs', name: 'the QQ adapter passes the same shared contract checks as NetEase' },
       { file: 'test/music-account.test.mjs', name: 'one Core accepts one QR and keeps library, likes and history separate across same-platform account switches' },
     ],
-    unverified: '网易云 P3 通过。QQ 隔离实包已验二维码与单扫码约束，真实账号的导入、播放和恢复仍待验',
+    unverified: '网易云 P3 通过。QQ 0.2.0 实机已验扫码、导入、整曲播放和重启恢复，真实端搜索与同平台不同账号的个人记录隔离待现场验证',
   },
   {
     id: 'A02', claim: '可导入目标数量；数量不足、收藏/歌单降级和空结果均如实展示',
     status: 'offline-passed',
-    files: ['docs/spikes/T1-environment.md', 'docs/spikes/P3-real-loop.md', 'docs/spikes/N4-environment-profile.md', 'test/taste.test.mjs', 'test/core-host.test.mjs'],
+    files: ['docs/spikes/T1-environment.md', 'docs/spikes/P3-real-loop.md', 'docs/spikes/N4-environment-profile.md', 'test/taste.test.mjs', 'test/core-host.test.mjs', 'docs/releases/0.2.0.md'],
     tests: [
       { file: 'test/taste.test.mjs', name: 'an import records its real source, the requested and the imported counts' },
     ],
-    unverified: '网易云近期/喜欢/指定歌单响应与 UI 更新已验；自动降级的完整失败/空结果轨迹及 QQ 未验',
+    unverified: '网易云三种来源与 QQ 导入已实测，QQ 多来源和自动降级的完整失败、空结果及权限轨迹待验',
   },
   {
     id: 'A03', claim: '两个开关四种组合、四个模式、暂停保持和到期约束符合第 3 节',
@@ -91,7 +91,7 @@ const EVIDENCE = [
       { file: 'test/playability-filter.test.mjs', name: 'pausing during the fallback discovery refresh cancels it immediately and keeps the user pause' },
       { file: 'test/playability-filter.test.mjs', name: 'low playability rotates at most three distinct seed sets without exceeding the batch cap' },
     ],
-    unverified: 'N26 已验最近 50 次硬窗口、短播跳过、小池等待、补批恢复与隔离原生播放；显式用户回退链、空缓存刷新与暂停取消只离线回归；真实平台新曲供给、日常新规则加载、长期推荐体验与 QQ 未验',
+    unverified: 'N26 已验硬窗口与隔离原生播放，0.2.0 已验 QQ 受限曲跳过及一次模型选曲。双平台自动补曲供给与长期推荐体验待验',
   },
   {
     id: 'A06', claim: '用户环境与 Agent 偏好分离，重启后保留；Session 不覆盖长期偏好',
