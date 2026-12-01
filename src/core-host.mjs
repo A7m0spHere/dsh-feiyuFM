@@ -532,9 +532,8 @@ export function createCoreHost({
   let playback = null;
   let disposePlayback = async () => {};
   /**
-   * 画像计算缓存：UI 每 ~2 秒轮询 persona/insights，重块（全部曲目/偏好/
-   * 成长任务解析）只在失效事件后重算一次。失效是显式白名单——任何命令、
-   * 成长回调、导入、实际生效的衰减、模型调用收尾。
+   * 画像和相似图按需计算。成长、导入、设置及模型账本等数据变化后重算。
+   * 暂停、跳转和音量命令保留该缓存。
    */
   const trackGraph=createTrackGraphCache({store});
   const profileCache={valid:false,insightsFacts:null,bundle:null,strategyBundle:null,growthRows:null,callRows:null,graph:null};
@@ -761,7 +760,7 @@ export function createCoreHost({
           if (dispatchMs >= 50) onLog({ type: 'slow-op', op: 'dispatch', durationMs: Math.round(dispatchMs), kind: message.command?.type });
           if (snapshot.revision !== revision && ['resetLibrary', 'resetTaste', 'undoTasteReset'].includes(message.command?.type)) ++inputEpoch;
           if (message.command?.type !== 'setVolume') {
-            invalidateProfile();
+            if (kind !== 'pause' && kind !== 'seek') invalidateProfile();
             if(['resetLibrary','resetTaste','undoTasteReset','setRecommendationMode'].includes(message.command?.type))platformsFacade?.clearDiscovery();
             platformsFacade?.setDiscoveryEnabled(snapshot.settings.discovery && snapshot.settings.discoveryRate > 0);
             platformsFacade?.tickDiscovery();
