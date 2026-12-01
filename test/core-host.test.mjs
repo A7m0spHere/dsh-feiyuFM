@@ -575,15 +575,21 @@ test('spawned as a process it serves the plugin path and exits cleanly on shutdo
   }
 });
 
-test('persona and insights polls reuse cached profile facts until invalidation', async () => {
+test('persona and insights polls reuse cached profile facts until invalidation', async t => {
   const out = collector();
   const store = new MusicStore();
-  const host = createCoreHost({ output: out.stream, playbackMode: 'fake', store });
+  const host = createCoreHost({ output: out.stream, playbackMode: 'fake', provider: new FakeProvider(), store });
   await host.start();
   const heavy = /FROM (listen_history|agent_preferences|tracks|growth_jobs|music_model_calls)/i;
+  const profileBuild = /SELECT track_key,title,provider,artists_json FROM tracks|SELECT track_key,ended_at FROM listen_history/;
   let heavyQueries = 0;
+  let buildQueries = 0;
   const original = store.db.prepare.bind(store.db);
-  store.db.prepare = sql => { if (heavy.test(sql)) heavyQueries += 1; return original(sql); };
+  store.db.prepare = sql => {
+    if (heavy.test(sql)) heavyQueries += 1;
+    if (profileBuild.test(sql)) buildQueries += 1;
+    return original(sql);
+  };
   const readLast = () => out.messages.filter(m => m.type === 'result').at(-1);
   try {
     await host.handle({ id: 'p1', type: 'persona' });
@@ -603,6 +609,25 @@ test('persona and insights polls reuse cached profile facts until invalidation',
     await host.handle({ id: 'imp', type: 'import', provider: 'netease', source: 'recent', requested: 1, tracks: [track] });
     await host.handle({ id: 'i4', type: 'insights' });
     assert.ok(readLast().insights.profile.tracks.length > before, '导入后画像立即反映新偏好');
+
+    await host.handle({ id: 'play-profile-track', type: 'command', command: { type: 'requestTrack', track } });
+    await host.core.waitForIdle();
+    assert.equal(host.snapshot().status, 'playing');
+    const { playInstanceId } = host.snapshot().current;
+    await host.handle({ id: 'warm-profile', type: 'insights' });
+    assert.ok(buildQueries > 0);
+    const commands = [{ type: 'pause' }, { type: 'seek', playInstanceId, positionMs: 300 }];
+    for (const command of commands) await t.test(`${command.type} keeps the profile and track graph cached`, async () => {
+      const beforeCommand = buildQueries;
+      await host.handle({ id: command.type, type: 'command', command });
+      assert.equal(readLast().ok, true);
+      await host.core.waitForIdle();
+      assert.equal(host.snapshot().paused, true);
+      if (command.type === 'seek') assert.equal(host.snapshot().current.positionMs, command.positionMs);
+      await host.handle({ id: `read-after-${command.type}`, type: 'insights' });
+      assert.equal(readLast().ok, true);
+      assert.equal(buildQueries, beforeCommand);
+    });
   } finally {
     store.db.prepare = original;
     await host.close();
