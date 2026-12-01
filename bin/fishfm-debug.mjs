@@ -10,6 +10,7 @@ if (!dbPath) throw new Error('--db needs a path');
 const store = new MusicStore(dbPath);
 const playback = new FakePlayback();
 const core = new MusicCore({ store, playback, provider: new FakeProvider() });
+playback.onEvent(event => core.onPlaybackEvent(event));
 const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: process.stdin.isTTY });
 console.log(JSON.stringify({ help: 'JSON lines: {"queue":[{"provider":"netease","providerTrackId":"1","title":"Demo"}]} or {"type":"next"}; type snapshot, wait, or exit', snapshot: core.snapshot() }));
 for await (const line of rl) {

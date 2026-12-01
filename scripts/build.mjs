@@ -25,9 +25,18 @@ rmSync(output, { recursive: true, force: true });
 copyTree(join(root, 'src'), join(output, 'src'));
 copyTree(join(root, 'bin'), join(output, 'bin'));
 writeFileSync(join(output, 'package.json'), JSON.stringify({ type: 'module', private: true }, null, 2) + '\n');
-const smoke = spawnSync(process.execPath, [join(output, 'bin', 'fishfm-debug.mjs')], { input: 'snapshot\nexit\n', encoding: 'utf8', cwd: root });
+const debugTrack = { provider: 'netease', providerTrackId: '1', title: 'Debug smoke' };
+const debugInput = [JSON.stringify({ type: 'requestTrack', track: debugTrack }), 'wait',
+  JSON.stringify({ type: 'pause' }), 'wait', 'exit', ''].join('\n');
+const smoke = spawnSync(process.execPath, [join(output, 'bin', 'fishfm-debug.mjs')], { input: debugInput, encoding: 'utf8', cwd: root });
 if (smoke.status !== 0) {
   process.stderr.write(smoke.stderr);
   process.exit(smoke.status ?? 1);
+}
+const debugOutput = smoke.stdout.trim().split('\n').map(line => JSON.parse(line));
+const [, , started, , paused] = debugOutput;
+if (started?.snapshot?.status !== 'playing' || !started.playback.playing
+  || paused?.snapshot?.status !== 'paused' || paused.playback.playing !== false) {
+  throw new Error('Debug playback smoke must report matching Core and player states after play and pause');
 }
 console.log('Built dist/ and ran debug smoke');
