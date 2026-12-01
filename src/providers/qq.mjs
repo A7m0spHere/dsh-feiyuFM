@@ -305,7 +305,7 @@ export function createQQProvider(options = {}) {
         break;
       }
     }
-    return { playable, unplayable, checked, skipped: checked === 0 };
+    return { playable, unplayable, checked, skipped: false };
   };
   return provider;
 }

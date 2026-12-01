@@ -71,6 +71,8 @@ test('QQ batch playability check separates full tracks from restricted/preview o
     assert.equal(playCalls.length, 1);
     assert.equal(playCalls[0].path, '/getMusicPlay/ok1,vip1,prev1');
     assert.equal(playCalls[0].query.quality, '128');
+    const missing = await provider.checkPlayability([qqTrack('missing')]);
+    assert.deepEqual(missing, { playable: [], unplayable: [], checked: 0, skipped: false });
   } finally {
     await provider.dispose();
     store.close();
@@ -117,6 +119,8 @@ test('NetEase rejects VIP freeTrialInfo on single resolve and batch checkPlayabi
     assert.equal(JSON.stringify(checked).includes('126.net'), false);
     assert.deepEqual(resolveCalls.at(-1), { ids: ['101', '102', '103'], br: 128000 });
     assert.deepEqual(neteaseEndpoints().resolve.body({ ids: ['101', '102'], br: 128000 }), { ids: '[101,102]', br: 128000 });
+    const missing = await provider.checkPlayability([neteaseTrack('999')]);
+    assert.deepEqual(missing, { playable: [], unplayable: [], checked: 0, skipped: false });
   } finally {
     store.close();
   }
@@ -165,6 +169,75 @@ test('discovery pre-checks candidates, marks unplayable tracks for 24h and bound
     const row = store.db.prepare("SELECT code, expires_at FROM track_availability WHERE track_key='qq:vip-1'").get();
     assert.equal(row.code, 'media_unavailable');
     assert.equal(row.expires_at, time + UNAVAILABLE_BACKOFF_MS.media_unavailable);
+  } finally {
+    cache.close();
+    store.close();
+  }
+});
+
+test('discovery keeps confirmed tracks from partial checks and retries unknown tracks', async () => {
+  const store = new MusicStore();
+  let time = 10_000;
+  let fail = false;
+  let recovered = false;
+  store.setSetting('playback_source_v1', { version: 1, revision: 1, provider: 'qq' });
+  const registry = new ProviderRegistry({ providers: { qq: {
+    getAccount: () => ({ status: 'authorized', accountId: 'free-qq' }),
+    getCapabilities: () => ({ recommendation: { status: 'available' } }),
+    async getDiscoveryTracks() { return ['known', 'missing', 'restricted'].map(id => qqTrack(id)); },
+    async checkPlayability() {
+      if (fail) throw new MusicError('provider_failure', 'Temporarily unavailable');
+      const playable = recovered ? ['qq:known', 'qq:missing'] : ['qq:known'];
+      return { playable, unplayable: ['qq:restricted'], checked: playable.length + 1, skipped: false };
+    },
+  } } });
+  const cache = createDiscoveryCache({ registry, store, now: () => time });
+  try {
+    cache.setEnabled(true);
+    await cache.refresh();
+    assert.deepEqual(cache.candidates().map(t => t.providerTrackId), ['known']);
+    const [known] = cache.fallbackTracks();
+    assert.equal(known.providerTrackId, 'known');
+    assert.equal(cache.fallbackTracks().length, 1);
+    assert.equal(store.isTrackAvailable(qqTrack('missing'), time), true);
+    assert.equal(store.isTrackAvailable(qqTrack('restricted'), time), false);
+    const retryAt = cache.status().nextAttemptAt;
+    assert.equal(retryAt - time, 5 * 60_000);
+
+    fail = true;
+    time = retryAt;
+    await cache.refresh({ replenish: true });
+    assert.equal(cache.candidates()[0].discovery.expiresAt, known.discovery.expiresAt);
+    assert.deepEqual(cache.candidates().map(t => t.providerTrackId), ['known']);
+
+    fail = false;
+    recovered = true;
+    time = cache.status().nextAttemptAt;
+    await cache.refresh({ replenish: true });
+    assert.deepEqual(cache.candidates().map(t => t.providerTrackId).sort(), ['known', 'missing']);
+  } finally {
+    cache.close();
+    store.close();
+  }
+});
+
+test('aborted discovery refresh returns to idle when no network result was accepted', async () => {
+  const store = new MusicStore();
+  const registry = new ProviderRegistry({ providers: { netease: {
+    getAccount: () => ({ status: 'authorized', accountId: 'test' }),
+    getCapabilities: () => ({ recommendation: { status: 'available' } }),
+    async getDiscoveryTracks() { return [neteaseTrack('1')]; },
+  } } });
+  const cache = createDiscoveryCache({ registry, store });
+  try {
+    cache.setEnabled(true);
+    const controller = new AbortController();
+    const refresh = cache.refresh({ signal: controller.signal });
+    controller.abort();
+    assert.equal((await refresh).reason, 'cancelled');
+    const status = cache.status();
+    assert.equal(status.refreshing, false);
+    assert.equal(status.state, 'idle');
   } finally {
     cache.close();
     store.close();

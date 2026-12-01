@@ -154,8 +154,8 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
       let attempts = [];
       let lastResultReason = null;
       let succeeded = false;
-      let probeRan = false;
       let probeRemoved = 0;
+      let probeIncomplete = false;
       let lastSeedSignature = null;
       const maxRounds = Math.max(1, parameters.refillRounds ?? 3);
       for (let round = 0; round < maxRounds; round++) {
@@ -176,25 +176,27 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
           const id = trackId(track);
           return !knownPrevious.has(id) && !collected.has(id);
         });
-        let unplayableSet = new Set();
+        let accepted = unchecked;
+        let rejectedCount = 0;
         if (unchecked.length && typeof registry.checkPlayability === 'function') {
           try {
             const probe = await registry.checkPlayability(provider, unchecked, { signal: combined });
             if (combined.aborted || generation !== version || accountKey() !== key || !enabled) return { tracks: [], attempts: [], reason: 'cancelled' };
-            if (probe && !probe.skipped) {
-              probeRan = true;
-              unplayableSet = new Set(probe.unplayable ?? []);
-              if (unplayableSet.size) {
-                const byKey = new Map(unchecked.map(track => [trackId(track), track]));
-                const expiresAt = now() + UNAVAILABLE_BACKOFF_MS.media_unavailable;
-                for (const trackKey of unplayableSet) {
-                  const track = byKey.get(trackKey);
-                  if (track) store?.markUnavailable?.(track, 'media_unavailable', expiresAt);
-                }
-                probeRemoved += unplayableSet.size;
+            if (probe?.skipped !== true) {
+              const playable = new Set(probe?.playable ?? []);
+              const unplayable = new Set(probe?.unplayable ?? []);
+              const rejected = unchecked.filter(track => unplayable.has(trackId(track)));
+              const expiresAt = now() + UNAVAILABLE_BACKOFF_MS.media_unavailable;
+              for (const track of rejected) {
+                store?.markUnavailable?.(track, 'media_unavailable', expiresAt);
               }
-              onLog({ type: 'discovery-playability', provider, checked: probe.checked ?? unchecked.length,
-                playable: probe.playable?.length ?? 0, unplayable: unplayableSet.size });
+              accepted = unchecked.filter(track => playable.has(trackId(track)) && !unplayable.has(trackId(track)));
+              rejectedCount = rejected.length;
+              probeRemoved += rejectedCount;
+              const unknown = unchecked.length - accepted.length - rejectedCount;
+              probeIncomplete = unknown > 0;
+              onLog({ type: 'discovery-playability', provider, checked: unchecked.length - unknown,
+                playable: accepted.length, unplayable: rejectedCount, unknown });
             }
           } catch (error) {
             if (combined.aborted || error?.code === 'cancelled' || generation !== version || accountKey() !== key || !enabled) {
@@ -206,14 +208,13 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
               lastResultReason = error.message;
               break;
             }
+            accepted = [];
+            probeIncomplete = true;
             onLog({ type: 'discovery-playability-error', provider, code: error?.code ?? 'provider_failure' });
           }
         }
-        for (const track of normalized) {
-          const id = trackId(track);
-          if (!unplayableSet.has(id) && !collected.has(id)) collected.set(id, track);
-        }
-        if (!probeRan || unplayableSet.size === 0 || collected.size >= (parameters.lowYield ?? 12)) break;
+        for (const track of accepted) collected.set(trackId(track), track);
+        if (probeIncomplete || rejectedCount === 0 || collected.size >= (parameters.lowYield ?? 12)) break;
       }
       if (succeeded) {
         const seen = new Set();
@@ -222,9 +223,16 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
           const id = trackId(track); if (seen.has(id)) return false; seen.add(id); return true;
         }).slice(0, parameters.capacity);
         if (identity(previous) !== identity(entries)) candidateRevision = randomUUID();
-        seedOffset = currentSeedOffset; failureUntil = 0;
-        lastSuccessAt = now(); state = usable().length ? 'ready' : 'empty';
-        reason = usable().length ? null : probeRemoved > 0 ? 'no-playable-candidates' : 'no-unfamiliar-candidates';
+        const hasUsable = usable().length > 0;
+        if (probeIncomplete) {
+          nextAttemptAt = failureUntil = now() + parameters.retryMs;
+          state = hasUsable ? 'ready' : 'error';
+          reason = lastResultReason = 'refresh-failed';
+        } else {
+          seedOffset = currentSeedOffset; failureUntil = 0;
+          lastSuccessAt = now(); state = hasUsable ? 'ready' : 'empty';
+          reason = hasUsable ? null : probeRemoved > 0 ? 'no-playable-candidates' : 'no-unfamiliar-candidates';
+        }
         persist();
       } else {
         const signedIn = registry.getAccount(provider).status === 'authorized';
@@ -238,10 +246,17 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
       onLog({ type: 'discovery', count: usable().length, status: state });
       return { attempts, tracks: stamped(usable()), reason: lastResultReason };
     }).catch(error => {
-      if (generation === version && enabled) { state = usable().length ? 'ready' : 'error'; reason = 'refresh-failed'; nextAttemptAt = now() + parameters.retryMs;failureUntil=nextAttemptAt; persist(); }
+      if (!combined.aborted && generation === version && enabled) { state = usable().length ? 'ready' : 'error'; reason = 'refresh-failed'; nextAttemptAt = now() + parameters.retryMs;failureUntil=nextAttemptAt; persist(); }
       onLog({ type: 'discovery-error', code: error.code ?? 'provider_failure' });
       return { tracks: combined.aborted ? [] : usable(), attempts: [], reason: combined.aborted ? 'cancelled' : 'refresh-failed' };
-    }).finally(() => { if (inflight === work) { inflight = null; controller = null; } notify(); });
+    }).finally(() => {
+      if (inflight === work) {
+        inflight = null;
+        controller = null;
+        if (enabled && generation === version && state === 'refreshing') state = usable().length ? 'ready' : 'idle';
+      }
+      notify();
+    });
     inflight = work; notify();
     return work;
   };
