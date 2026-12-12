@@ -429,6 +429,30 @@ test('audible modes restore sound output after silent or off', async () => {
   h.store.close();
 });
 
+test('rejected starts preserve the stop-for-today pause across midnight until an explicit resume', async t => {
+  const h = harness();
+  t.after(() => h.store.close());
+  h.core.setQueue([a]);
+  h.send('stopForToday');
+  await h.core.waitForIdle();
+  const stopped = h.core.snapshot();
+  const saved = h.store.getCoreState();
+  for (const command of [{ type: 'resume' }, { type: 'setMode', value: 'silent' }]) {
+    const commandId = 'blocked-' + command.type;
+    assert.throws(() => h.core.dispatch({ ...command, commandId }), { code: 'autonomy_blocked' });
+    assert.deepEqual(h.core.snapshot(), stopped);
+    assert.deepEqual(h.store.getCoreState(), saved);
+    assert.equal(h.store.hasCommand(commandId), false);
+  }
+  h.clock.advance(stopped.blockUntil - h.clock.now());
+  assert.equal(h.core.selectAutonomously(), false);
+  assert.equal(h.provider.calls.length, 0);
+  h.send('resume');
+  await h.core.waitForIdle();
+  assert.equal(h.core.snapshot().status, 'playing');
+  assert.equal(h.core.snapshot().current.track.providerTrackId, a.providerTrackId);
+});
+
 test('blocked autonomy start reports autonomy_blocked and chooseSelf restores it', async () => {
   const h = harness();
   h.send('stopForToday');
