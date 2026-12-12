@@ -1,16 +1,12 @@
-# 设计提案索引
+# 设计提案与实施差异
 
-这里保留设计时的目标、参数建议与分阶段标准，部分内容已由后续实现修订。当前行为看 [MVP](../MVP.md) 和 [控制契约](../CORE_CONTRACT.md)，完成状态看 [开发路线](../PROJECT_PLAN.md)。
+首列链接固定在整理前的 Git 版本。当前行为查[产品规格](../MVP.md)，取舍与修订依据查[决策摘要](../DECISIONS.md)。
 
-后续修订：2026-10-07 的 [N22](../spikes/N22-platform-first-recommendations.md) 取代 N9/N11/N15 的默认展示和路径，自动池严格只取入选曲；2026-10-16 用户取消两小时连续观察。下列旧设计保留原文，不再按其中的旧流程／时间门槛执行，当前标准见 MVP。
-
-| 设计 | 对应实现与证据 |
-|---|---|
-| [控制台歌词显示方案](FEAT_CONSOLE_LYRICS.md) | 用户截图对应的右侧歌词布局、社区候选和验证建议；当前状态见 [开发路线](../PROJECT_PLAN.md) |
-| [自主听歌与推荐规划](AUTONOMOUS_MUSIC_ROADMAP.md) | N0–N8 的原始拆分；两小时门槛已取消，实际结果从 [证据索引](../spikes/README.md) 查阅 |
-| [透明人格、选歌回复与 token 用量](FEAT_TRANSPARENT_PERSONA.md) | [N9](../spikes/N9-transparent-persona.md)；具体模型歌单由 [N11](../spikes/N11-model-playlist.md) 扩展 |
-| [平台候选与 LLM 筛选](FEAT_LLM_DISCOVERY_FILTER.md) | [N15](../spikes/N15-llm-discovery-filter.md)，状态计数修复见 [N20](../spikes/N20-review-fixes.md) |
-| [画像缓存与个人相似图](FEAT_P0_PROFILE_CACHE_TRACK_GRAPH.md) | [N16](../spikes/N16-p0-cache-track-graph.md)，歌单关系事实见 [N18](../spikes/N18-p2-progress-and-relations.md) |
-| [QQ 音乐与双平台播放接入方案](FEAT_QQ_PROVIDER.md) | 11-17 的双账号提案与运行时比较。11-18 单账号修订见 MVP 和控制契约 |
-
-返回 [文档索引](../README.md)。
+| 原提案 | 采纳与修订 | 实施依据 |
+|---|---|---|
+| [自主听歌与成长](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/design/AUTONOMOUS_MUSIC_ROADMAP.md) | 把平台来源、播放进度和成长分开验证。旧的连续计时门槛已取消。 | [N1 记账](../spikes/N1-autonomous-accounting.md)、[N24 宿主对照](../spikes/N24-dsh-background-acceptance.md) |
+| [人格和用量](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/design/FEAT_TRANSPARENT_PERSONA.md) | 用本地事实解释选曲，模型用量移入设置，逐曲不请求模型。 | [N9](../spikes/N9-transparent-persona.md)、[N22](../spikes/N22-platform-first-recommendations.md) |
+| [平台候选筛选](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/design/FEAT_LLM_DISCOVERY_FILTER.md) | 早期只提高入选曲排名，后来改为自动播放只取入选曲。补批以整个待播池为准。 | [N15](../spikes/N15-llm-discovery-filter.md)、[N22](../spikes/N22-platform-first-recommendations.md)、[N27](../spikes/N27-continuous-recommendation-supply.md) |
+| [画像与相似图](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/design/FEAT_P0_PROFILE_CACHE_TRACK_GRAPH.md) | 按变化使缓存失效。歌单共现、艺人和播放关系可作为推荐依据。 | [N16](../spikes/N16-p0-cache-track-graph.md)、[N18](../spikes/N18-p2-progress-and-relations.md) |
+| [控制台歌词](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/design/FEAT_CONSOLE_LYRICS.md) | 默认只显示原文，可开翻译和音译。首版即支持点击跳转，取代默认双语、暂缓定位的初稿。 | [U26](../spikes/U26-console-lyrics.md) |
+| [QQ 音乐](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/design/FEAT_QQ_PROVIDER.md) | 保留无监听 Worker。双登录方案于 11 月 18 日改为单账号，自动来源随账号切换。 | [N8](../spikes/N8-qq-provider-implementation.md)、[账号契约](../CORE_CONTRACT.md#9-单账号与-qq-接入) |

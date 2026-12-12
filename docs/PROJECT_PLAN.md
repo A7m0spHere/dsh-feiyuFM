@@ -42,4 +42,4 @@
 
 只在上方更新最近一次对应环境的结果。发行包查[发布记录](releases/README.md)，专项实测查[报告索引](spikes/README.md)，研究方法查[推荐研究](research/README.md)。开发、提交与交接遵循 [AGENTS.md](../AGENTS.md)。
 
-旧任务表见 [截至 10 月 18 日的归档](archive/development-through-2026-10-18.md)。发布过程、逐轮测试、历史 Issue 评估与研究结论见 [截至 12 月 1 日的归档](archive/development-through-2026-12-01.md)。
+历史交接、旧任务表和独立实测见[历史索引](archive/README.md)。

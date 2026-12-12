@@ -38,7 +38,7 @@
 | `.mimosa/` | 本机工具状态，忽略提交 |
 | `$DSH_HOME/fishfm/` | 用户数据库、DPAPI 凭据与运行证据，位于安装目录之外，不纳入仓库整理 |
 
-历史交接文字在 [archive](archive/README.md)；它们按记录日期阅读，当前规则只有根 AGENTS.md 和各现行文档入口。
+旧交接、目录整理和早期任务表按日期从[历史索引](archive/README.md)查阅。
 
 ## 常规维护
 
@@ -51,5 +51,3 @@ npm run audit:acceptance
 涉及运行行为再执行相称测试；发布范围改动再跑 `npm run verify:package`。音频、账号操作与真实观察脚本的要求见 [脚本索引](../scripts/README.md) 和 [贡献指南](../CONTRIBUTING.md)，不要因整理目录而操作生产账户或重跑验收。
 
 npm 通过 `package.json` 的 `files` 白名单打包运行文件；测试、维护脚本、原型、早期探针、归档和本机临时资料不进入包。安装必须走 DSH Plugin Manager/CLI，`npm install` 与 `dist/` 都不是完整插件安装流程。
-
-旧目录整理、素材去重和当轮检查数值保留在 [开发历史](archive/development-through-2026-10-18.md)，不在本文维护。

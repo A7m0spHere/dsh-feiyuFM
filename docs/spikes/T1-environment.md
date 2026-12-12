@@ -25,7 +25,7 @@
 
 ## 人格（A06）
 
-首版参数（[DECISIONS 原文第 11 节](../archive/decisions-through-2026-10-18.md) 记录理由，后续按数据调整）：
+首版参数（[DECISIONS 原文第 11 节](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/archive/decisions-through-2026-10-18.md) 记录理由，后续按数据调整）：
 
 | 参数 | 值 | 含义 |
 |---|---|---|

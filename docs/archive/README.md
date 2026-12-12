@@ -1,14 +1,24 @@
-# 历史归档
+# 历史交接与独立实测
 
-这里只保留为追踪过去决策与交接而封存的文字，不维护现行规则或实时项目状态。
+当前版本、验证缺口和下一步见[开发计划](../PROJECT_PLAN.md)。下列结果保留当时的环境与范围。
 
-| 记录 | 来源与范围 |
+## 只在交接表中详细记录的实测
+
+| 记录 | 观察与限制 |
 |---|---|
-| [2026-10-07 协作交接记录](handoff-2026-10-07.md) | 从旧 AGENTS.md 移出的事实段落，源码基线 `0febfae`；保留当时账号、部署、决策与未验边界 |
-| [截至 2026-10-18 的决策原文](decisions-through-2026-10-18.md) | 蒸馏前 `451192e` 的 DECISIONS 原文；旧第 0–46 节、D01–D13、参考线索与参数理由。仅调整相对链接，保留已被后续规则取代的内容 |
-| [2026-10-18 蒸馏前开发任务](development-through-2026-10-18.md) | 旧 Phase/F/P/T/I/U/R/N 任务表、依赖、当轮完成度和目录整理记录；当前基线及待办已留在 PROJECT_PLAN |
-| [截至 2026-12-01 的开发与验收记录](development-through-2026-12-01.md) | 旧版开发计划的各轮基线、发行过程、推荐研究与 Issue 评估，保留当时的验证范围与缺口 |
+| 进度条 | Chrome 模拟 RPC 覆盖两处进度条、390px、触摸与键盘。修复拖动时按 End 提前提交，复验松手只提交一次。165 项定向测试含真实 WPF 静音 WAV 前后跳转与暂停定位。 |
+| 2026-11-11 音量 | 本机两种 PowerShell 宿主使用静音 WAV，核对音量值、预加载交换和暂停位置。模拟页面检查与宿主测试分开。 |
+| 2026-11-28 免费 QQ 账号 | 导入、每日推荐、私人 FM 中分别有 2/19、2/20、1/5 首可获完整音源。静态字段 `pay_play=0` 仍可能无法播放。隔离副本使用真实 QQ Worker 和 Windows 静音 WPF，7 项通过。首播 24.36 → 7.95 秒，下一首 5.93 → 4.10 秒，《Ignite》定位 120 秒到达 120.6 秒。仅为该次样本，SQLite 未发现音源 URL。 |
 
-当前规则见 [AGENTS.md](../../AGENTS.md)，当前源码/发布/生产状态见 [开发路线](../PROJECT_PLAN.md)。实现报告仍在 [spikes](../spikes/README.md)，不是因为进入归档就改变验收结果。
+取证细节见[原始记录](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/archive/development-through-2026-12-01.md)。公开包摘要、正式安装验证和日常 Desktop 反馈按[发行版本](../releases/README.md)查阅。
 
-归档不再追加实时状态。旧记录里的两小时观察、直接生成歌名、仅加分筛选、桌宠／原生窗和旧素材路径可能已被取代，现行选择查 [决策摘要](../DECISIONS.md)。本轮蒸馏只整理文档和审计说明，不改变功能、部署、发行摘要或验收等级。
+## 旧记录定位
+
+| 原始文件 | 可追溯内容 |
+|---|---|
+| [10 月 7 日交接](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/archive/handoff-2026-10-07.md) | 旧协作文件中的部署和账号记录，基线 `0febfae` |
+| [10 月 18 日决策原文](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/archive/decisions-through-2026-10-18.md) | 旧报告引用的第 0–46 节、D01–D13、技术调研和初版参数理由 |
+| [10 月 18 日任务表](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/archive/development-through-2026-10-18.md) | 早期任务拆分、依赖和目录整理 |
+| [截至 12 月 1 日的交接表](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/archive/development-through-2026-12-01.md) | 逐轮测试、发布、Issue 评估与研究进展 |
+
+以上链接固定到提交 `57c9555`。本地可用 `git show 57c9555:docs/archive/<文件名>` 查阅原文。历史判断按各自日期阅读，尤其注意账号归属、补歌冷却和旧版预热策略的修订。

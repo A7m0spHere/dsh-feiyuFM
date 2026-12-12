@@ -97,7 +97,7 @@ node scripts/probes/initial-state-install.mjs --package <正式tgz> --out <另�
 
 [日常 Desktop 最小人工验收卡](P0-07-desktop-checklist.md) 覆盖真实安装来源、二维码、用户扫码授权、账号校验、歌单导入、实际播放及重启保持。结果全部保持 `unknown`；本轮不修改日常安装、数据或原始凭据，也不执行任何先前临时加密凭据副本清理。P1 未开始，main 未合并，npm 未发布。
 
-收尾的机器可读结果见 [P0-07-closeout.json](assets/P0-07-closeout.json)，最终完整测试与隔离候选包结果由该文件和 PROJECT_PLAN 的 P0 行维护。
+收尾的机器可读结果见 [P0-07-closeout.json](assets/P0-07-closeout.json)，当轮完整测试与隔离候选包结果见该文件及[历史交接索引](../archive/README.md)。
 
 ### 最终复验与 GO／NO-GO
 

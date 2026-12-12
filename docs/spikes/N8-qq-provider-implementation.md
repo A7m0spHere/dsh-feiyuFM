@@ -1,8 +1,14 @@
 # N8 QQ Provider 与双平台来源实施记录
 
-2026-11-17，Windows，开发分支 `feat/qq-provider-source`，基于 `9b5908a`。本记录保存本轮证据快照，持续状态仍在开发状态维护。本记录接续 [接入方案](../design/FEAT_QQ_PROVIDER.md) 与 [初次调研](N8-qq-integration-options.md)，运行和验收状态统一见 [开发状态](../PROJECT_PLAN.md)。
+2026-11-17，Windows，开发分支 `feat/qq-provider-source`，基于 `9b5908a`。下文记录双账号原型，11 月 18 日已改为单账号。当前验收范围见[开发状态](../PROJECT_PLAN.md)。
 
 本页的双账号探针命令对应提交 `5224de0`。单账号修订与当前验证命令见 [控制契约](../CORE_CONTRACT.md) 和 [脚本说明](../../scripts/README.md)。
+
+## 选型与原始探针
+
+11 月 17 日在 Windows 11／Node 24.22.1 无账号环境中，直接搜索返回 HTTP 200、外层 code 0，但子请求 code 2001 且结果为空。另一接口返回 JSONP，工具未读取正文。两次观察均不足以证明有登录上下文时的搜索能力。
+
+核对固定包后发现根入口未把 HOST 传给监听器，不能靠它限定回环地址。选择公开的无监听入口，避免增加 HTTP 服务。登录恢复还需要匹配的会话材料。完整比较与来源见[原调研](https://github.com/A7m0spHere/dsh-feiyuFM/blob/57c95559639c75cc533cd35531fe11c9091249c1/docs/spikes/N8-qq-integration-options.md)及[设计修订](../design/README.md)。
 
 ## 实施选择
 

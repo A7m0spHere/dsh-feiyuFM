@@ -1,6 +1,6 @@
 # 内部控制契约
 
-更新：2026-11-28。本文只维护内部字段、命令与边界，DSH 外部接口经 Adapter 映射；职责见 [架构](ARCHITECTURE.md)，用户行为见 [MVP](MVP.md)，实现／部署／验收状态只看 [开发状态](PROJECT_PLAN.md)。历史理由查 [决策摘要](DECISIONS.md) 与 [实验记录](spikes/README.md)。
+更新：2026-12-12。本文只维护内部字段、命令与边界，DSH 外部接口经 Adapter 映射；职责见 [架构](ARCHITECTURE.md)，用户行为见 [MVP](MVP.md)，实现／部署／验收状态只看 [开发状态](PROJECT_PLAN.md)。历史理由查 [决策摘要](DECISIONS.md) 与 [实验记录](spikes/README.md)。
 
 ## 1. 曲目、账号与资源
 
@@ -86,7 +86,7 @@ Host 协议 v1 使用 JSON-lines：启动发 `ready`，请求返回带 `id` 的 
 
 `command` 应答代表接受后的快照，可能仍是 `resolving`；异步失败经后续状态呈现。控制/读取不被慢账号或导入排队，stdio 持续接收取消命令。调试用 `wait` 等媒体任务收尾，`setQueue/autonomous` 为固定候选及调试入口。
 
-播放链路（2026-11-03 优化）：切歌时先并行启动平台解析与（旧宿主上的）停止，解析结果命中资源缓存或后台预取时不再请求平台；宿主声明 `autoplay/reuseSwitch` 能力时，`load` 一次完成打开、静音与起播，且用 `Open()` 替换旧源而不先 `Stop()+Close()`，避免把网络流拆除耗时放进用户等待路径；旧宿主仍走 `stop→resolve→load→mute→play` 兼容路径。宿主声明 `preload` 能力时，下一首的媒体在后台用备用播放器打开（`preload`），切歌时暂停旧播放器并交换引用（`load{usePreload:true}`），用户等待从一次冷打开变成一次换源；备用流在暂停/选中其它曲目时取消。恢复（宿主丢失/媒体过期/卡顿）强制重新解析，不复用刚失败的 handle。预取/预加载只是建议：失败或选曲变化只意味着回退到按需解析。预热池默认关闭（`FISHFM_PLAYBACK_WARM_HOLDERS=0`），2026-11-03 实测其 holder open 会与真实 load 竞争（切歌 9–14s vs 5–6s）；需要时可用环境变量 1..8 重新启用。
+播放链路（2026-11-03 优化）：切歌时先并行启动平台解析与（旧宿主上的）停止，解析结果命中资源缓存或后台预取时不再请求平台；宿主声明 `autoplay/reuseSwitch` 能力时，`load` 一次完成打开、静音与起播，且用 `Open()` 替换旧源而不先 `Stop()+Close()`，避免把网络流拆除耗时放进用户等待路径；旧宿主仍走 `stop→resolve→load→mute→play` 兼容路径。宿主声明 `preload` 能力时，下一首的媒体在后台用备用播放器打开（`preload`），切歌时暂停旧播放器并交换引用（`load{usePreload:true}`），用户等待从一次冷打开变成一次换源；备用流在暂停/选中其它曲目时取消。恢复（宿主丢失/媒体过期/卡顿）强制重新解析，不复用刚失败的 handle。预取/预加载只是建议：失败或选曲变化只意味着回退到按需解析。额外静音预热与下一首预加载独立，配置见第 6 节。
 
 URL 解析与媒体预加载分为两个阶段：有效缓存或共享解析命中只省略平台请求，仍检查备用播放器；只复用同一 handle、同一宿主代次的 ready 状态。`PlaybackService.preload({resource,playInstanceId,version,signal?})` 复用相同资源的 pending/ready，`isPreloaded(resource)` 查询真实准备状态，`state().preloadStatus` 为 `idle/loading/ready`；`load()` 的 `preloaded` 返回宿主实际命中。旧任务的取消/迟到结果不能改写新备用资源，宿主必须为取消的 preload 返回一次 `cancelled`，不能遗留 IPC 请求直至超时断开管道。
 
@@ -108,7 +108,7 @@ Node 暂存器通过既有 `onLog` 输出 `type='media-download'`，`phase` 为 
 
 `src/network.mjs` 使用 Node 24 内置 `Agent({proxyEnv})`，每次请求读取最新保存设置并持有独立 Agent。直连模式显式清空应用层 HTTP(S) 代理并采用 `NO_PROXY='*'`；自定义模式仅采用所保存代理。既有平台 HTTP transport 使用同一网络客户端的 fetch 适配，网易云社区 SDK 在其 AsyncLocalStorage 调用上下文中用 Axios 请求拦截器设置对应 Agent，音频由 Node 暂存器按同一策略下载后交给 WPF／实验性 AVFoundation 本地打开。设置生效边界是随后发起的请求，在途响应与原取消／超时规则继续完成。UI 仅在网络卡首次挂载或重连时读取，保存与读取有独立代次，迟到旧响应不能覆盖新设置或未保存输入。
 
-上述直连范围为应用代理。用户指定 TUN／VPN 分流由外部管理；客户端和网络层如实说明该范围。宿主模型请求仍使用其既有路线。每请求 Agent 的退出、失败、取消与响应关闭均须释放，接口的手动重定向、Cookie origin 约束、解压后大小限制和音频匿名／64 MiB／12 秒预算按原契约执行。
+上述直连范围为应用代理。用户指定 TUN／VPN 分流由外部管理；客户端和网络层如实说明该范围。宿主模型请求仍使用其既有路线。每请求 Agent 的退出、失败、取消与响应关闭均须释放，接口的手动重定向、Cookie origin 约束与解压后大小限制不变。媒体暂存的大小和超时见第 6 节。
 
 UI 经宿主认证 `/api` 调用；完整白名单见 [dsh-settings.mjs](../src/ui/dsh-settings.mjs)，不能把全部 Core 命令自动暴露给浏览器。
 
@@ -233,15 +233,15 @@ U24 为 filtered 状态投影的 `playbackPool` 可选增加 `tracks`：最多 1
 
 播放期间的媒体失败上报 `media_failed`；连续 15 秒时间线不推进上报 `media_stalled`，暂停和实际推进重置检测。终态快照附加 `errorCode/errorMessage/retryable`，不改变协议版本。Core 对 `playback_host_lost/media_stalled` 或可重试的 `media_failed` 重新解析原曲一次，尝试从已确认位置继续，保留实例和实际收听累计；与过期地址恢复共用一次预算。暂停/换曲可取消，恢复 load 失败保留已听片段，未开始加载不伪造收听。见 [N21](spikes/N21-playback-interruption-recovery.md)。
 
-默认播放中从 5 个静音、不播放的持有者开始，根据实际 Open 耗时最多补齐到 8 个；`FISHFM_PLAYBACK_WARM_HOLDERS=0..8` 可覆盖为固定数量，0 关闭。首曲仍冷，资源在临时目录生成；参数不是跨机器性能保证，见 [N19](spikes/N19-wpf-audio-warmup.md)、[N20](spikes/N20-review-fixes.md)。
+额外静音预热默认关闭。未设置、空值或无效的 `FISHFM_PLAYBACK_WARM_HOLDERS` 按 0 处理，1–8 指定固定数量，0 关闭。显式参数优先。见 [warmHoldersFromEnv](../src/playback/backends.mjs) 和[修订理由](DECISIONS.md)。
 
 实例分别累计 `effectiveMs/agentEffectiveMs/audibleMs`，与位置分离。逻辑进度只接受已知时长，真实静听用音频静音。恢复起点、长缺口、seek 与睡眠不补计，未有效播放不能伪造收听。
 
 Provider 解析最多 3 次；不可播替换有有限预算（`media_unavailable`/`resource_unavailable` 单轮最多连跳 8 次，其他候选媒体失败保持最多 2 次；主动 `user-start`/`user-next` 遇到 `media_unavailable` 时沿用当次曲库回退语境并可执行一次最多 20 首的批量可播预检，自然续播仍不回退输入曲库，显式 `requestTrack` 不自动换曲），明确资源不可用排除 24 小时，媒体打开失败排除 5 分钟，超时／卡顿排除 1 分钟。账号/网络失败不写负面偏好，已知过期资源最多重新解析一次。见 [N1](spikes/N1-autonomous-accounting.md)、[N13](spikes/N13-crash-recovery-and-verification-bound.md)。
 
-### Windows 匿名媒体暂存（2026-11-06，#19）
+### 匿名媒体暂存
 
-修订上文 Windows 打开路径：`load/preload` 的 HTTP(S) handle 由 Node `PlaybackService` 内的匿名暂存器下载，完整落盘后仅将本地文件路径交给 WPF。此项取代首轮宿主内的 C# HttpClient 动态编译，不添加进程或播放器。前台下载前停止旧源；暂存器的 AbortController 随版本／暂停／停止／关闭取消，迟到下载只释放自身文件，不能提交或清理新曲目。预加载按原 handle 与宿主代次识别，消费时转移同一文件、不重新下载；WPF 交换后关闭退役本地源，再释放旧文件。禁止默认／代理认证、Cookie、URL 用户信息、非 HTTP(S) 跳转和 HTTPS 降级；使用直接连接，最多 5 次跳转、64 MiB，同时检查声明与实际字节、空文件和截断。下载采用双层超时：默认单次握手／无字节停滞超时 `openTimeoutMs`（12000ms），字节持续流入时的活跃下载总上限 `downloadTimeoutMs`（25000ms，显式传入更小 `openTimeoutMs` 时共用同一上限）；下载耗时从总预算扣除后，本地打开余量仍以 `openTimeoutMs` 为上限，不给两段各一份完整预算。下载失败代码 `media_download_failed`，按候选失败退避 5 分钟，不生成收听／成长；准备超时为 `media_open_timeout`，本机解码仍为 `media_failed`。临时文件由 Playback 服务保留至对应播放器释放，取消／失败／正常退出后清理；文件仍被原生播放器占用时延后到控制应答／关闭后重试。不进入存储、UI、模型或日志；异常强杀可能留下系统临时文件。IPC v1 形状、Provider／Core 及 macOS 打开路径不变。见 [#19 修复依据](spikes/ISSUE-19-wpf-public-media.md)。
+[Core Host](../src/core-host.mjs) 向 [PlaybackService](../src/playback/service.mjs) 注入同一个网络策略下的 [MediaDownloads](../src/playback/media-download.mjs)。`load/preload` 的 HTTP(S) handle 经 Node 匿名下载，完整落盘后再交给 WPF 或实验性 AVFoundation。前台下载前停止旧源；暂存器的 AbortController 随版本／暂停／停止／关闭取消，迟到下载只释放自身文件，不能提交或清理新曲目。预加载按原 handle 与宿主代次识别，消费时转移同一文件、不重新下载；WPF 交换后关闭退役本地源，再释放旧文件。禁止默认／代理认证、Cookie、URL 用户信息、非 HTTP(S) 跳转和 HTTPS 降级；遵循第 3 节的直连或自定义代理设置，最多 5 次跳转、64 MiB，同时检查声明与实际字节、空文件和截断。下载采用双层超时：默认单次握手／无字节停滞超时 `openTimeoutMs`（12000ms），字节持续流入时的活跃下载总上限 `downloadTimeoutMs`（25000ms，显式传入更小 `openTimeoutMs` 时共用同一上限）；下载耗时从总预算扣除后，本地打开余量仍以 `openTimeoutMs` 为上限，不给两段各一份完整预算。下载失败代码 `media_download_failed`，按候选失败退避 5 分钟，不生成收听／成长；准备超时为 `media_open_timeout`，本机解码仍为 `media_failed`。临时文件由 Playback 服务保留至对应播放器释放，取消／失败／正常退出后清理；文件仍被原生播放器占用时延后到控制应答／关闭后重试。不进入存储、UI、模型或日志；异常强杀可能留下系统临时文件。见 [#19 修复依据](spikes/ISSUE-19-wpf-public-media.md)。
 
 
 ## 7. 存储与恢复
