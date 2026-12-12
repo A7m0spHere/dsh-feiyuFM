@@ -166,7 +166,8 @@ function communityFailure(stage, { response = null, error = null } = {}) {
   });
 }
 
-function createCommunityTransport(transport, { api, credentials, accountRef, communityLogin, network, onLog = () => {} }) {
+function createCommunityTransport(transport, { api, credentials, accountRef, accountContext, communityLogin, network, onLog = () => {} }) {
+  let disposed = false;
   let currentSession = null;
   const cookieJar = createCookieJar();
   return {
@@ -178,8 +179,13 @@ function createCommunityTransport(transport, { api, credentials, accountRef, com
       transport.useSecret?.(secret);
       return currentSession ? cookieJar.size() : 0;
     },
+    dispose() {
+      disposed = true;
+      return transport.dispose?.();
+    },
     roles: () => transport.roles?.() ?? [],
     async request(request) {
+      if (disposed) throw new MusicError('cancelled', '网易云服务已关闭。');
       const config = COMMUNITY_CALLS[request.role];
       if (!config) return transport.request(request);
       if (config.qr && !communityLogin) return transport.request(request);
@@ -189,6 +195,15 @@ function createCommunityTransport(transport, { api, credentials, accountRef, com
       if (!config.qr && !config.public && !request.session && !currentSession) currentSession = credentials?.read?.(accountRef) ?? null;
       const session = request.session ?? currentSession;
       if (!config.qr && !config.public && !session) throw new MusicError('login_required', '请先登录网易云音乐。', { details: { stage: config.stage } });
+      // Direct playlist and discovery calls can outlive the caller. Only the
+      // original account may consume a reply or rotate its stored cookies.
+      // Do not compare cookie strings: valid refreshes can run concurrently.
+      const owner = config.public || config.qr || request.session ? null : accountContext();
+      const checkOwner = () => {
+        if (disposed || (owner !== null && owner !== accountContext())) {
+          throw new MusicError('cancelled', '网易云账号已变化，请重新请求。');
+        }
+      };
       const method = api?.[config.method];
       if (typeof method !== 'function') {
         throw new MusicError('provider_failure', `网易云接口包缺少 ${config.method} 方法。`, {
@@ -203,6 +218,7 @@ function createCommunityTransport(transport, { api, credentials, accountRef, com
           if (request.role === 'loginPoll' && (response?.status >= 500 || response?.body?.code === 502)) throw response;
           break;
         } catch (error) {
+          checkOwner();
           const failure = communityFailure(config.stage, { error });
           if (request.role !== 'loginPoll' || attempt !== 0
             || !((failure.details?.httpStatus >= 500) || failure.details?.platformCode === 502)) throw failure;
@@ -211,6 +227,7 @@ function createCommunityTransport(transport, { api, credentials, accountRef, com
         }
       }
       if (request.signal?.aborted) throw request.signal.reason ?? new DOMException('Aborted', 'AbortError');
+      checkOwner();
       const body = response?.body ?? response;
       const status = Number.isInteger(response?.status) ? response.status : 200;
       if (config.qr) {
@@ -254,7 +271,7 @@ function createCommunityTransport(transport, { api, credentials, accountRef, com
       let updated = session;
       if (Array.isArray(response?.cookie) && response.cookie.length) {
         cookieJar.clear();
-        cookieJar.absorb(session);
+        cookieJar.absorb(request.session ?? currentSession);
         cookieJar.absorb(response.cookie);
         updated = cookieJar.toSecret();
         if (!request.session && updated && updated !== currentSession) {
@@ -328,6 +345,7 @@ export function createNetEaseProvider(options = {}) {
     api: communityApi,
     credentials: options.credentials,
     accountRef,
+    accountContext: () => provider.resourceContext(),
     communityLogin: options.communityLogin !== false,
     network: options.network ?? createNetworkClient(),
     onLog: options.onLog,
