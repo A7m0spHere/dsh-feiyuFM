@@ -8,7 +8,7 @@ export function lyricLineIndex(lines, positionMs) {
   return low - 1;
 }
 
-export function Lyrics({ controller, snapshot, connected, visible, positionMs, motion, transportPending, accountContext = '' }) {
+export function Lyrics({ controller, snapshot, connected, visible, progress, motion, transportPending, accountContext = '' }) {
   const track = snapshot?.current?.track;
   const key = track ? `${track.provider}:${track.providerTrackId}|${accountContext}` : '';
   const [loaded, setLoaded] = React.useState(null);
@@ -40,7 +40,8 @@ export function Lyrics({ controller, snapshot, connected, visible, positionMs, m
   const value = loaded?.key === key ? loaded : null;
   const data = value?.data;
   const lines = data?.lines ?? [];
-  const index = lyricLineIndex(lines, positionMs);
+  const index = React.useSyncExternalStore(progress.subscribe,
+    () => visible && pageVisible ? lyricLineIndex(lines, progress.read()) : -1);
   React.useEffect(() => {
     if (!following || !visible || !pageVisible || index < 0) return;
     const root = viewport.current;

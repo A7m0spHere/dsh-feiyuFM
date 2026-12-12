@@ -59,26 +59,50 @@ export function PlaybackArtwork({ art, active, motion, effects, available, alt =
     h('img', { src: base + (dancing && (motion || 'full') === 'full' ? 'whale-pot-dance.gif' : still), alt }));
 }
 
-/**
- * 播放进度平滑显示：状态每 ~2.2 秒轮询一次，直接渲染会在界面上"跳格"。
- * 以最近一次服务端进度为锚点，播放中按本地时钟插值推进；暂停、切歌或
- * 收到新快照时重新锚定。首次渲染与无锚点时返回服务端原值。
- */
-export function useSmoothProgress(current, active) {
-  const anchor = React.useRef(null);
-  const [, tick] = React.useState(0);
-  const id = current?.playInstanceId ?? null;
+// 面板内共用播放时钟。进度条订阅毫秒值，歌词只订阅行号，
+// 避免每 200ms 重新构造整个面板、设置卡片和歌单。
+export function useProgressClock(current, active) {
+  const id = current?.playInstanceId;
   const positionMs = current?.positionMs ?? 0;
-  React.useEffect(() => {
-    anchor.current = active ? { id, at: Date.now(), ms: positionMs } : null;
-    if (!active || !id) return undefined;
-    const timer = setInterval(() => tick(value => value + 1), 200);
-    return () => clearInterval(timer);
+  const durationMs = current?.track?.durationMs;
+  const clock = React.useMemo(() => {
+    const listeners = new Set();
+    let position = positionMs;
+    return {
+      read: () => position,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      update(value) {
+        if (value === position) return;
+        position = value;
+        for (const notify of listeners) notify();
+      },
+    };
   }, [id, positionMs, active]);
-  return interpolatedPosition({
-    anchor: anchor.current?.ms === positionMs ? anchor.current : null, playInstanceId: id, positionMs,
-    durationMs: current?.track?.durationMs, now: Date.now(), active,
-  });
+  React.useEffect(() => {
+    if (!active || !id) return undefined;
+    const anchor = { id, at: Date.now(), ms: positionMs };
+    const tick = () => clock.update(interpolatedPosition({
+      anchor, playInstanceId: id, positionMs, durationMs, now: Date.now(), active,
+    }));
+    let timer;
+    const sync = () => {
+      clearInterval(timer);
+      if (!document.hidden) {
+        tick();
+        timer = setInterval(tick, 200);
+      }
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      document.removeEventListener('visibilitychange', sync);
+      clearInterval(timer);
+    };
+  }, [clock, active, id, positionMs, durationMs]);
+  return clock;
 }
 
 export function usePresence(open, level) {

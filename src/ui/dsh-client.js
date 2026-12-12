@@ -83,7 +83,11 @@ window.__ModuleLoader__.load({
       .fm-primary:after { content:''; pointer-events:none; position:absolute; inset:0;
         background:linear-gradient(110deg,transparent 20%,color-mix(in srgb,var(--fm-on-accent) 20%,transparent) 50%,transparent 80%);
         transform:translateX(-120%); transition:transform var(--fm-sheen) var(--fm-ease); }
-      .fm-primary:hover:after { transform:translateX(120%); }
+      @media(prefers-reduced-motion:no-preference) {
+        :is(.fishfm,.fm-float)[data-motion=full] .fm-primary:hover:after { transform:translateX(120%); }
+      }
+      :is(.fishfm,.fm-float):not([data-motion=full]) .fm-primary:after { display:none; }
+      @media(prefers-reduced-motion:reduce) { .fm-primary:after { display:none; } }
       .fm-widget-pref[aria-pressed=true] { color:var(--fm-accent-ink); background:var(--fm-accent-soft); }
       .fm-hero { display:grid; grid-template-columns:minmax(0,1fr) 88px; align-items:center; gap:10px 14px;
         padding:16px; margin-bottom:12px; background:var(--fm-surface); border:1px solid var(--fm-line);
@@ -431,7 +435,7 @@ window.__ModuleLoader__.load({
           .fishfm details::details-content { transition:none!important; }
         }
       }
-      @keyframes fm-page-in { from{opacity:0;transform:translateY(var(--fm-motion-shift));filter:blur(1px)} to{opacity:1;transform:none;filter:none} }
+      @keyframes fm-page-in { from{opacity:0;transform:translateY(var(--fm-motion-shift))} to{opacity:1;transform:none} }
       @keyframes fm-rise { from{opacity:0;transform:translateY(var(--fm-motion-shift))} to{opacity:1;transform:none} }
       @keyframes fm-swap { from{opacity:0;transform:translateY(var(--fm-motion-shift))} to{opacity:1;transform:none} }
       @keyframes fm-pop-in { from{opacity:0;transform:translateY(var(--fm-motion-shift)) scale(.97)} to{opacity:1;transform:none} }
@@ -498,7 +502,7 @@ window.__ModuleLoader__.load({
       .fm-companion-hero .fm-live { font-size:12px; }
       .fm-mode-label { border-left:1px solid var(--fm-line-strong); margin-left:4px; padding-left:10px; color:var(--fm-muted); }
       .fm-companion-hero .fm-feedback-actions { margin-top:20px; }
-      .fm-companion-hero .fm-feedback-button { min-height:34px; background:var(--fm-surface); font-size:12px; }
+      .fm-companion-hero .fm-feedback-button { min-height:34px; font-size:12px; }
       .fm-companion-hero .fm-feedback-note { margin-top:8px; font-size:12px; }
       .fm-companion-hero .fm-reply { margin-top:22px; padding:0 0 0 13px; border-top:0;
         border-left:2px solid color-mix(in srgb,var(--fm-accent) 28%,var(--fm-line)); }
@@ -535,7 +539,7 @@ window.__ModuleLoader__.load({
       .fm-dock-track strong { font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .fm-dock-track>span { font-size:12px; color:var(--fm-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       .fm-dock-center { min-width:0; }
-      .fm-player-dock .fm-controls { justify-content:center; flex-wrap:nowrap; gap:8px; }
+      .fm-player-dock .fm-controls { display:grid; grid-template-columns:1fr 1.2fr 1fr; gap:8px; max-width:336px; margin-inline:auto; }
       .fm-player-dock .fm-transport { min-width:0; white-space:nowrap; }
       .fm-dock-timeline { display:flex; align-items:center; gap:9px; color:var(--fm-muted); font-size:11px;
         font-variant-numeric:tabular-nums; margin-top:2px; }
@@ -586,7 +590,7 @@ window.__ModuleLoader__.load({
         .fm-player-dock .fm-controls .fm-button{font-size:12px;min-height:36px;padding:6px 9px}
         .fm-dock-timeline{gap:6px}
       }
-      @container fishfm (max-width:440px) {
+      @container fishfm (max-width:480px) {
         .fm-player-dock { grid-template-columns:minmax(0,1fr);gap:8px; }
         .fm-volume { justify-self:center; }
       }
@@ -631,7 +635,7 @@ window.__ModuleLoader__.load({
       .fm-lyrics-scroll { position:relative;height:292px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:20px 8px 72px 0;box-sizing:border-box; }
       .fm-lyric-line { display:block;width:100%;padding:10px 0;border:0;text-align:left;background:transparent;color:var(--fm-muted);font:inherit;line-height:1.55;cursor:pointer;overflow-wrap:anywhere;border-radius:6px; }
       .fm-lyric-line:disabled { cursor:default;opacity:1; }
-      .fm-lyric-original { display:block;font-size:22px;font-weight:500;white-space:pre-wrap;transition:color 160ms ease; }
+      .fm-lyric-original { display:block;font-size:20px;font-weight:500;white-space:pre-wrap; }
       .fm-lyric-line[data-active=true] .fm-lyric-original { color:var(--fm-accent);font-weight:650; }
       .fm-lyric-line:hover:not(:disabled) .fm-lyric-original { color:var(--fm-accent); }
       .fm-lyric-secondary { display:block;font-size:13px;line-height:1.7;margin-top:4px;white-space:pre-wrap;font-weight:400; }
@@ -647,7 +651,6 @@ window.__ModuleLoader__.load({
         .fm-now-layout { grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:20px; }
         .fm-lyrics { border-left:0;border-top:1px solid var(--fm-line);padding:12px 0 0; }
         .fm-lyrics-scroll { height:250px;padding-top:10px; }
-        .fm-lyric-original { font-size:20px; }
       }
       @container fishfm (max-width:560px) {
         .fishfm .fm-now-layout .fm-companion-hero { grid-template-columns:100px minmax(0,1fr);gap:16px;padding:12px 0; }
@@ -664,7 +667,6 @@ window.__ModuleLoader__.load({
         .fm-lyric-original { font-size:18px; }
       }
       @media (max-height:700px) { .fm-lyrics-scroll { height:220px; } }
-      @media (prefers-reduced-motion:reduce) { .fm-lyric-original { transition:none; } }
       /* Proposal A + A1: refined native polish & modular draggable settings */
       .fishfm,.fm-float {
         --fm-r-sm:6px; --fm-r-md:10px; --fm-r-lg:14px;
@@ -697,8 +699,28 @@ window.__ModuleLoader__.load({
         transition:color var(--fm-fast) var(--fm-ease),background-color var(--fm-fast) var(--fm-ease); }
       .fm-page-nav button:hover { color:var(--fm-ink); background:var(--fm-hover); }
       .fm-page-nav button[aria-pressed=true] { background:transparent; border-bottom-color:transparent; }
-      .fm-page-nav button[aria-pressed=true]::after { content:''; position:absolute; left:10px; right:10px; bottom:-1px;
+      .fm-tab-ink { position:absolute; left:10px; right:10px; bottom:-1px; transform-origin:left; pointer-events:none;
         height:2.5px; border-radius:3px 3px 0 0; background:var(--fm-accent); }
+      @container fishfm (max-width:360px) {
+        .fm-page-nav { gap:0; justify-content:space-between; }
+        .fm-page-nav button { padding-inline:4px; }
+        .fm-tab-ink { left:3px; right:3px; }
+      }
+      /* Only newly visible content enters. Keep the dock, focus and form state in place. */
+      .fm-wrap > [data-fm-page]:not([hidden]) {
+        transition:opacity var(--fm-fast) ease-out,transform var(--fm-base) var(--fm-ease); }
+      .fm-dock-track, :is(.fm-transport,.fm-float-actions,.fm-float-controls) svg { transition:opacity var(--fm-fast) ease-out,transform var(--fm-fast) var(--fm-ease); }
+      @starting-style {
+        .fm-wrap > [data-fm-page]:not([hidden]) { opacity:.5; }
+        .fishfm[data-motion=full] .fm-wrap > [data-fm-page]:not([hidden]) {
+          transform:translateY(5px); }
+        .fm-dock-track { opacity:.35; }
+        :is(.fishfm,.fm-float)[data-motion=full] :is(.fm-transport,.fm-float-actions,.fm-float-controls) svg {
+          opacity:.45; transform:scale(.78); }
+      }
+      @media(prefers-reduced-motion:reduce) {
+        .fm-tab-ink,.fm-setting-tile { transform:none!important; }
+      }
       .fm-now-layout { margin:8px 0 22px; }
       .fm-companion-hero .fm-feedback-button { border-radius:999px; padding:6px 14px;
         box-shadow:0 1px 2px hsl(222 44% 22% / .04); }
@@ -718,8 +740,14 @@ window.__ModuleLoader__.load({
       .fm-lyric-line { padding:9px 10px; margin:0; width:100%; border-radius:var(--fm-r-md);
         transition:background-color var(--fm-fast) var(--fm-ease),opacity var(--fm-fast) var(--fm-ease); }
       .fm-lyric-line:hover:not(:disabled) { background:var(--fm-hover); }
-      .fm-lyric-original { font-size:20px; opacity:.58; transition:color var(--fm-fast) var(--fm-ease),opacity var(--fm-fast) var(--fm-ease); }
-      .fm-lyric-line[data-active=true] .fm-lyric-original { opacity:1; font-size:21px; }
+      .fm-lyric-original { opacity:.58; transition:color var(--fm-fast) var(--fm-ease),opacity var(--fm-fast) var(--fm-ease),
+        transform var(--fm-base) var(--fm-ease); }
+      .fm-lyric-line[data-active=true] .fm-lyric-original { opacity:1; }
+      @media(prefers-reduced-motion:no-preference) {
+        .fishfm[data-motion=full] .fm-lyric-line[data-active=true] .fm-lyric-original { transform:translateX(4px); }
+        .fishfm[data-motion=full] .fm-feedback-button > span { transition:transform var(--fm-base) var(--fm-spring); }
+        .fishfm[data-motion=full] .fm-feedback-button[aria-pressed=true] > span { transform:scale(1.2); }
+      }
       .fm-lyric-line:hover:not(:disabled) .fm-lyric-original { opacity:.95; }
       .fm-persona-card { padding:20px 22px 16px; }
       .fm-picks { gap:12px; margin:16px 0 8px; }
@@ -741,6 +769,13 @@ window.__ModuleLoader__.load({
       .fm-player-dock { padding:13px 24px; background:var(--fm-dock-bg);
         backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); box-shadow:var(--fm-dock-shadow); }
       .fm-player-dock .fm-transport { min-height:34px; padding:5px 13px; border-radius:var(--fm-r-md); }
+      .fm-player-dock .fm-controls .fm-transport { padding-inline:3px; gap:4px; }
+      .fm-player-dock .fm-transport svg { flex-shrink:0; }
+      @container fishfm (max-width:320px) {
+        .fm-player-dock .fm-controls { gap:4px; }
+        .fm-player-dock .fm-transport svg { width:15px; }
+        .fm-player-dock .fm-transport[aria-busy=true] svg { display:none; }
+      }
       .fm-dock-timeline .fm-seek-tooltip { bottom:calc(50% + 10px); top:auto; box-shadow:0 4px 12px rgba(0,0,0,.18); }
       .fm-volume-slider::-webkit-slider-runnable-track { height:4px; transition:height 140ms ease; }
       .fm-volume-slider:hover::-webkit-slider-runnable-track { height:6px; }
@@ -751,7 +786,7 @@ window.__ModuleLoader__.load({
         box-shadow:var(--fm-popup-shadow),var(--fm-inner-rim); }
       .fm-float-progress { position:absolute; left:0; right:0; bottom:0; height:2px;
         background:color-mix(in srgb,var(--fm-line) 65%,transparent); pointer-events:none; }
-      .fm-float-progress>i { display:block; height:100%; background:var(--fm-accent); border-radius:0 2px 2px 0; }
+      .fm-float-progress>i { display:block; height:100%; transform-origin:left; transition:transform 200ms linear; background:var(--fm-accent); border-radius:0 2px 2px 0; }
       .fm-float-drawer { border-radius:13px; background:color-mix(in srgb,var(--fm-raised) 95%,transparent);
         backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
       .fm-float-controls { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
@@ -1983,26 +2018,50 @@ window.__ModuleLoader__.load({
         h('img', { src: base + (dancing && (motion || 'full') === 'full' ? 'whale-pot-dance.gif' : still), alt }));
     }
 
-    /**
-     * 播放进度平滑显示：状态每 ~2.2 秒轮询一次，直接渲染会在界面上"跳格"。
-     * 以最近一次服务端进度为锚点，播放中按本地时钟插值推进；暂停、切歌或
-     * 收到新快照时重新锚定。首次渲染与无锚点时返回服务端原值。
-     */
-    function useSmoothProgress(current, active) {
-      const anchor = React.useRef(null);
-      const [, tick] = React.useState(0);
-      const id = current?.playInstanceId ?? null;
+    // 面板内共用播放时钟。进度条订阅毫秒值，歌词只订阅行号，
+    // 避免每 200ms 重新构造整个面板、设置卡片和歌单。
+    function useProgressClock(current, active) {
+      const id = current?.playInstanceId;
       const positionMs = current?.positionMs ?? 0;
-      React.useEffect(() => {
-        anchor.current = active ? { id, at: Date.now(), ms: positionMs } : null;
-        if (!active || !id) return undefined;
-        const timer = setInterval(() => tick(value => value + 1), 200);
-        return () => clearInterval(timer);
+      const durationMs = current?.track?.durationMs;
+      const clock = React.useMemo(() => {
+        const listeners = new Set();
+        let position = positionMs;
+        return {
+          read: () => position,
+          subscribe(listener) {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          },
+          update(value) {
+            if (value === position) return;
+            position = value;
+            for (const notify of listeners) notify();
+          },
+        };
       }, [id, positionMs, active]);
-      return interpolatedPosition({
-        anchor: anchor.current?.ms === positionMs ? anchor.current : null, playInstanceId: id, positionMs,
-        durationMs: current?.track?.durationMs, now: Date.now(), active,
-      });
+      React.useEffect(() => {
+        if (!active || !id) return undefined;
+        const anchor = { id, at: Date.now(), ms: positionMs };
+        const tick = () => clock.update(interpolatedPosition({
+          anchor, playInstanceId: id, positionMs, durationMs, now: Date.now(), active,
+        }));
+        let timer;
+        const sync = () => {
+          clearInterval(timer);
+          if (!document.hidden) {
+            tick();
+            timer = setInterval(tick, 200);
+          }
+        };
+        sync();
+        document.addEventListener('visibilitychange', sync);
+        return () => {
+          document.removeEventListener('visibilitychange', sync);
+          clearInterval(timer);
+        };
+      }, [clock, active, id, positionMs, durationMs]);
+      return clock;
     }
 
     function usePresence(open, level) {
@@ -2061,7 +2120,8 @@ window.__ModuleLoader__.load({
     }
 
     // src/ui/client/timeline.mjs
-    function PlaybackTimeline({ controller, state, positionMs, playbackLabel }) {
+    function PlaybackTimeline({ controller, state, progress, playbackLabel }) {
+      const positionMs = React.useSyncExternalStore(progress.subscribe, progress.read);
       const { snapshot, connected, transportPending } = state;
       const { playInstanceId, track } = snapshot.current;
       const duration = track?.durationMs;
@@ -2183,7 +2243,7 @@ window.__ModuleLoader__.load({
       return low - 1;
     }
 
-    function Lyrics({ controller, snapshot, connected, visible, positionMs, motion, transportPending, accountContext = '' }) {
+    function Lyrics({ controller, snapshot, connected, visible, progress, motion, transportPending, accountContext = '' }) {
       const track = snapshot?.current?.track;
       const key = track ? `${track.provider}:${track.providerTrackId}|${accountContext}` : '';
       const [loaded, setLoaded] = React.useState(null);
@@ -2215,7 +2275,8 @@ window.__ModuleLoader__.load({
       const value = loaded?.key === key ? loaded : null;
       const data = value?.data;
       const lines = data?.lines ?? [];
-      const index = lyricLineIndex(lines, positionMs);
+      const index = React.useSyncExternalStore(progress.subscribe,
+        () => visible && pageVisible ? lyricLineIndex(lines, progress.read()) : -1);
       React.useEffect(() => {
         if (!following || !visible || !pageVisible || index < 0) return;
         const root = viewport.current;
@@ -2828,6 +2889,10 @@ window.__ModuleLoader__.load({
     }
 
     // src/ui/client/panel.mjs
+    function allowMovement(motion) {
+      return (motion ?? 'full') === 'full' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    }
+
     function Panel({ controller, back }) {
       const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
       const snapshot = state.snapshot;
@@ -2845,6 +2910,7 @@ window.__ModuleLoader__.load({
       const boardRef = React.useRef(null), flipRectsRef = React.useRef(null), focusGripRef = React.useRef(null);
       const [platformExpanded, setPlatformExpanded] = React.useState(false);
       const [guideFocus, setGuideFocus] = React.useState(null);
+      const inkRef = React.useRef(null), previousInk = React.useRef(null);
       const [view, setView] = React.useState('listen');
       const [dragTile, setDragTile] = React.useState(null);
       const [dropTile, setDropTile] = React.useState(null);
@@ -2857,7 +2923,23 @@ window.__ModuleLoader__.load({
         autoFill: true,
       };
       const autoFill = settingsLayout.autoFill !== false;
+      // Measure the moving underline before navigation, including interrupted slides.
+      // Its final position is owned by the active button, even when tabs reflow.
+      React.useLayoutEffect(() => {
+        const ink = inkRef.current;
+        const from = previousInk.current;
+        previousInk.current = null;
+        if (!ink || !from || !allowMovement(state.motion)) return;
+        const to = ink.getBoundingClientRect();
+        if (!to.width || Math.abs(from.top - to.top) > 1) return;
+        const slide = ink.animate?.([
+          { transform: `translateX(${from.left - to.left}px) scaleX(${from.width / to.width})` },
+          { transform: 'none' },
+        ], { duration: 220, easing: 'cubic-bezier(.22,.61,.36,1)' });
+        return () => slide?.cancel();
+      }, [view, state.motion]);
       const captureTileRects = () => {
+        if (!allowMovement(state.motion)) return;
         const board = boardRef.current;
         if (!board?.querySelectorAll) return;
         const rects = new Map();
@@ -2874,7 +2956,29 @@ window.__ModuleLoader__.load({
         captureTileRects();
         controller.resetSettingsLayout?.();
       };
-      React.useEffect(() => {
+      React.useLayoutEffect(() => {
+        const board = boardRef.current;
+        if (view !== 'settings' || !board) return;
+        const frames = Array.from(board.querySelectorAll('.fm-tile-frame'));
+        if (!autoFill) {
+          frames.forEach(frame => { frame.parentElement.style.gridRowEnd = ''; });
+          return;
+        }
+        const span = (frame, height) => {
+          if (height > 0) frame.parentElement.style.gridRowEnd = `span ${Math.ceil(height) + 14}`;
+        };
+        // Resolve grid spans before measuring destinations. ResizeObserver supplies
+        // subsequent sizes directly, including intermediate disclosure frames.
+        const heights = frames.map(frame => frame.getBoundingClientRect().height);
+        frames.forEach((frame, i) => span(frame, heights[i]));
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(entries => {
+          for (const { target, contentRect } of entries) span(target, contentRect.height);
+        });
+        frames.forEach(frame => observer.observe(frame));
+        return () => observer.disconnect();
+      }, [autoFill, settingsLayout, view]);
+      React.useLayoutEffect(() => {
         const focusId = focusGripRef.current;
         if (focusId) {
           focusGripRef.current = null;
@@ -2884,54 +2988,23 @@ window.__ModuleLoader__.load({
         flipRectsRef.current = null;
         const board = boardRef.current;
         if (!firstRects || !board?.querySelectorAll) return;
-        const reduced = state.motion === 'off' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        if (reduced) return;
-        const duration = state.motion === 'reduced' ? 150 : 280;
+        if (!allowMovement(state.motion)) return;
+        const moves = [];
         board.querySelectorAll('[data-tile-id]').forEach(el => {
           const first = firstRects.get(el.dataset.tileId);
-          if (!first || !el.getBoundingClientRect) return;
+          if (!first) return;
           const last = el.getBoundingClientRect();
           const dx = first.left - last.left;
           const dy = first.top - last.top;
-          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-          el.style.transition = 'none';
-          el.style.transform = `translate(${dx}px, ${dy}px)`;
-          el.getBoundingClientRect();
-          el.style.transition = `transform ${duration}ms var(--fm-ease)`;
-          el.style.transform = '';
-          const cleanup = () => { el.style.transition = ''; el.removeEventListener('transitionend', cleanup); };
-          el.addEventListener('transitionend', cleanup);
-          setTimeout(cleanup, duration + 60);
+          if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) moves.push({ el, dx, dy });
         });
-      }, [settingsLayout, state.motion]);
-      React.useEffect(() => {
-        const board = boardRef.current;
-        if (!board?.querySelectorAll) return undefined;
-        const tiles = Array.from(board.querySelectorAll('[data-tile-id]'));
-        if (!autoFill) {
-          tiles.forEach(tile => { tile.style.gridRowEnd = ''; });
-          return undefined;
-        }
-        const syncSpan = tile => {
-          const frame = tile.querySelector?.('.fm-tile-frame');
-          if (!frame) return;
-          const height = Math.ceil(frame.offsetHeight || frame.getBoundingClientRect?.().height || 0);
-          if (height > 0) tile.style.gridRowEnd = `span ${height + 14}`;
-        };
-        tiles.forEach(syncSpan);
-        if (typeof ResizeObserver === 'undefined') return undefined;
-        const observer = new ResizeObserver(entries => {
-          for (const entry of entries) {
-            const tile = entry.target.closest?.('[data-tile-id]');
-            if (tile) syncSpan(tile);
-          }
-        });
-        tiles.forEach(tile => {
-          const frame = tile.querySelector?.('.fm-tile-frame');
-          if (frame) observer.observe(frame);
-        });
-        return () => observer.disconnect();
-      }, [autoFill, settingsLayout, view, mountedViews]);
+        // Read every destination before starting animations. A new move cancels
+        // the previous run without leaving inline transitions or cleanup timers.
+        const animations = moves.map(({ el, dx, dy }) => el.animate?.([
+          { transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' },
+        ], { duration: 260, easing: 'cubic-bezier(.22,.61,.36,1)' }));
+        return () => animations.forEach(animation => animation?.cancel());
+      }, [settingsLayout, state.motion, view]);
       React.useEffect(() => {
         if (!guideFocus || view !== (['connect', 'import'].includes(guideFocus) ? 'settings' : 'listen')) return;
         const region = neteaseRef.current;
@@ -2955,7 +3028,7 @@ window.__ModuleLoader__.load({
       const playing = snapshot?.status === 'playing';
       const presentation = playbackPresentation(snapshot, state.connected);
       const transport = playbackControls(state);
-      const positionMs = useSmoothProgress(current, presentation.active && !snapshot?.seekPending);
+      const progress = useProgressClock(current, presentation.active && !snapshot?.seekPending);
       const insights=state.insights;
       const art = presentation.art;
       const accountHint = state.platformError ? '连接状态读取失败' : !state.connected ? '连接中断' : ({authorized:`${automaticSource === 'qq' ? 'QQ 音乐' : '网易云'}已登录`,expired:'登录已过期',signed_out:'未登录',login_required:'等待登录'}[state.platforms?.[automaticSource]?.account?.status] || '查看连接');
@@ -3208,6 +3281,9 @@ window.__ModuleLoader__.load({
       const replyCurrent = !current?.decisionId || !insights?.reply?.decisionId || current.decisionId === insights.reply.decisionId;
       const selectView = (value, loadProfile = true) => {
         controller.setFeedbackOpen(value === 'taste' && feedbackRef.current?.querySelector('.fm-feedback-manager')?.open === true);
+        if (value !== view && inkRef.current && allowMovement(state.motion)) {
+          previousInk.current = inkRef.current.getBoundingClientRect();
+        }
         setView(value);
         setMountedViews(current => current.has(value) ? current : new Set(current).add(value));
         if (loadProfile) controller.ensureProfile();
@@ -3235,17 +3311,17 @@ window.__ModuleLoader__.load({
         return { label: '重新找歌', onClick: () => controller.platformAction('discovery', automaticSource) };
       })();
       const dock = () => h('div', { className: 'fm-player-dock', 'aria-label': '播放控制' },
-        h('div', { className: 'fm-dock-track' }, h('strong', null, current?.track?.title || '肥鱼电台'), h('span', null, (current?.track ? `${current.track.artist || '未知艺人'} · ${current.track.provider === 'qq' ? 'QQ 音乐' : '网易云音乐'}` : '') || '等待音乐')),
+        h('div', { className: 'fm-dock-track', key: current?.playInstanceId }, h('strong', null, current?.track?.title || '肥鱼电台'), h('span', null, (current?.track ? `${current.track.artist || '未知艺人'} · ${current.track.provider === 'qq' ? 'QQ 音乐' : '网易云音乐'}` : '') || '等待音乐')),
         h('div', { className: 'fm-dock-center' }, h('div', { className: 'fm-controls' },
           h('button', { type: 'button', className: 'fm-button fm-transport', disabled: transport.previousDisabled,
             'aria-busy': state.transportPending === 'previous', onClick: () => controller.command('previous') },
             h(Svg, { type: 'prev' }), transport.previousLabel),
           h('button', { type: 'button', className: 'fm-button fm-primary fm-transport', ref: playRef, disabled: transport.playDisabled,
             'aria-busy': state.transportPending === 'pause', onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() },
-            h(Svg, { type: transport.icon }), transport.label),
+            h(Svg, { key: transport.icon, type: transport.icon }), transport.label),
           h('button', { type: 'button', className: 'fm-button fm-transport', disabled: transport.nextDisabled,
             'aria-busy': state.transportPending === 'next', onClick: () => controller.command('next') }, h(Svg, { type: 'next' }), transport.nextLabel)),
-          current && h(PlaybackTimeline, { key: current.playInstanceId, controller, state, positionMs })),
+          current && h(PlaybackTimeline, { key: current.playInstanceId, controller, state, progress })),
         h(VolumeControl, { controller, state }));
 
 
@@ -3282,7 +3358,7 @@ window.__ModuleLoader__.load({
               current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('p', null, `排序得分 ${snapshot.lastSelection.score?.toFixed(3)}；近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次。`),
               h('p', null, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')))));
       const heroWithLyrics = h('div', { className: 'fm-now-layout' }, hero,
-        h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', positionMs,
+        h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,
           motion: state.motion, transportPending: state.transportPending,
           accountContext: `${state.platforms?.[current?.track?.provider]?.account?.status ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.accountId ?? ''}` }));
       return h('div', { className: 'fishfm', 'data-view': 'main', 'data-motion': state.motion || 'full' },
@@ -3296,23 +3372,30 @@ window.__ModuleLoader__.load({
           h('nav', { className: 'fm-page-nav', 'aria-label': '电台页面' },
             ...[['listen', '正在听'], ['discover', '发现记录'], ['taste', '偏好与反馈'], ['settings', '电台设置']].map(([id, label]) => h('button', {
               type: 'button', key: id, 'aria-pressed': view === id, 'aria-controls': `${rateId}-${id}`, onClick: () => selectView(id),
-            }, label))),
+            }, label, view === id && h('span', { className: 'fm-tab-ink', 'aria-hidden': true, ref: inkRef })))),
           state.error && h('div', { className: 'fm-notice', 'data-error': true, role: 'alert' }, state.error,
             h('button', { className: 'fm-button', type: 'button', disabled: state.busy,
               onClick: errorAction.onClick }, errorAction.label)),
           snapshot?.lastError && h('div', { className: 'fm-notice', role: 'status' }, playbackNotice(snapshot)),
           snapshot?.blockUntil > Date.now() && h('div', { className: 'fm-notice' }, '今天已停止自主听歌。到期后保持暂停，直到你主动恢复。',
             h('button', { className: 'fm-button', type: 'button', disabled: state.busy || !state.connected, onClick: () => controller.command('chooseSelf') }, '恢复自主听歌')),
-          mountedViews.has('listen') && h('div', { className: 'fm-listen-page', id: `${rateId}-listen`, hidden: view !== 'listen' },
+          mountedViews.has('listen') && h('div', { className: 'fm-listen-page', id: `${rateId}-listen`, 'data-fm-page': true, hidden: view !== 'listen' },
             h(UsageGuide, { state, onStep: guideStep, onClose: controller.closeGuide, rootRef: guideRef, titleId: `${rateId}-guide` }), heroWithLyrics,
             h(Persona, { key: 'pool', state, controller, selectedModel, onSelectModel: setSelectedModel })),
-          mountedViews.has('discover') && h('div', { className: 'fm-discover-page', id: `${rateId}-discover`, hidden: view !== 'discover' }, h(Discoveries, { state, expanded: true })),
-          mountedViews.has('taste') && h('div', { ref: feedbackRef, className: 'fm-taste-page', id: `${rateId}-taste`, hidden: view !== 'taste' }, preferencesColumn),
-          mountedViews.has('settings') && h('div', { className: 'fm-settings-page', id: `${rateId}-settings`, hidden: view !== 'settings' }, settingsBody),
+          mountedViews.has('discover') && h('div', { className: 'fm-discover-page', id: `${rateId}-discover`, 'data-fm-page': true, hidden: view !== 'discover' }, h(Discoveries, { state, expanded: true })),
+          mountedViews.has('taste') && h('div', { ref: feedbackRef, className: 'fm-taste-page', id: `${rateId}-taste`, 'data-fm-page': true, hidden: view !== 'taste' }, preferencesColumn),
+          mountedViews.has('settings') && h('div', { className: 'fm-settings-page', id: `${rateId}-settings`, 'data-fm-page': true, hidden: view !== 'settings' }, settingsBody),
           dock()));
     }
 
     // src/ui/client/floating.mjs
+    function FloatingProgress({ progress, durationMs }) {
+      const positionMs = React.useSyncExternalStore(progress.subscribe, progress.read);
+      const ratio = Math.min(1, Math.max(0, positionMs / durationMs));
+      return h('div', { className: 'fm-float-progress', 'aria-hidden': true },
+        h('i', { style: { transform: `scaleX(${ratio})` } }));
+    }
+
     function FloatingPlayer({ controller, layout, usePanelInfo }) {
       const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
       const activePanelId = typeof usePanelInfo === 'function' ? usePanelInfo(info => info.activePanelId) : null;
@@ -3340,7 +3423,8 @@ window.__ModuleLoader__.load({
       const mode = !settings.listening ? (settings.humanPlayback ? 'manual' : 'off') : !settings.humanPlayback ? 'silent' : settings.strategy === 'focus' ? 'focus' : 'normal';
       const presentation = playbackPresentation(snapshot, state.connected);
       const transport = playbackControls(state);
-      const positionMs = useSmoothProgress(current, presentation.active && !snapshot?.seekPending);
+      const visible = state.widgetVisible && activePanelId !== 'fishfm';
+      const progress = useProgressClock(current, visible && presentation.active && !snapshot?.seekPending);
       const image = presentation.art;
       const blocked = !state.connected || state.busy;
       function openDrawer() { priorFocus.current = document.activeElement; setMenuOpen(false); setExpanded(true); }
@@ -3434,7 +3518,7 @@ window.__ModuleLoader__.load({
         if (event.key === 'End') top = frame.height - rect.height - 4;
         controller.setWidgetPosition({ edge, top: Math.max(4, Math.min(frame.height - rect.height - 4, top)) });
       }
-      if (!state.widgetVisible || activePanelId === 'fishfm') return null;
+      if (!visible) return null;
       const position = state.widgetPosition;
       const style = dragPosition
         ? { left: `${dragPosition.left}px`, top: `${dragPosition.top}px`, right: 'auto', bottom: 'auto' }
@@ -3467,7 +3551,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'fm-float-drawer-body' },
             current ? h(React.Fragment, null,
               h('div', { className: 'fm-float-track' }, h('strong', null, current.track?.title || '正在播放'), h('span', null, current.track?.artist || '未知艺人')),
-              h(PlaybackTimeline, { key: current.playInstanceId, controller, state, positionMs,
+              h(PlaybackTimeline, { key: current.playInstanceId, controller, state, progress,
                 playbackLabel: playing ? '正在播放' : paused ? '已暂停' : '等待音乐' }))
               : h('div', { className: 'fm-float-empty' }, snapshot ? '当前没有播放曲目。可以打开电台设置或导入音乐。' : state.connected ? '正在读取播放状态…' : '本地音乐服务暂时无法连接。'),
             state.error && h('div', { className: 'fm-notice', 'data-error': true, role: 'alert' }, state.error,
@@ -3481,7 +3565,7 @@ window.__ModuleLoader__.load({
                 onClick: () => controller.command('previous') }, h(Svg, { type: 'prev' }), transport.previousLabel),
               h('button', { type: 'button', className: 'fm-button fm-primary', disabled: transport.playDisabled,
                 'aria-label': transport.label, 'aria-busy': state.transportPending === 'pause',
-                onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { type: transport.icon }), transport.label),
+                onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { key: transport.icon, type: transport.icon }), transport.label),
               h('button', { type: 'button', className: 'fm-button', disabled: transport.nextDisabled,
                 'aria-label': '播放下一首', 'aria-busy': state.transportPending === 'next', onClick: () => controller.command('next') }, h(Svg, { type: 'next' }), transport.nextLabel)))),
         menuPresence.mounted && h('div', { className: 'fm-float-menu', role: 'menu', 'aria-label': '音乐快捷菜单',
@@ -3517,14 +3601,13 @@ window.__ModuleLoader__.load({
               onClick: () => controller.command('previous') }, h(Svg, { type: 'prev' })),
             h('button', { type: 'button', className: 'fm-float-icon', 'aria-label': transport.label, title: transport.label,
               'aria-busy': state.transportPending === 'pause', disabled: transport.playDisabled,
-              onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { type: transport.icon })),
+              onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { key: transport.icon, type: transport.icon })),
             h('button', { type: 'button', className: 'fm-float-icon', 'aria-label': '播放下一首', title: transport.nextLabel,
               'aria-busy': state.transportPending === 'next', disabled: transport.nextDisabled,
               onClick: () => controller.command('next') }, h(Svg, { type: 'next' })),
             h('button', { type: 'button', className: 'fm-float-icon fm-float-more', 'aria-label': '更多音乐设置',
             'aria-haspopup': 'menu', 'aria-expanded': menuOpen, onClick: () => menuOpen ? closeOverlay() : openMenu() }, h(Svg, { type: 'more' }))),
-          current?.track?.durationMs > 0 && h('div', { className: 'fm-float-progress', 'aria-hidden': true },
-            h('i', { style: { width: `${Math.min(100, Math.max(0, 100 * positionMs / current.track.durationMs))}%` } }))),
+          current?.track?.durationMs > 0 && h(FloatingProgress, { key: current.playInstanceId, progress, durationMs: current.track.durationMs })),
       );
     }
 

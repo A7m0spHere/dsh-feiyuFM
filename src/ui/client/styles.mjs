@@ -77,7 +77,11 @@ export const css = `
   .fm-primary:after { content:''; pointer-events:none; position:absolute; inset:0;
     background:linear-gradient(110deg,transparent 20%,color-mix(in srgb,var(--fm-on-accent) 20%,transparent) 50%,transparent 80%);
     transform:translateX(-120%); transition:transform var(--fm-sheen) var(--fm-ease); }
-  .fm-primary:hover:after { transform:translateX(120%); }
+  @media(prefers-reduced-motion:no-preference) {
+    :is(.fishfm,.fm-float)[data-motion=full] .fm-primary:hover:after { transform:translateX(120%); }
+  }
+  :is(.fishfm,.fm-float):not([data-motion=full]) .fm-primary:after { display:none; }
+  @media(prefers-reduced-motion:reduce) { .fm-primary:after { display:none; } }
   .fm-widget-pref[aria-pressed=true] { color:var(--fm-accent-ink); background:var(--fm-accent-soft); }
   .fm-hero { display:grid; grid-template-columns:minmax(0,1fr) 88px; align-items:center; gap:10px 14px;
     padding:16px; margin-bottom:12px; background:var(--fm-surface); border:1px solid var(--fm-line);
@@ -425,7 +429,7 @@ export const css = `
       .fishfm details::details-content { transition:none!important; }
     }
   }
-  @keyframes fm-page-in { from{opacity:0;transform:translateY(var(--fm-motion-shift));filter:blur(1px)} to{opacity:1;transform:none;filter:none} }
+  @keyframes fm-page-in { from{opacity:0;transform:translateY(var(--fm-motion-shift))} to{opacity:1;transform:none} }
   @keyframes fm-rise { from{opacity:0;transform:translateY(var(--fm-motion-shift))} to{opacity:1;transform:none} }
   @keyframes fm-swap { from{opacity:0;transform:translateY(var(--fm-motion-shift))} to{opacity:1;transform:none} }
   @keyframes fm-pop-in { from{opacity:0;transform:translateY(var(--fm-motion-shift)) scale(.97)} to{opacity:1;transform:none} }
@@ -492,7 +496,7 @@ export const css = `
   .fm-companion-hero .fm-live { font-size:12px; }
   .fm-mode-label { border-left:1px solid var(--fm-line-strong); margin-left:4px; padding-left:10px; color:var(--fm-muted); }
   .fm-companion-hero .fm-feedback-actions { margin-top:20px; }
-  .fm-companion-hero .fm-feedback-button { min-height:34px; background:var(--fm-surface); font-size:12px; }
+  .fm-companion-hero .fm-feedback-button { min-height:34px; font-size:12px; }
   .fm-companion-hero .fm-feedback-note { margin-top:8px; font-size:12px; }
   .fm-companion-hero .fm-reply { margin-top:22px; padding:0 0 0 13px; border-top:0;
     border-left:2px solid color-mix(in srgb,var(--fm-accent) 28%,var(--fm-line)); }
@@ -529,7 +533,7 @@ export const css = `
   .fm-dock-track strong { font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .fm-dock-track>span { font-size:12px; color:var(--fm-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .fm-dock-center { min-width:0; }
-  .fm-player-dock .fm-controls { justify-content:center; flex-wrap:nowrap; gap:8px; }
+  .fm-player-dock .fm-controls { display:grid; grid-template-columns:1fr 1.2fr 1fr; gap:8px; max-width:336px; margin-inline:auto; }
   .fm-player-dock .fm-transport { min-width:0; white-space:nowrap; }
   .fm-dock-timeline { display:flex; align-items:center; gap:9px; color:var(--fm-muted); font-size:11px;
     font-variant-numeric:tabular-nums; margin-top:2px; }
@@ -580,7 +584,7 @@ export const css = `
     .fm-player-dock .fm-controls .fm-button{font-size:12px;min-height:36px;padding:6px 9px}
     .fm-dock-timeline{gap:6px}
   }
-  @container fishfm (max-width:440px) {
+  @container fishfm (max-width:480px) {
     .fm-player-dock { grid-template-columns:minmax(0,1fr);gap:8px; }
     .fm-volume { justify-self:center; }
   }
@@ -625,7 +629,7 @@ export const css = `
   .fm-lyrics-scroll { position:relative;height:292px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:20px 8px 72px 0;box-sizing:border-box; }
   .fm-lyric-line { display:block;width:100%;padding:10px 0;border:0;text-align:left;background:transparent;color:var(--fm-muted);font:inherit;line-height:1.55;cursor:pointer;overflow-wrap:anywhere;border-radius:6px; }
   .fm-lyric-line:disabled { cursor:default;opacity:1; }
-  .fm-lyric-original { display:block;font-size:22px;font-weight:500;white-space:pre-wrap;transition:color 160ms ease; }
+  .fm-lyric-original { display:block;font-size:20px;font-weight:500;white-space:pre-wrap; }
   .fm-lyric-line[data-active=true] .fm-lyric-original { color:var(--fm-accent);font-weight:650; }
   .fm-lyric-line:hover:not(:disabled) .fm-lyric-original { color:var(--fm-accent); }
   .fm-lyric-secondary { display:block;font-size:13px;line-height:1.7;margin-top:4px;white-space:pre-wrap;font-weight:400; }
@@ -641,7 +645,6 @@ export const css = `
     .fm-now-layout { grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:20px; }
     .fm-lyrics { border-left:0;border-top:1px solid var(--fm-line);padding:12px 0 0; }
     .fm-lyrics-scroll { height:250px;padding-top:10px; }
-    .fm-lyric-original { font-size:20px; }
   }
   @container fishfm (max-width:560px) {
     .fishfm .fm-now-layout .fm-companion-hero { grid-template-columns:100px minmax(0,1fr);gap:16px;padding:12px 0; }
@@ -658,7 +661,6 @@ export const css = `
     .fm-lyric-original { font-size:18px; }
   }
   @media (max-height:700px) { .fm-lyrics-scroll { height:220px; } }
-  @media (prefers-reduced-motion:reduce) { .fm-lyric-original { transition:none; } }
   /* Proposal A + A1: refined native polish & modular draggable settings */
   .fishfm,.fm-float {
     --fm-r-sm:6px; --fm-r-md:10px; --fm-r-lg:14px;
@@ -691,8 +693,28 @@ export const css = `
     transition:color var(--fm-fast) var(--fm-ease),background-color var(--fm-fast) var(--fm-ease); }
   .fm-page-nav button:hover { color:var(--fm-ink); background:var(--fm-hover); }
   .fm-page-nav button[aria-pressed=true] { background:transparent; border-bottom-color:transparent; }
-  .fm-page-nav button[aria-pressed=true]::after { content:''; position:absolute; left:10px; right:10px; bottom:-1px;
+  .fm-tab-ink { position:absolute; left:10px; right:10px; bottom:-1px; transform-origin:left; pointer-events:none;
     height:2.5px; border-radius:3px 3px 0 0; background:var(--fm-accent); }
+  @container fishfm (max-width:360px) {
+    .fm-page-nav { gap:0; justify-content:space-between; }
+    .fm-page-nav button { padding-inline:4px; }
+    .fm-tab-ink { left:3px; right:3px; }
+  }
+  /* Only newly visible content enters. Keep the dock, focus and form state in place. */
+  .fm-wrap > [data-fm-page]:not([hidden]) {
+    transition:opacity var(--fm-fast) ease-out,transform var(--fm-base) var(--fm-ease); }
+  .fm-dock-track, :is(.fm-transport,.fm-float-actions,.fm-float-controls) svg { transition:opacity var(--fm-fast) ease-out,transform var(--fm-fast) var(--fm-ease); }
+  @starting-style {
+    .fm-wrap > [data-fm-page]:not([hidden]) { opacity:.5; }
+    .fishfm[data-motion=full] .fm-wrap > [data-fm-page]:not([hidden]) {
+      transform:translateY(5px); }
+    .fm-dock-track { opacity:.35; }
+    :is(.fishfm,.fm-float)[data-motion=full] :is(.fm-transport,.fm-float-actions,.fm-float-controls) svg {
+      opacity:.45; transform:scale(.78); }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    .fm-tab-ink,.fm-setting-tile { transform:none!important; }
+  }
   .fm-now-layout { margin:8px 0 22px; }
   .fm-companion-hero .fm-feedback-button { border-radius:999px; padding:6px 14px;
     box-shadow:0 1px 2px hsl(222 44% 22% / .04); }
@@ -712,8 +734,14 @@ export const css = `
   .fm-lyric-line { padding:9px 10px; margin:0; width:100%; border-radius:var(--fm-r-md);
     transition:background-color var(--fm-fast) var(--fm-ease),opacity var(--fm-fast) var(--fm-ease); }
   .fm-lyric-line:hover:not(:disabled) { background:var(--fm-hover); }
-  .fm-lyric-original { font-size:20px; opacity:.58; transition:color var(--fm-fast) var(--fm-ease),opacity var(--fm-fast) var(--fm-ease); }
-  .fm-lyric-line[data-active=true] .fm-lyric-original { opacity:1; font-size:21px; }
+  .fm-lyric-original { opacity:.58; transition:color var(--fm-fast) var(--fm-ease),opacity var(--fm-fast) var(--fm-ease),
+    transform var(--fm-base) var(--fm-ease); }
+  .fm-lyric-line[data-active=true] .fm-lyric-original { opacity:1; }
+  @media(prefers-reduced-motion:no-preference) {
+    .fishfm[data-motion=full] .fm-lyric-line[data-active=true] .fm-lyric-original { transform:translateX(4px); }
+    .fishfm[data-motion=full] .fm-feedback-button > span { transition:transform var(--fm-base) var(--fm-spring); }
+    .fishfm[data-motion=full] .fm-feedback-button[aria-pressed=true] > span { transform:scale(1.2); }
+  }
   .fm-lyric-line:hover:not(:disabled) .fm-lyric-original { opacity:.95; }
   .fm-persona-card { padding:20px 22px 16px; }
   .fm-picks { gap:12px; margin:16px 0 8px; }
@@ -735,6 +763,13 @@ export const css = `
   .fm-player-dock { padding:13px 24px; background:var(--fm-dock-bg);
     backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); box-shadow:var(--fm-dock-shadow); }
   .fm-player-dock .fm-transport { min-height:34px; padding:5px 13px; border-radius:var(--fm-r-md); }
+  .fm-player-dock .fm-controls .fm-transport { padding-inline:3px; gap:4px; }
+  .fm-player-dock .fm-transport svg { flex-shrink:0; }
+  @container fishfm (max-width:320px) {
+    .fm-player-dock .fm-controls { gap:4px; }
+    .fm-player-dock .fm-transport svg { width:15px; }
+    .fm-player-dock .fm-transport[aria-busy=true] svg { display:none; }
+  }
   .fm-dock-timeline .fm-seek-tooltip { bottom:calc(50% + 10px); top:auto; box-shadow:0 4px 12px rgba(0,0,0,.18); }
   .fm-volume-slider::-webkit-slider-runnable-track { height:4px; transition:height 140ms ease; }
   .fm-volume-slider:hover::-webkit-slider-runnable-track { height:6px; }
@@ -745,7 +780,7 @@ export const css = `
     box-shadow:var(--fm-popup-shadow),var(--fm-inner-rim); }
   .fm-float-progress { position:absolute; left:0; right:0; bottom:0; height:2px;
     background:color-mix(in srgb,var(--fm-line) 65%,transparent); pointer-events:none; }
-  .fm-float-progress>i { display:block; height:100%; background:var(--fm-accent); border-radius:0 2px 2px 0; }
+  .fm-float-progress>i { display:block; height:100%; transform-origin:left; transition:transform 200ms linear; background:var(--fm-accent); border-radius:0 2px 2px 0; }
   .fm-float-drawer { border-radius:13px; background:color-mix(in srgb,var(--fm-raised) 95%,transparent);
     backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
   .fm-float-controls { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }

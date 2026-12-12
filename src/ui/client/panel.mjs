@@ -1,7 +1,7 @@
 import { playbackPresentation, playbackControls, discoveryPresentation, playbackNotice } from './presentation.mjs';
 import React from 'react';
 import { h, modes, sourceNames, stageNames, EXPRESSION_LABELS } from './shared.mjs';
-import { Svg, StatusMark, PlaybackArtwork, VolumeControl, useSmoothProgress } from './components.mjs';
+import { Svg, StatusMark, PlaybackArtwork, VolumeControl, useProgressClock } from './components.mjs';
 import { PlaybackTimeline } from './timeline.mjs';
 import { Library } from './library.mjs';
 import {Persona} from './persona.mjs';
@@ -13,6 +13,11 @@ import { DollLayer } from './dolls.mjs';
 import { UsageGuide, guideReady } from './guide.mjs';
 import { Lyrics } from './lyrics.mjs';
 import { PlatformAccount } from './platforms.mjs';
+
+function allowMovement(motion) {
+  return (motion ?? 'full') === 'full' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
 export function Panel({ controller, back }) {
   const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const snapshot = state.snapshot;
@@ -30,6 +35,7 @@ export function Panel({ controller, back }) {
   const boardRef = React.useRef(null), flipRectsRef = React.useRef(null), focusGripRef = React.useRef(null);
   const [platformExpanded, setPlatformExpanded] = React.useState(false);
   const [guideFocus, setGuideFocus] = React.useState(null);
+  const inkRef = React.useRef(null), previousInk = React.useRef(null);
   const [view, setView] = React.useState('listen');
   const [dragTile, setDragTile] = React.useState(null);
   const [dropTile, setDropTile] = React.useState(null);
@@ -42,7 +48,23 @@ export function Panel({ controller, back }) {
     autoFill: true,
   };
   const autoFill = settingsLayout.autoFill !== false;
+  // Measure the moving underline before navigation, including interrupted slides.
+  // Its final position is owned by the active button, even when tabs reflow.
+  React.useLayoutEffect(() => {
+    const ink = inkRef.current;
+    const from = previousInk.current;
+    previousInk.current = null;
+    if (!ink || !from || !allowMovement(state.motion)) return;
+    const to = ink.getBoundingClientRect();
+    if (!to.width || Math.abs(from.top - to.top) > 1) return;
+    const slide = ink.animate?.([
+      { transform: `translateX(${from.left - to.left}px) scaleX(${from.width / to.width})` },
+      { transform: 'none' },
+    ], { duration: 220, easing: 'cubic-bezier(.22,.61,.36,1)' });
+    return () => slide?.cancel();
+  }, [view, state.motion]);
   const captureTileRects = () => {
+    if (!allowMovement(state.motion)) return;
     const board = boardRef.current;
     if (!board?.querySelectorAll) return;
     const rects = new Map();
@@ -59,7 +81,29 @@ export function Panel({ controller, back }) {
     captureTileRects();
     controller.resetSettingsLayout?.();
   };
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
+    const board = boardRef.current;
+    if (view !== 'settings' || !board) return;
+    const frames = Array.from(board.querySelectorAll('.fm-tile-frame'));
+    if (!autoFill) {
+      frames.forEach(frame => { frame.parentElement.style.gridRowEnd = ''; });
+      return;
+    }
+    const span = (frame, height) => {
+      if (height > 0) frame.parentElement.style.gridRowEnd = `span ${Math.ceil(height) + 14}`;
+    };
+    // Resolve grid spans before measuring destinations. ResizeObserver supplies
+    // subsequent sizes directly, including intermediate disclosure frames.
+    const heights = frames.map(frame => frame.getBoundingClientRect().height);
+    frames.forEach((frame, i) => span(frame, heights[i]));
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(entries => {
+      for (const { target, contentRect } of entries) span(target, contentRect.height);
+    });
+    frames.forEach(frame => observer.observe(frame));
+    return () => observer.disconnect();
+  }, [autoFill, settingsLayout, view]);
+  React.useLayoutEffect(() => {
     const focusId = focusGripRef.current;
     if (focusId) {
       focusGripRef.current = null;
@@ -69,54 +113,23 @@ export function Panel({ controller, back }) {
     flipRectsRef.current = null;
     const board = boardRef.current;
     if (!firstRects || !board?.querySelectorAll) return;
-    const reduced = state.motion === 'off' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return;
-    const duration = state.motion === 'reduced' ? 150 : 280;
+    if (!allowMovement(state.motion)) return;
+    const moves = [];
     board.querySelectorAll('[data-tile-id]').forEach(el => {
       const first = firstRects.get(el.dataset.tileId);
-      if (!first || !el.getBoundingClientRect) return;
+      if (!first) return;
       const last = el.getBoundingClientRect();
       const dx = first.left - last.left;
       const dy = first.top - last.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-      el.style.transition = 'none';
-      el.style.transform = `translate(${dx}px, ${dy}px)`;
-      el.getBoundingClientRect();
-      el.style.transition = `transform ${duration}ms var(--fm-ease)`;
-      el.style.transform = '';
-      const cleanup = () => { el.style.transition = ''; el.removeEventListener('transitionend', cleanup); };
-      el.addEventListener('transitionend', cleanup);
-      setTimeout(cleanup, duration + 60);
+      if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) moves.push({ el, dx, dy });
     });
-  }, [settingsLayout, state.motion]);
-  React.useEffect(() => {
-    const board = boardRef.current;
-    if (!board?.querySelectorAll) return undefined;
-    const tiles = Array.from(board.querySelectorAll('[data-tile-id]'));
-    if (!autoFill) {
-      tiles.forEach(tile => { tile.style.gridRowEnd = ''; });
-      return undefined;
-    }
-    const syncSpan = tile => {
-      const frame = tile.querySelector?.('.fm-tile-frame');
-      if (!frame) return;
-      const height = Math.ceil(frame.offsetHeight || frame.getBoundingClientRect?.().height || 0);
-      if (height > 0) tile.style.gridRowEnd = `span ${height + 14}`;
-    };
-    tiles.forEach(syncSpan);
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(entries => {
-      for (const entry of entries) {
-        const tile = entry.target.closest?.('[data-tile-id]');
-        if (tile) syncSpan(tile);
-      }
-    });
-    tiles.forEach(tile => {
-      const frame = tile.querySelector?.('.fm-tile-frame');
-      if (frame) observer.observe(frame);
-    });
-    return () => observer.disconnect();
-  }, [autoFill, settingsLayout, view, mountedViews]);
+    // Read every destination before starting animations. A new move cancels
+    // the previous run without leaving inline transitions or cleanup timers.
+    const animations = moves.map(({ el, dx, dy }) => el.animate?.([
+      { transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' },
+    ], { duration: 260, easing: 'cubic-bezier(.22,.61,.36,1)' }));
+    return () => animations.forEach(animation => animation?.cancel());
+  }, [settingsLayout, state.motion, view]);
   React.useEffect(() => {
     if (!guideFocus || view !== (['connect', 'import'].includes(guideFocus) ? 'settings' : 'listen')) return;
     const region = neteaseRef.current;
@@ -140,7 +153,7 @@ export function Panel({ controller, back }) {
   const playing = snapshot?.status === 'playing';
   const presentation = playbackPresentation(snapshot, state.connected);
   const transport = playbackControls(state);
-  const positionMs = useSmoothProgress(current, presentation.active && !snapshot?.seekPending);
+  const progress = useProgressClock(current, presentation.active && !snapshot?.seekPending);
   const insights=state.insights;
   const art = presentation.art;
   const accountHint = state.platformError ? '连接状态读取失败' : !state.connected ? '连接中断' : ({authorized:`${automaticSource === 'qq' ? 'QQ 音乐' : '网易云'}已登录`,expired:'登录已过期',signed_out:'未登录',login_required:'等待登录'}[state.platforms?.[automaticSource]?.account?.status] || '查看连接');
@@ -393,6 +406,9 @@ export function Panel({ controller, back }) {
   const replyCurrent = !current?.decisionId || !insights?.reply?.decisionId || current.decisionId === insights.reply.decisionId;
   const selectView = (value, loadProfile = true) => {
     controller.setFeedbackOpen(value === 'taste' && feedbackRef.current?.querySelector('.fm-feedback-manager')?.open === true);
+    if (value !== view && inkRef.current && allowMovement(state.motion)) {
+      previousInk.current = inkRef.current.getBoundingClientRect();
+    }
     setView(value);
     setMountedViews(current => current.has(value) ? current : new Set(current).add(value));
     if (loadProfile) controller.ensureProfile();
@@ -420,17 +436,17 @@ export function Panel({ controller, back }) {
     return { label: '重新找歌', onClick: () => controller.platformAction('discovery', automaticSource) };
   })();
   const dock = () => h('div', { className: 'fm-player-dock', 'aria-label': '播放控制' },
-    h('div', { className: 'fm-dock-track' }, h('strong', null, current?.track?.title || '肥鱼电台'), h('span', null, (current?.track ? `${current.track.artist || '未知艺人'} · ${current.track.provider === 'qq' ? 'QQ 音乐' : '网易云音乐'}` : '') || '等待音乐')),
+    h('div', { className: 'fm-dock-track', key: current?.playInstanceId }, h('strong', null, current?.track?.title || '肥鱼电台'), h('span', null, (current?.track ? `${current.track.artist || '未知艺人'} · ${current.track.provider === 'qq' ? 'QQ 音乐' : '网易云音乐'}` : '') || '等待音乐')),
     h('div', { className: 'fm-dock-center' }, h('div', { className: 'fm-controls' },
       h('button', { type: 'button', className: 'fm-button fm-transport', disabled: transport.previousDisabled,
         'aria-busy': state.transportPending === 'previous', onClick: () => controller.command('previous') },
         h(Svg, { type: 'prev' }), transport.previousLabel),
       h('button', { type: 'button', className: 'fm-button fm-primary fm-transport', ref: playRef, disabled: transport.playDisabled,
         'aria-busy': state.transportPending === 'pause', onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() },
-        h(Svg, { type: transport.icon }), transport.label),
+        h(Svg, { key: transport.icon, type: transport.icon }), transport.label),
       h('button', { type: 'button', className: 'fm-button fm-transport', disabled: transport.nextDisabled,
         'aria-busy': state.transportPending === 'next', onClick: () => controller.command('next') }, h(Svg, { type: 'next' }), transport.nextLabel)),
-      current && h(PlaybackTimeline, { key: current.playInstanceId, controller, state, positionMs })),
+      current && h(PlaybackTimeline, { key: current.playInstanceId, controller, state, progress })),
     h(VolumeControl, { controller, state }));
 
 
@@ -467,7 +483,7 @@ export function Panel({ controller, back }) {
           current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('p', null, `排序得分 ${snapshot.lastSelection.score?.toFixed(3)}；近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次。`),
           h('p', null, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')))));
   const heroWithLyrics = h('div', { className: 'fm-now-layout' }, hero,
-    h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', positionMs,
+    h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,
       motion: state.motion, transportPending: state.transportPending,
       accountContext: `${state.platforms?.[current?.track?.provider]?.account?.status ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.accountId ?? ''}` }));
   return h('div', { className: 'fishfm', 'data-view': 'main', 'data-motion': state.motion || 'full' },
@@ -481,18 +497,18 @@ export function Panel({ controller, back }) {
       h('nav', { className: 'fm-page-nav', 'aria-label': '电台页面' },
         ...[['listen', '正在听'], ['discover', '发现记录'], ['taste', '偏好与反馈'], ['settings', '电台设置']].map(([id, label]) => h('button', {
           type: 'button', key: id, 'aria-pressed': view === id, 'aria-controls': `${rateId}-${id}`, onClick: () => selectView(id),
-        }, label))),
+        }, label, view === id && h('span', { className: 'fm-tab-ink', 'aria-hidden': true, ref: inkRef })))),
       state.error && h('div', { className: 'fm-notice', 'data-error': true, role: 'alert' }, state.error,
         h('button', { className: 'fm-button', type: 'button', disabled: state.busy,
           onClick: errorAction.onClick }, errorAction.label)),
       snapshot?.lastError && h('div', { className: 'fm-notice', role: 'status' }, playbackNotice(snapshot)),
       snapshot?.blockUntil > Date.now() && h('div', { className: 'fm-notice' }, '今天已停止自主听歌。到期后保持暂停，直到你主动恢复。',
         h('button', { className: 'fm-button', type: 'button', disabled: state.busy || !state.connected, onClick: () => controller.command('chooseSelf') }, '恢复自主听歌')),
-      mountedViews.has('listen') && h('div', { className: 'fm-listen-page', id: `${rateId}-listen`, hidden: view !== 'listen' },
+      mountedViews.has('listen') && h('div', { className: 'fm-listen-page', id: `${rateId}-listen`, 'data-fm-page': true, hidden: view !== 'listen' },
         h(UsageGuide, { state, onStep: guideStep, onClose: controller.closeGuide, rootRef: guideRef, titleId: `${rateId}-guide` }), heroWithLyrics,
         h(Persona, { key: 'pool', state, controller, selectedModel, onSelectModel: setSelectedModel })),
-      mountedViews.has('discover') && h('div', { className: 'fm-discover-page', id: `${rateId}-discover`, hidden: view !== 'discover' }, h(Discoveries, { state, expanded: true })),
-      mountedViews.has('taste') && h('div', { ref: feedbackRef, className: 'fm-taste-page', id: `${rateId}-taste`, hidden: view !== 'taste' }, preferencesColumn),
-      mountedViews.has('settings') && h('div', { className: 'fm-settings-page', id: `${rateId}-settings`, hidden: view !== 'settings' }, settingsBody),
+      mountedViews.has('discover') && h('div', { className: 'fm-discover-page', id: `${rateId}-discover`, 'data-fm-page': true, hidden: view !== 'discover' }, h(Discoveries, { state, expanded: true })),
+      mountedViews.has('taste') && h('div', { ref: feedbackRef, className: 'fm-taste-page', id: `${rateId}-taste`, 'data-fm-page': true, hidden: view !== 'taste' }, preferencesColumn),
+      mountedViews.has('settings') && h('div', { className: 'fm-settings-page', id: `${rateId}-settings`, 'data-fm-page': true, hidden: view !== 'settings' }, settingsBody),
       dock()));
 }

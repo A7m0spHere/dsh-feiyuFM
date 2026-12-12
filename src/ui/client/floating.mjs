@@ -1,8 +1,15 @@
 import { playbackPresentation, playbackControls, popupPlacement, playbackNotice } from './presentation.mjs';
 import React from 'react';
 import { h, modes } from './shared.mjs';
-import { Svg, SwipeHandle, usePresence, StatusMark, PlaybackArtwork, useSmoothProgress } from './components.mjs';
+import { Svg, SwipeHandle, usePresence, StatusMark, PlaybackArtwork, useProgressClock } from './components.mjs';
 import { PlaybackTimeline } from './timeline.mjs';
+function FloatingProgress({ progress, durationMs }) {
+  const positionMs = React.useSyncExternalStore(progress.subscribe, progress.read);
+  const ratio = Math.min(1, Math.max(0, positionMs / durationMs));
+  return h('div', { className: 'fm-float-progress', 'aria-hidden': true },
+    h('i', { style: { transform: `scaleX(${ratio})` } }));
+}
+
 export function FloatingPlayer({ controller, layout, usePanelInfo }) {
   const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const activePanelId = typeof usePanelInfo === 'function' ? usePanelInfo(info => info.activePanelId) : null;
@@ -30,7 +37,8 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
   const mode = !settings.listening ? (settings.humanPlayback ? 'manual' : 'off') : !settings.humanPlayback ? 'silent' : settings.strategy === 'focus' ? 'focus' : 'normal';
   const presentation = playbackPresentation(snapshot, state.connected);
   const transport = playbackControls(state);
-  const positionMs = useSmoothProgress(current, presentation.active && !snapshot?.seekPending);
+  const visible = state.widgetVisible && activePanelId !== 'fishfm';
+  const progress = useProgressClock(current, visible && presentation.active && !snapshot?.seekPending);
   const image = presentation.art;
   const blocked = !state.connected || state.busy;
   function openDrawer() { priorFocus.current = document.activeElement; setMenuOpen(false); setExpanded(true); }
@@ -124,7 +132,7 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
     if (event.key === 'End') top = frame.height - rect.height - 4;
     controller.setWidgetPosition({ edge, top: Math.max(4, Math.min(frame.height - rect.height - 4, top)) });
   }
-  if (!state.widgetVisible || activePanelId === 'fishfm') return null;
+  if (!visible) return null;
   const position = state.widgetPosition;
   const style = dragPosition
     ? { left: `${dragPosition.left}px`, top: `${dragPosition.top}px`, right: 'auto', bottom: 'auto' }
@@ -157,7 +165,7 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
       h('div', { className: 'fm-float-drawer-body' },
         current ? h(React.Fragment, null,
           h('div', { className: 'fm-float-track' }, h('strong', null, current.track?.title || '正在播放'), h('span', null, current.track?.artist || '未知艺人')),
-          h(PlaybackTimeline, { key: current.playInstanceId, controller, state, positionMs,
+          h(PlaybackTimeline, { key: current.playInstanceId, controller, state, progress,
             playbackLabel: playing ? '正在播放' : paused ? '已暂停' : '等待音乐' }))
           : h('div', { className: 'fm-float-empty' }, snapshot ? '当前没有播放曲目。可以打开电台设置或导入音乐。' : state.connected ? '正在读取播放状态…' : '本地音乐服务暂时无法连接。'),
         state.error && h('div', { className: 'fm-notice', 'data-error': true, role: 'alert' }, state.error,
@@ -171,7 +179,7 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
             onClick: () => controller.command('previous') }, h(Svg, { type: 'prev' }), transport.previousLabel),
           h('button', { type: 'button', className: 'fm-button fm-primary', disabled: transport.playDisabled,
             'aria-label': transport.label, 'aria-busy': state.transportPending === 'pause',
-            onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { type: transport.icon }), transport.label),
+            onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { key: transport.icon, type: transport.icon }), transport.label),
           h('button', { type: 'button', className: 'fm-button', disabled: transport.nextDisabled,
             'aria-label': '播放下一首', 'aria-busy': state.transportPending === 'next', onClick: () => controller.command('next') }, h(Svg, { type: 'next' }), transport.nextLabel)))),
     menuPresence.mounted && h('div', { className: 'fm-float-menu', role: 'menu', 'aria-label': '音乐快捷菜单',
@@ -207,13 +215,12 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
           onClick: () => controller.command('previous') }, h(Svg, { type: 'prev' })),
         h('button', { type: 'button', className: 'fm-float-icon', 'aria-label': transport.label, title: transport.label,
           'aria-busy': state.transportPending === 'pause', disabled: transport.playDisabled,
-          onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { type: transport.icon })),
+          onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { key: transport.icon, type: transport.icon })),
         h('button', { type: 'button', className: 'fm-float-icon', 'aria-label': '播放下一首', title: transport.nextLabel,
           'aria-busy': state.transportPending === 'next', disabled: transport.nextDisabled,
           onClick: () => controller.command('next') }, h(Svg, { type: 'next' })),
         h('button', { type: 'button', className: 'fm-float-icon fm-float-more', 'aria-label': '更多音乐设置',
         'aria-haspopup': 'menu', 'aria-expanded': menuOpen, onClick: () => menuOpen ? closeOverlay() : openMenu() }, h(Svg, { type: 'more' }))),
-      current?.track?.durationMs > 0 && h('div', { className: 'fm-float-progress', 'aria-hidden': true },
-        h('i', { style: { width: `${Math.min(100, Math.max(0, 100 * positionMs / current.track.durationMs))}%` } }))),
+      current?.track?.durationMs > 0 && h(FloatingProgress, { key: current.playInstanceId, progress, durationMs: current.track.durationMs })),
   );
 }

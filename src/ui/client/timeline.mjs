@@ -2,7 +2,8 @@ import React from 'react';
 import { canSeekPlayback } from './presentation.mjs';
 import { h, minutes } from './shared.mjs';
 
-export function PlaybackTimeline({ controller, state, positionMs, playbackLabel }) {
+export function PlaybackTimeline({ controller, state, progress, playbackLabel }) {
+  const positionMs = React.useSyncExternalStore(progress.subscribe, progress.read);
   const { snapshot, connected, transportPending } = state;
   const { playInstanceId, track } = snapshot.current;
   const duration = track?.durationMs;

@@ -36,7 +36,7 @@ function fixture(call, storage = new Map()) {
       return [state[index], next => { state[index] = typeof next === 'function' ? next(state[index]) : next; }];
     },
     useRef(initial) { const index = cursor++; const state = activeHooks; if (!(index in state)) state[index] = { current: initial }; return state[index]; },
-    useEffect() {}, useId: () => `rate-${cursor++}`, Fragment: 'fragment',
+    useMemo: create => create(), useLayoutEffect() {}, useEffect() {}, useId: () => `rate-${cursor++}`, Fragment: 'fragment',
   };
   runInNewContext(readFileSync(new URL('../src/ui/dsh-client.js', import.meta.url), 'utf8'), {
     window: { localStorage,
