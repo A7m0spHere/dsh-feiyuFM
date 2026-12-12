@@ -118,6 +118,20 @@ test('explicit playlist selection is validated and preserves source reference wi
  }finally{context.close();}
 });
 
+for (const action of ['logout', 'dispose']) {
+  test(`playlist reads are cancelled on provider ${action}`, async () => {
+    const reply = Promise.withResolvers();
+    const context = fixture({ user_playlist: () => reply.promise }, { accountId: '42' });
+    try {
+      const pending = context.provider.getUserPlaylists();
+      await context.provider[action]();
+      reply.resolve({ status: 200, body: { code: 200, playlist: [] } });
+      await assert.rejects(pending, { code: 'cancelled' });
+      assert.equal(context.credentials.read('fishfm/netease'), action === 'logout' ? null : SECRET);
+    } finally { context.close(); }
+  });
+}
+
 test('failed recent history degrades to likes, resolves liked IDs to song metadata, and returns a secret-free source trail', async () => {
   const calls = [];
   const context = fixture({
@@ -171,6 +185,21 @@ test('cookie refreshes from community API responses are written to the credentia
     assert.equal(context.credentials.read('fishfm/netease'), rotated);
     assert.equal(JSON.stringify(result).includes('rotated-private'), false);
     assert.equal(JSON.stringify(context.store.db.prepare('SELECT * FROM credential_references').all()).includes('rotated-private'), false);
+  } finally { context.close(); }
+});
+
+test('concurrent playlist refreshes merge independent updates within one account', async () => {
+  let serial = 0;
+  const context = fixture({
+    async user_playlist() {
+      const cookie = ++serial === 1 ? ['first=one'] : ['second=two'];
+      return { status: 200, body: { code: 200, playlist: [] }, cookie };
+    },
+  }, { accountId: '42' });
+  try {
+    await Promise.all([context.provider.getUserPlaylists(), context.provider.getUserPlaylists()]);
+    const saved = context.credentials.read('fishfm/netease');
+    assert.ok(saved.includes('first=one') && saved.includes('second=two'));
   } finally { context.close(); }
 });
 

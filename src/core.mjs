@@ -851,6 +851,12 @@ export class MusicCore {
     if (command.expectedRevision !== undefined && command.expectedRevision !== this.state.revision) {
       throw new MusicError('stale_revision', 'Refresh snapshot before sending this command');
     }
+    const startWithoutTrack = !this.state.current && (command.type === 'resume' || command.type === 'chooseSelf' ||
+      (command.type === 'setMode' && command.value !== 'off'));
+    // 在修改暂停、模式和命令去重记录前拒绝起播，避免跨日后自动事件意外恢复。
+    if (startWithoutTrack && command.type !== 'chooseSelf' && this._blockedUntil()) {
+      throw new MusicError('autonomy_blocked', '今天已停止自主听歌。点击提示条里的「恢复自主听歌」即可重新开启。');
+    }
     const now = this.clock.now();
     switch (command.type) {
       case 'seek':
@@ -998,13 +1004,9 @@ export class MusicCore {
     this.state.decisionVersion += 1;
     if(!this.store.hasCommand(command.commandId)) this.store.recordCommand(command.commandId, now);
     this._commit();
-    if ((command.type === 'resume' || command.type === 'chooseSelf' ||
-      (command.type === 'setMode' && command.value !== 'off')) && !this.state.current) {
+    if (startWithoutTrack) {
       // 用户主动要求开始听歌却没有任何候选时必须说出原因：静默返回会让
       // 「开始听歌」「恢复自主听歌」看起来像坏了的按钮。
-      if (this._blockedUntil()) {
-        throw new MusicError('autonomy_blocked', '今天已停止自主听歌。点击提示条里的「恢复自主听歌」即可重新开启。');
-      }
       if (command.type === 'resume' && this.state.settings.listening) {
         // An explicit start can use the input library, as an explicit next can.
         this._selectForUser('user-start', false, now);
