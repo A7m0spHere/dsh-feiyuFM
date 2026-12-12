@@ -21,8 +21,8 @@
 | 入口 | 内容与阅读边界 |
 |---|---|
 | [research](research/README.md) | 冻结候选的离线比较、[信号语义](research/PREFERENCE_SIGNALS.md)、[探索对照](research/EXPLORATION.md) 和 [真实试用卡](research/TRIAL.md)；不代表质量收益 |
-| [spikes](spikes/README.md) | 按轮次保留实现／实测报告与附件。默认推荐看 [N22](spikes/N22-platform-first-recommendations.md)，真实补验看 [N23](spikes/N23-model-route-completion.md)，近期原型看 U19/U20 |
-| [releases](releases/README.md) | 公开包范围、摘要与安装确认；[beta.3 发布前验收](releases/0.1.0-beta.3-acceptance.md) 和 [最终记录](releases/0.1.0-beta.3.md) 分开保留 |
+| [spikes](spikes/README.md) | 按轮次保留实现／实测报告与附件。默认推荐看 [N22](spikes/N22-platform-first-recommendations.md)，真实补验看 [N23](spikes/N23-model-route-completion.md)，主面板看 [U24](spikes/U24-companion-player.md)，播放延迟看 [R4](spikes/R4-playback-delivery-and-reliability.md) |
+| [releases](releases/README.md) | 公开包范围、摘要与安装确认，双平台版本见 [0.2.0](releases/0.2.0.md) |
 | [design](design/README.md) | 原始提案和参数建议，可能被后续修订，不作现行规格或进度表 |
 | [archive](archive/README.md) | 旧任务表、决策原文与交接，只供追溯，不维护实时状态 |
 
