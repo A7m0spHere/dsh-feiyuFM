@@ -277,7 +277,8 @@ test('guide routes connect and import to the actual expanded account controls an
     all(f.render()).find(n => n.props['data-guide-step'] === 'connect').props.onClick();
     let tree = all(f.render());
     assert.equal(tree.find(n => n.type === 'button' && n.children.includes('电台设置')).props['aria-pressed'], true);
-    assert.equal(tree.find(n => n.props.className?.includes('fm-platform-details')).props.open, true);
+    assert.equal(tree.find(n => n.props['data-tile-id'] === 'library').props['data-size'], 'standard');
+    assert.equal(tree.some(n => n.props.className?.includes('fm-platform-details')), false, 'account controls open directly without double disclosure');
     assert.ok(tree.some(n => n.props['data-guide-login'] && n.children.includes('扫码登录')));
     tree.find(n => n.props['data-guide-step'] === 'import').props.onClick(); tree = all(f.render());
     assert.ok(tree.some(n => n.children.includes('任选一个音乐平台扫码，登录后导入参考歌曲。')));
@@ -286,9 +287,9 @@ test('guide routes connect and import to the actual expanded account controls an
     assert.ok(tree.some(n => n.props.role === 'status' && n.children.some(s => typeof s === 'string' && s.includes('喜欢／少推荐'))));
     assert.equal(f.calls.length, baseline, 'guide navigation cannot login, list playlists, import, warm models or play');
     assert.equal(f.controller.getSnapshot().snapshot.paused, true);
-    // Native manual disclosure stays closable after a guide jump.
-    tree.find(n => n.props.className?.includes('fm-platform-details')).props.onToggle({ currentTarget: { open: false } });
-    assert.equal(all(f.render()).find(n => n.props.className?.includes('fm-platform-details')).props.open, false);
+    // The expanded library tile stays manually collapsible after a guide jump.
+    tree.find(n => n.props['aria-label'] === '收起输入与连接').props.onClick({ stopPropagation() {} });
+    assert.equal(all(f.render()).find(n => n.props['data-tile-id'] === 'library').props['data-size'], 'compact');
   } finally { f.dispose(); }
 });
 
@@ -1970,7 +1971,7 @@ test('the old-data recovery button claims explicitly for the current account and
   } finally { f.dispose(); }
 });
 
-test('modular settings layout starts compact, supports reorder/expand/widen with fixed-width bounds, persists and resets', async () => {
+test('modular settings layout consolidates modes/preferences, toolbar menu, and persists/migrates cleanly', async () => {
   const storage = new Map();
   const make = () => fixture(async () => ({ ok: true, value: { snapshot: snapshot(1), platforms: { netease: { installed: true, account: { status: 'login_required' } } }, library: { total: 0, tracks: [] } } }), storage);
   const f = make();
@@ -1978,19 +1979,39 @@ test('modular settings layout starts compact, supports reorder/expand/widen with
     await f.controller.refresh();
     all(f.render()).find(n => n.type === 'button' && n.children.includes('电台设置')).props.onClick();
     const tiles = () => all(f.render()).filter(n => n.props['data-tile-id']);
-    assert.deepEqual(tiles().map(n => n.props['data-tile-id']), ['modes', 'library', 'preferences', 'model', 'network', 'interface']);
+    assert.deepEqual(tiles().map(n => n.props['data-tile-id']), ['modes', 'library', 'model', 'network', 'interface']);
+    assert.ok(tiles().every(n => n.props['data-size'] === 'compact'));
+    assert.equal(all(f.render()).some(n => n.props.className === 'fm-fixed-tag'), false, 'non-interactive fixed-width badge is removed');
+
+    // Merged modes tile hosts both mode presets and preference switches/rate slider.
+    const modesTileNodes = all(tiles().find(n => n.props['data-tile-id'] === 'modes'));
+    assert.ok(modesTileNodes.some(n => n.children.includes('听歌方式与偏好')));
+    assert.ok(modesTileNodes.some(n => n.props['aria-label'] === 'DeepSeek 自主听歌'));
+    assert.ok(modesTileNodes.some(n => n.props['aria-label'] === '新歌探索率'));
+
+    // Single toggle expands all tiles then collapses them back.
+    const expandAllBtn = () => all(f.render()).find(n => n.type === 'button' && (n.children.includes('全部展开') || n.children.includes('全部收起')));
+    assert.ok(expandAllBtn().children.includes('全部展开'));
+    expandAllBtn().props.onClick();
+    assert.ok(tiles().every(n => n.props['data-size'] === 'standard'));
+    assert.ok(expandAllBtn().children.includes('全部收起'));
+    expandAllBtn().props.onClick();
     assert.ok(tiles().every(n => n.props['data-size'] === 'compact'));
 
-    // Expand library & widen to span 2 columns; fixed-width tile rejects wide downgrade to standard
+    // Expand library & widen to span 2 columns; fixed-width tile clamps wide downgrade to standard
     all(f.render()).find(n => n.props['aria-label'] === '展开输入与连接').props.onClick({ stopPropagation() {} });
     assert.equal(tiles().find(n => n.props['data-tile-id'] === 'library').props['data-size'], 'standard');
     all(f.render()).find(n => n.type === 'button' && n.props.className?.includes('fm-tile-widen-btn') && n.children.includes('宽展')).props.onClick({ stopPropagation() {} });
     assert.equal(tiles().find(n => n.props['data-tile-id'] === 'library').props['data-size'], 'wide');
 
-    f.controller.setSettingsLayout({ order: ['network', 'modes'], sizes: { modes: 'wide', network: 'standard' } });
-    assert.deepEqual([...f.controller.getSnapshot().settingsLayout.order], ['network', 'modes', 'library', 'preferences', 'model', 'interface']);
-    assert.equal(f.controller.getSnapshot().settingsLayout.sizes.modes, 'standard', 'fixed-width form tiles clamp wide to standard');
+    // Legacy preferences tile migrates cleanly into modes without dropping order.
+    f.controller.setSettingsLayout({ order: ['network', 'preferences', 'modes'], sizes: { modes: 'compact', preferences: 'standard', network: 'standard' } });
+    assert.deepEqual([...f.controller.getSnapshot().settingsLayout.order], ['network', 'modes', 'library', 'model', 'interface']);
+    assert.equal(f.controller.getSnapshot().settingsLayout.sizes.modes, 'standard', 'legacy expanded preferences promotes merged modes tile');
     assert.equal(f.controller.getSnapshot().settingsLayout.sizes.network, 'standard');
+
+    f.controller.setSettingsLayout({ order: ['network', 'modes'], sizes: { modes: 'wide', network: 'standard' } });
+    assert.equal(f.controller.getSnapshot().settingsLayout.sizes.modes, 'standard', 'fixed-width form tiles clamp wide to standard');
 
     // Keyboard reorder on grip handle
     const grip = all(f.render()).find(n => n.props['data-tile-grip'] === 'modes');
@@ -2016,26 +2037,109 @@ test('modular settings layout starts compact, supports reorder/expand/widen with
     tiles()[0].props.onDrop({ preventDefault() {}, dataTransfer: { getData: () => 'modes' } });
     assert.equal(f.controller.getSnapshot().settingsLayout.order[0], 'modes');
 
-    // Toggle auto-fill masonry switch & verify persistence across client reload
-    const autoFillBtn = () => all(f.render()).find(n => n.props.role === 'switch' && n.children.includes('自动补齐空白'));
+    // Open compact layout menu, toggle auto-fill masonry switch & verify persistence across client reload
+    const layoutTrigger = () => all(f.render()).find(n => n.type === 'button' && n.props['aria-haspopup'] === 'menu' && n.children.includes('布局'));
+    assert.equal(layoutTrigger().props['aria-expanded'], false);
+    layoutTrigger().props.onClick();
+    assert.equal(layoutTrigger().props['aria-expanded'], true);
+    const autoFillBtn = () => all(f.render()).find(n => n.props.role === 'menuitemcheckbox' && n.children.includes('自动补齐空白'));
     assert.equal(autoFillBtn().props['aria-checked'], true);
     assert.equal(all(f.render()).find(n => n.props.className === 'fm-settings-board').props['data-auto-fill'], true);
     autoFillBtn().props.onClick();
     assert.equal(autoFillBtn().props['aria-checked'], false);
     assert.equal(all(f.render()).find(n => n.props.className === 'fm-settings-board').props['data-auto-fill'], false);
 
-    // Persists across client reload
+    // Persists across client reload and resets via layout menu
     const restored = make();
     try {
       assert.deepEqual([...restored.controller.getSnapshot().settingsLayout.order].slice(0, 2), ['modes', 'network']);
       assert.equal(restored.controller.getSnapshot().settingsLayout.sizes.network, 'standard');
       assert.equal(restored.controller.getSnapshot().settingsLayout.autoFill, false);
-      restored.controller.resetSettingsLayout();
-      assert.deepEqual([...restored.controller.getSnapshot().settingsLayout.order], ['modes', 'library', 'preferences', 'model', 'network', 'interface']);
+      all(restored.render()).find(n => n.type === 'button' && n.children.includes('电台设置')).props.onClick();
+      all(restored.render()).find(n => n.type === 'button' && n.props['aria-haspopup'] === 'menu' && n.children.includes('布局')).props.onClick();
+      all(restored.render()).find(n => n.props.role === 'menuitem' && n.children.includes('恢复默认布局')).props.onClick();
+      assert.deepEqual([...restored.controller.getSnapshot().settingsLayout.order], ['modes', 'library', 'model', 'network', 'interface']);
       assert.equal(restored.controller.getSnapshot().settingsLayout.sizes.network, 'compact');
       assert.equal(restored.controller.getSnapshot().settingsLayout.autoFill, true);
     } finally { restored.dispose(); }
   } finally { f.dispose(); }
+});
+
+test('motion polish avoids stacked first-open rises, hides narrow autofill, and snaps lyrics on tab re-entry', async () => {
+  assert.match(css, /@keyframes fm-page-in \{ from\{opacity:0\} to\{opacity:1\} \}/);
+  assert.match(css, /\.fm-companion-hero \{[^}]*animation:none;/);
+  assert.match(css, /@container fishfm \(max-width:640px\) \{[^}]*\.fm-settings-toolbar \.fm-autofill-toggle \{ display:none; \}/);
+
+  // Verify Lyrics scrolls instantly on tab re-entry (visible false -> true), smoothly on live line advance.
+  const scrollCalls = [];
+  const hooks = [];
+  let cursor = 0;
+  const pendingLayout = [];
+  const reactStub = {
+    createElement(type, props, ...children) { return { type, props: props || {}, children: children.flat(Infinity) }; },
+    useState(initial) {
+      const idx = cursor++;
+      if (!(idx in hooks)) hooks[idx] = typeof initial === 'function' ? initial() : initial;
+      return [hooks[idx], next => { hooks[idx] = typeof next === 'function' ? next(hooks[idx]) : next; }];
+    },
+    useRef(initial) {
+      const idx = cursor++;
+      if (!(idx in hooks)) hooks[idx] = { current: initial };
+      return hooks[idx];
+    },
+    useEffect() {},
+    useLayoutEffect(fn) { pendingLayout.push(fn); },
+    useSyncExternalStore(_sub, read) { return read(); },
+  };
+  const origDocument = globalThis.document;
+  const origWindow = globalThis.window;
+  globalThis.document = { hidden: false };
+  globalThis.window = { matchMedia: () => ({ matches: false }) };
+  try {
+    const src = readFileSync(new URL('../src/ui/client/lyrics.mjs', import.meta.url), 'utf8')
+      .replace("import React from 'react';", '')
+      .replace("import { h, minutes } from './shared.mjs';", 'const h = React.createElement; const minutes = ms => String(ms);')
+      .replace("import { canSeekPlayback } from './presentation.mjs';", 'const canSeekPlayback = () => true;')
+      .replace(/export /g, '');
+    const fn = new Function('React', `${src}\nreturn { Lyrics };`);
+    const { Lyrics } = fn(reactStub);
+    let positionMs = 1000;
+    const progress = { subscribe: () => () => {}, read: () => positionMs };
+    const track = { provider: 'netease', providerTrackId: '1', durationMs: 60000 };
+    const snap = { current: { playInstanceId: 'p1', track } };
+    const controller = { readLyrics: async () => ({ status: 'synced', lines: [] }), command: async () => {} };
+    const viewportNode = {
+      clientHeight: 200,
+      querySelector: () => ({ offsetTop: 120 }),
+      scrollTo: opts => scrollCalls.push(opts),
+    };
+    const renderLyrics = visible => {
+      cursor = 0; pendingLayout.length = 0;
+      const tree = Lyrics({ controller, snapshot: snap, connected: true, visible, progress, motion: 'full', transportPending: null });
+      const scrollEl = all(tree).find(n => n.props.className === 'fm-lyrics-scroll');
+      if (scrollEl?.props.ref && !scrollEl.props.ref.current) scrollEl.props.ref.current = viewportNode;
+      if (!hooks[0]) hooks[0] = { key: 'netease:1|', data: { status: 'synced', lines: [
+        { id: '0', startMs: 0, text: 'line 0' }, { id: '1', startMs: 1000, text: 'line 1' }, { id: '2', startMs: 5000, text: 'line 2' },
+      ] } };
+      for (const effect of pendingLayout) effect();
+      return tree;
+    };
+    renderLyrics(true); // initial mount seeds loaded state
+    renderLyrics(true); // line 1 visible -> smooth
+    assert.equal(scrollCalls.at(-1)?.behavior, 'smooth');
+    positionMs = 5500;
+    renderLyrics(true); // live advance to line 2 -> smooth
+    assert.equal(scrollCalls.at(-1)?.behavior, 'smooth');
+    renderLyrics(false); // switch tab away
+    renderLyrics(true); // return to listen tab -> instant
+    assert.equal(scrollCalls.at(-1)?.behavior, 'instant');
+    positionMs = 1500;
+    renderLyrics(true); // subsequent change while visible -> smooth again
+    assert.equal(scrollCalls.at(-1)?.behavior, 'smooth');
+  } finally {
+    globalThis.document = origDocument;
+    globalThis.window = origWindow;
+  }
 });
 test('the panel root spans its host column so no white gutter appears beside the canvas', () => {
   const start = css.indexOf('.fishfm {');

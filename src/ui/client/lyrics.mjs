@@ -18,6 +18,8 @@ export function Lyrics({ controller, snapshot, connected, visible, progress, mot
   const [following, setFollowing] = React.useState(true);
   const [pageVisible, setPageVisible] = React.useState(!document.hidden);
   const viewport = React.useRef(null);
+  const wasShown = React.useRef(Boolean(visible && pageVisible));
+  const reentered = React.useRef(false);
   React.useEffect(() => {
     const change = () => setPageVisible(!document.hidden);
     document.addEventListener?.('visibilitychange', change);
@@ -42,13 +44,19 @@ export function Lyrics({ controller, snapshot, connected, visible, progress, mot
   const lines = data?.lines ?? [];
   const index = React.useSyncExternalStore(progress.subscribe,
     () => visible && pageVisible ? lyricLineIndex(lines, progress.read()) : -1);
-  React.useEffect(() => {
-    if (!following || !visible || !pageVisible || index < 0) return;
+  React.useLayoutEffect(() => {
+    const shown = Boolean(visible && pageVisible);
+    if (!shown) { wasShown.current = false; reentered.current = true; return; }
+    const justShown = !wasShown.current || reentered.current;
+    wasShown.current = true;
+    if (!following) { reentered.current = false; return; }
+    if (index < 0) return;
     const root = viewport.current;
     const row = root?.querySelector(`[data-lyric-index="${index}"]`);
     if (!row) return;
+    reentered.current = false;
     const reduced = motion === 'off' || motion === 'reduced' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    root.scrollTo?.({ top: Math.max(0, row.offsetTop - root.clientHeight * .34), behavior: reduced ? 'instant' : 'smooth' });
+    root.scrollTo?.({ top: Math.max(0, row.offsetTop - root.clientHeight * .34), behavior: reduced || justShown ? 'instant' : 'smooth' });
   }, [index, following, visible, pageVisible, translation, romanization, data, motion]);
   const canSeek = canSeekPlayback(snapshot, connected, transportPending);
   const option = (label, enabled, active, change) => h('button', { type: 'button', className: 'fm-lyric-option',

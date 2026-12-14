@@ -7,7 +7,7 @@ const MOTION_KEY = 'fishfm.motion.v1';
 const PLAYBACK_EFFECTS_KEY = 'fishfm.playback.effects.v1';
 const SPECTRUM_VISIBLE_KEY = 'fishfm.spectrum.visible.v1';
 const SETTINGS_LAYOUT_KEY = 'fishfm.settings.layout.v1';
-const DEFAULT_SETTINGS_ORDER = ['modes', 'library', 'preferences', 'model', 'network', 'interface'];
+const DEFAULT_SETTINGS_ORDER = ['modes', 'library', 'model', 'network', 'interface'];
 const WIDE_SETTINGS_TILES = new Set(['library', 'interface']);
 const normalizeSettingsLayout = raw => {
   const seen = new Set();
@@ -21,8 +21,10 @@ const normalizeSettingsLayout = raw => {
     if (!seen.has(id)) { seen.add(id); order.push(id); }
   }
   const sizes = {};
+  const legacyPreferencesExpanded = raw?.sizes?.preferences === 'standard' || raw?.sizes?.preferences === 'wide';
   for (const id of DEFAULT_SETTINGS_ORDER) {
-    const candidate = raw?.sizes?.[id];
+    const candidate = id === 'modes' && (!raw?.sizes?.modes || raw?.sizes?.modes === 'compact') && legacyPreferencesExpanded
+      ? 'standard' : raw?.sizes?.[id];
     sizes[id] = candidate === 'wide' ? (WIDE_SETTINGS_TILES.has(id) ? 'wide' : 'standard')
       : candidate === 'standard' ? 'standard' : 'compact';
   }

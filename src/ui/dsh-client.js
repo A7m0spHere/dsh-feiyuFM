@@ -435,7 +435,7 @@ window.__ModuleLoader__.load({
           .fishfm details::details-content { transition:none!important; }
         }
       }
-      @keyframes fm-page-in { from{opacity:0;transform:translateY(var(--fm-motion-shift))} to{opacity:1;transform:none} }
+      @keyframes fm-page-in { from{opacity:0} to{opacity:1} }
       @keyframes fm-rise { from{opacity:0;transform:translateY(var(--fm-motion-shift))} to{opacity:1;transform:none} }
       @keyframes fm-swap { from{opacity:0;transform:translateY(var(--fm-motion-shift))} to{opacity:1;transform:none} }
       @keyframes fm-pop-in { from{opacity:0;transform:translateY(var(--fm-motion-shift)) scale(.97)} to{opacity:1;transform:none} }
@@ -484,13 +484,12 @@ window.__ModuleLoader__.load({
       .fm-guide-tip { padding:10px 12px; background:var(--fm-accent-soft); border-radius:8px; }
       .fm-guide-open { margin-top:10px; }
       .fm-guide-target-note { margin-bottom:10px!important; }
-      .fm-platform-details[data-guide-reveal]::details-content { transition:none!important; }
       @container fishfm (max-width:520px) {
         .fm-guide-step { grid-template-columns:28px minmax(0,1fr); align-items:start; }
         .fm-guide-step > .fm-button { grid-column:2; justify-self:start; }
       }
       .fm-companion-hero { grid-template-columns:minmax(180px,.85fr) minmax(0,1fr); gap:32px; align-items:center;
-        padding:20px 30px 30px; margin:0 0 24px; border:0; background:transparent; box-shadow:none; border-radius:0; }
+        padding:20px 30px 30px; margin:0 0 24px; border:0; background:transparent; box-shadow:none; border-radius:0; animation:none; }
       .fm-companion-hero .fm-art { grid-column:1; grid-row:1; min-height:250px; position:relative; isolation:isolate; }
       .fm-companion-hero .fm-art picture { position:relative; z-index:1; text-align:center; }
       .fm-companion-hero .fm-art img { width:224px; height:250px; max-width:100%; object-fit:contain; }
@@ -809,16 +808,29 @@ window.__ModuleLoader__.load({
         display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
       .fm-stop-wrap .fm-note { margin:0!important; }
       .fm-settings-page .fm-settings-body.fm-settings-modular { display:block; padding:0; }
-      .fm-settings-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
-        margin-bottom:14px; padding:8px 12px; border-radius:var(--fm-r-md);
-        background:var(--fm-sunken); border:1px solid var(--fm-line); font-size:12px; color:var(--fm-muted); }
+      .fm-settings-toolbar { display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap;
+        margin:-4px 0 12px; }
       .fm-settings-toolbar-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
       .fm-settings-toolbar .fm-button { min-height:28px; padding:4px 10px; font-size:11.5px; }
-      .fm-autofill-toggle[aria-checked=true] { background:var(--fm-accent-soft); color:var(--fm-accent-ink);
+      .fm-layout-menu-wrap { position:relative; }
+      .fm-layout-menu-trigger[aria-expanded=true] { background:var(--fm-accent-soft); color:var(--fm-accent-ink);
         border-color:color-mix(in srgb,var(--fm-accent) 36%,var(--fm-line)); }
-      .fm-autofill-dot { width:7px; height:7px; border-radius:50%; background:var(--fm-line-strong);
+      .fm-layout-menu { position:absolute; top:calc(100% + 6px); right:0; z-index:12;
+        min-width:196px; max-width:calc(100cqi - 32px); padding:6px; border-radius:var(--fm-r-md);
+        background:var(--fm-raised); border:1px solid var(--fm-line);
+        box-shadow:var(--fm-popup-shadow),var(--fm-inner-rim);
+        display:grid; gap:2px; animation:fm-pop-in var(--fm-fast) var(--fm-ease) both; }
+      .fm-layout-menu-item { display:flex; align-items:center; gap:8px; width:100%; padding:7px 9px;
+        border:0; border-radius:6px; background:transparent; color:var(--fm-ink);
+        font-size:12px; font-weight:500; text-align:left;
+        transition:background-color var(--fm-fast) var(--fm-ease),color var(--fm-fast) var(--fm-ease); }
+      .fm-layout-menu-item:hover { background:var(--fm-hover); }
+      .fm-layout-menu-item.fm-autofill-toggle[aria-checked=true] { background:var(--fm-accent-soft); color:var(--fm-accent-ink); }
+      .fm-autofill-dot { width:7px; height:7px; flex:none; border-radius:50%; background:var(--fm-line-strong);
         transition:background-color var(--fm-fast) var(--fm-ease); }
       .fm-autofill-toggle[aria-checked=true] .fm-autofill-dot { background:var(--fm-accent); }
+      .fm-layout-menu-hint { margin:4px 0 0!important; padding:6px 9px 3px; border-top:1px solid var(--fm-line);
+        font-size:11px; color:var(--fm-muted); line-height:1.45; }
       .fm-settings-board { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:dense;
         align-items:start; gap:12px; overflow-anchor:none; }
       .fm-settings-board[data-auto-fill=true] { grid-auto-rows:1px; row-gap:0; column-gap:12px; }
@@ -863,10 +875,7 @@ window.__ModuleLoader__.load({
       .fm-tile-btn:hover { background:var(--fm-hover); color:var(--fm-ink); border-color:var(--fm-line-strong); }
       .fm-tile-btn[aria-pressed=true] { background:var(--fm-accent-soft); color:var(--fm-accent-ink);
         border-color:color-mix(in srgb,var(--fm-accent) 35%,transparent); }
-      .fm-setting-tile[data-size=compact] .fm-tile-widen-btn,
-      .fm-setting-tile[data-size=compact] .fm-fixed-tag { display:none; }
-      .fm-fixed-tag { font-size:10px; color:var(--fm-faint); padding:2px 6px; border-radius:4px;
-        background:var(--fm-sunken); white-space:nowrap; }
+      .fm-setting-tile[data-size=compact] .fm-tile-widen-btn { display:none; }
       .fm-tile-quick-wrap { display:grid; grid-template-rows:1fr; opacity:1;
         transition:grid-template-rows var(--fm-base) var(--fm-ease),opacity var(--fm-fast) ease; }
       .fm-setting-tile:not([data-size=compact]) .fm-tile-quick-wrap { grid-template-rows:0fr; opacity:0; pointer-events:none; }
@@ -890,18 +899,19 @@ window.__ModuleLoader__.load({
       .fm-tile-body .fm-platform-details { margin-top:0; }
       .fm-tile-body .fm-row:first-child { padding-top:2px; }
       .fm-tile-body .fm-row:last-child { border-bottom:0; padding-bottom:2px; }
+      .fm-tile-section { margin-top:14px; padding-top:12px; border-top:1px solid var(--fm-line); }
+      .fm-tile-section-title { font-size:11.5px; font-weight:600; color:var(--fm-muted); margin-bottom:6px; letter-spacing:.02em; }
+      .fm-tile-platform-pane > section > h2 { font-size:12px; font-weight:600; color:var(--fm-muted); margin:0 0 8px; }
       .fm-tile-wide-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
       .fm-setting-tile[data-size=wide] .fm-tile-wide-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; align-items:start; }
       @container fishfm (max-width:640px) {
+        .fm-settings-toolbar .fm-autofill-toggle { display:none; }
         .fm-settings-board { grid-template-columns:1fr; }
         .fm-settings-board[data-auto-fill=true] { grid-auto-rows:auto; row-gap:12px; }
         .fm-settings-board[data-auto-fill=true] .fm-setting-tile { grid-row-end:auto!important; margin-bottom:0; }
         .fm-setting-tile[data-size=wide] { grid-column:auto; }
         .fm-setting-tile[data-size=wide] .fm-tile-wide-grid { grid-template-columns:1fr; }
         .fm-tile-widen-btn { display:none; }
-      }
-      @container fishfm (max-width:420px) {
-        .fm-fixed-tag { display:none; }
       }
       @container fishfm (max-width:560px) {
         .fm-picks { grid-template-columns:1fr; gap:10px; }
@@ -1121,7 +1131,7 @@ window.__ModuleLoader__.load({
     const PLAYBACK_EFFECTS_KEY = 'fishfm.playback.effects.v1';
     const SPECTRUM_VISIBLE_KEY = 'fishfm.spectrum.visible.v1';
     const SETTINGS_LAYOUT_KEY = 'fishfm.settings.layout.v1';
-    const DEFAULT_SETTINGS_ORDER = ['modes', 'library', 'preferences', 'model', 'network', 'interface'];
+    const DEFAULT_SETTINGS_ORDER = ['modes', 'library', 'model', 'network', 'interface'];
     const WIDE_SETTINGS_TILES = new Set(['library', 'interface']);
     const normalizeSettingsLayout = raw => {
       const seen = new Set();
@@ -1135,8 +1145,10 @@ window.__ModuleLoader__.load({
         if (!seen.has(id)) { seen.add(id); order.push(id); }
       }
       const sizes = {};
+      const legacyPreferencesExpanded = raw?.sizes?.preferences === 'standard' || raw?.sizes?.preferences === 'wide';
       for (const id of DEFAULT_SETTINGS_ORDER) {
-        const candidate = raw?.sizes?.[id];
+        const candidate = id === 'modes' && (!raw?.sizes?.modes || raw?.sizes?.modes === 'compact') && legacyPreferencesExpanded
+          ? 'standard' : raw?.sizes?.[id];
         sizes[id] = candidate === 'wide' ? (WIDE_SETTINGS_TILES.has(id) ? 'wide' : 'standard')
           : candidate === 'standard' ? 'standard' : 'compact';
       }
@@ -2253,6 +2265,8 @@ window.__ModuleLoader__.load({
       const [following, setFollowing] = React.useState(true);
       const [pageVisible, setPageVisible] = React.useState(!document.hidden);
       const viewport = React.useRef(null);
+      const wasShown = React.useRef(Boolean(visible && pageVisible));
+      const reentered = React.useRef(false);
       React.useEffect(() => {
         const change = () => setPageVisible(!document.hidden);
         document.addEventListener?.('visibilitychange', change);
@@ -2277,13 +2291,19 @@ window.__ModuleLoader__.load({
       const lines = data?.lines ?? [];
       const index = React.useSyncExternalStore(progress.subscribe,
         () => visible && pageVisible ? lyricLineIndex(lines, progress.read()) : -1);
-      React.useEffect(() => {
-        if (!following || !visible || !pageVisible || index < 0) return;
+      React.useLayoutEffect(() => {
+        const shown = Boolean(visible && pageVisible);
+        if (!shown) { wasShown.current = false; reentered.current = true; return; }
+        const justShown = !wasShown.current || reentered.current;
+        wasShown.current = true;
+        if (!following) { reentered.current = false; return; }
+        if (index < 0) return;
         const root = viewport.current;
         const row = root?.querySelector(`[data-lyric-index="${index}"]`);
         if (!row) return;
+        reentered.current = false;
         const reduced = motion === 'off' || motion === 'reduced' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        root.scrollTo?.({ top: Math.max(0, row.offsetTop - root.clientHeight * .34), behavior: reduced ? 'instant' : 'smooth' });
+        root.scrollTo?.({ top: Math.max(0, row.offsetTop - root.clientHeight * .34), behavior: reduced || justShown ? 'instant' : 'smooth' });
       }, [index, following, visible, pageVisible, translation, romanization, data, motion]);
       const canSeek = canSeekPlayback(snapshot, connected, transportPending);
       const option = (label, enabled, active, change) => h('button', { type: 'button', className: 'fm-lyric-option',
@@ -2905,10 +2925,11 @@ window.__ModuleLoader__.load({
       const [rate, setRate] = React.useState(20);
       const rateId = React.useId();
       const feedbackRef = React.useRef(null);
-      const platformDetailsRef = React.useRef(null), neteaseRef = React.useRef(null);
+      const neteaseRef = React.useRef(null);
       const guideRef = React.useRef(null), playRef = React.useRef(null);
       const boardRef = React.useRef(null), flipRectsRef = React.useRef(null), focusGripRef = React.useRef(null);
-      const [platformExpanded, setPlatformExpanded] = React.useState(false);
+      const layoutMenuRef = React.useRef(null), layoutTriggerRef = React.useRef(null);
+      const [layoutMenuOpen, setLayoutMenuOpen] = React.useState(false);
       const [guideFocus, setGuideFocus] = React.useState(null);
       const inkRef = React.useRef(null), previousInk = React.useRef(null);
       const [view, setView] = React.useState('listen');
@@ -2918,8 +2939,8 @@ window.__ModuleLoader__.load({
       // first frame only renders the visible tab instead of all four.
       const [mountedViews, setMountedViews] = React.useState(() => new Set([view]));
       const settingsLayout = state.settingsLayout ?? {
-        order: ['modes', 'library', 'preferences', 'model', 'network', 'interface'],
-        sizes: { modes: 'compact', library: 'compact', preferences: 'compact', model: 'compact', network: 'compact', interface: 'compact' },
+        order: ['modes', 'library', 'model', 'network', 'interface'],
+        sizes: { modes: 'compact', library: 'compact', model: 'compact', network: 'compact', interface: 'compact' },
         autoFill: true,
       };
       const autoFill = settingsLayout.autoFill !== false;
@@ -3005,6 +3026,24 @@ window.__ModuleLoader__.load({
         ], { duration: 260, easing: 'cubic-bezier(.22,.61,.36,1)' }));
         return () => animations.forEach(animation => animation?.cancel());
       }, [settingsLayout, state.motion, view]);
+      React.useEffect(() => {
+        if (!layoutMenuOpen) return undefined;
+        const onPointerDown = event => {
+          if (!layoutMenuRef.current?.contains?.(event.target)) setLayoutMenuOpen(false);
+        };
+        const onKeyDown = event => {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          setLayoutMenuOpen(false);
+          layoutTriggerRef.current?.focus?.({ preventScroll: true });
+        };
+        document.addEventListener?.('pointerdown', onPointerDown);
+        document.addEventListener?.('keydown', onKeyDown);
+        return () => {
+          document.removeEventListener?.('pointerdown', onPointerDown);
+          document.removeEventListener?.('keydown', onKeyDown);
+        };
+      }, [layoutMenuOpen]);
       React.useEffect(() => {
         if (!guideFocus || view !== (['connect', 'import'].includes(guideFocus) ? 'settings' : 'listen')) return;
         const region = neteaseRef.current;
@@ -3100,8 +3139,8 @@ window.__ModuleLoader__.load({
       };
       const settingsTileDefs = {
         modes: {
-          title: '听歌方式',
-          pill: modeMeta[1],
+          title: '听歌方式与偏好',
+          pill: `${modeMeta[1]} · 探索 ${settings.discovery ? `${rate}%` : '关'}`,
           pillTone: 'accent',
           sub: modeMeta[2],
           canWide: false,
@@ -3115,7 +3154,26 @@ window.__ModuleLoader__.load({
             mode === 'manual' && h('p', { className: 'fm-note' }, '仅手动点播：保留声音，不自动选歌。'),
             h('div', { className: 'fm-stop-wrap' },
               h('span', { className: 'fm-note' }, '暂停并禁止自主听歌至今日结束'),
-              button('今天停止', 'stopForToday', Boolean(state.transportPending)))),
+              button('今天停止', 'stopForToday', Boolean(state.transportPending))),
+            h('div', { className: 'fm-tile-section' },
+              h('div', { className: 'fm-tile-section-title' }, '细项开关与探索'),
+              h('div', { className: 'fm-card' },
+                toggle('DeepSeek 自主听歌', '自动选歌、续播并积累偏好。', 'listening', 'setListening'),
+                toggle('电脑输出声音', '关闭只静音，不暂停听歌。', 'humanPlayback', 'setHumanPlayback'),
+                toggle('探索新音乐', '从可播放的新歌候选中探索。', 'discovery', 'setDiscovery'),
+                h('p', { className: 'fm-note', role: 'status', 'aria-live': 'polite' }, discoveryPresentation(snapshot)),
+                snapshot?.lastSelection?.fellBack && h('p', { className: 'fm-note' },
+                  snapshot.lastSelection.fallbackReason?.includes('平台相似推荐')
+                    ? '最近一次手动回退：推荐歌单与输入曲库暂无未播曲目，改播平台相似推荐里已确认可播的新歌。'
+                    : '最近一次自主选择：没有合适的新歌，先播了常听歌曲。'),
+                state.features?.discoveryRefresh && insights?.recommendationMode !== 'filtered' && h('button', { type: 'button', className: 'fm-button', disabled: disabled || state.platformBusy || !settings.discovery || settings.discoveryRate === 0 || state.platforms?.[automaticSource]?.account?.status !== 'authorized',
+                  onClick: () => controller.platformAction('discovery', automaticSource) }, '刷新新歌推荐'),
+                h('div', { className: 'fm-rate' }, h('div', { className: 'fm-rate-head' }, h('label', { htmlFor: rateId }, '新歌探索率'), h('output', { htmlFor: rateId }, `${rate}%`)),
+                  h('input', { id: rateId, 'aria-label': '新歌探索率', type: 'range', min: 0, max: 100, step: 1, value: rate, disabled: disabled || !settings.discovery,
+                    onChange: e => setRate(Number(e.target.value)) }),
+                  h('div', { className: 'fm-save-line' }, h('span', { className: 'fm-save', role: 'status', 'aria-live': 'polite' }, state.notice || '开关即时保存；探索率需点击保存。'),
+                    h('button', { type: 'button', className: 'fm-button', disabled: disabled || !settings.discovery || rate === Math.round(settings.discoveryRate * 100),
+                      onClick: () => controller.command('setDiscoveryRate', rate / 100) }, '保存')))))),
         },
         library: {
           title: '输入与连接',
@@ -3124,36 +3182,9 @@ window.__ModuleLoader__.load({
           sub: '管理音乐平台账号、导入参考歌单与搜索输入曲库',
           canWide: true,
           body: h('div', { className: 'fm-tile-wide-grid' },
-            h('details', { className: 'fm-platform-details fm-input-library', ref: platformDetailsRef, open: platformExpanded,
-              'data-guide-reveal': ['connect', 'import'].includes(guideFocus) || undefined,
-              onToggle: event => setPlatformExpanded(event.currentTarget.open) },
-              h('summary', null, '音乐平台', h('span', { className: 'fm-disclosure-meta' }, accountHint)), platformSection),
+            h('div', { className: 'fm-tile-platform-pane' }, platformSection),
             h('details', { className: 'fm-input-library' },
               h('summary', null, `输入曲库 · ${state.library?.total ?? 0} 首（展开查看）`), h(Library, { state, controller }))),
-        },
-        preferences: {
-          title: '听歌偏好',
-          pill: `${settings.listening ? '自主开' : '自主关'} · ${settings.humanPlayback ? '有声' : '静音'} · 探索 ${rate}%`,
-          pillTone: 'neutral',
-          sub: '自主听歌、电脑输出声音与新歌探索比例',
-          canWide: false,
-          body: h('div', { className: 'fm-card' },
-            toggle('DeepSeek 自主听歌', '自动选歌、续播并积累偏好。', 'listening', 'setListening'),
-            toggle('电脑输出声音', '关闭只静音，不暂停听歌。', 'humanPlayback', 'setHumanPlayback'),
-            toggle('探索新音乐', '从可播放的新歌候选中探索。', 'discovery', 'setDiscovery'),
-            h('p', { className: 'fm-note', role: 'status', 'aria-live': 'polite' }, discoveryPresentation(snapshot)),
-            snapshot?.lastSelection?.fellBack && h('p', { className: 'fm-note' },
-              snapshot.lastSelection.fallbackReason?.includes('平台相似推荐')
-                ? '最近一次手动回退：推荐歌单与输入曲库暂无未播曲目，改播平台相似推荐里已确认可播的新歌。'
-                : '最近一次自主选择：没有合适的新歌，先播了常听歌曲。'),
-            state.features?.discoveryRefresh && insights?.recommendationMode !== 'filtered' && h('button', { type: 'button', className: 'fm-button', disabled: disabled || state.platformBusy || !settings.discovery || settings.discoveryRate === 0 || state.platforms?.[automaticSource]?.account?.status !== 'authorized',
-              onClick: () => controller.platformAction('discovery', automaticSource) }, '刷新新歌推荐'),
-            h('div', { className: 'fm-rate' }, h('div', { className: 'fm-rate-head' }, h('label', { htmlFor: rateId }, '新歌探索率'), h('output', { htmlFor: rateId }, `${rate}%`)),
-              h('input', { id: rateId, 'aria-label': '新歌探索率', type: 'range', min: 0, max: 100, step: 1, value: rate, disabled: disabled || !settings.discovery,
-                onChange: e => setRate(Number(e.target.value)) }),
-              h('div', { className: 'fm-save-line' }, h('span', { className: 'fm-save', role: 'status', 'aria-live': 'polite' }, state.notice || '开关即时保存；探索率需点击保存。'),
-                h('button', { type: 'button', className: 'fm-button', disabled: disabled || !settings.discovery || rate === Math.round(settings.discoveryRate * 100),
-                  onClick: () => controller.command('setDiscoveryRate', rate / 100) }, '保存')))),
         },
         model: {
           title: '模型与推荐',
@@ -3202,17 +3233,24 @@ window.__ModuleLoader__.load({
                   onClick: () => controller.setWidgetVisible(!state.widgetVisible) }, state.widgetVisible ? '隐藏' : '显示')))),
         },
       };
+      const allExpanded = settingsLayout.order.every(id => (settingsLayout.sizes?.[id] || 'compact') !== 'compact');
       const settingsBody = h('div', { className: 'fm-settings-body fm-settings-modular', 'aria-label': '电台设置' },
         h('div', { className: 'fm-settings-toolbar' },
-          h('span', null, '拖动卡片左上手柄可自由排序 · 表单卡片固定单列防变形，宽内容支持跨列宽展'),
           h('div', { className: 'fm-settings-toolbar-actions' },
-            h('button', { type: 'button', className: 'fm-button fm-autofill-toggle', role: 'switch',
-              'aria-checked': autoFill, title: '展开组件时由其他卡片自动填补空位',
-              onClick: () => updateSettingsLayout({ ...settingsLayout, autoFill: !autoFill }) },
-            h('span', { className: 'fm-autofill-dot', 'aria-hidden': true }), '自动补齐空白'),
-            h('button', { type: 'button', className: 'fm-button', onClick: () => setAllTileSizes('compact') }, '全部最简'),
-            h('button', { type: 'button', className: 'fm-button', onClick: () => setAllTileSizes('standard') }, '全部展开'),
-            h('button', { type: 'button', className: 'fm-button', onClick: resetSettingsLayout }, '恢复默认'))),
+            h('button', { type: 'button', className: 'fm-button',
+              onClick: () => setAllTileSizes(allExpanded ? 'compact' : 'standard') }, allExpanded ? '全部收起' : '全部展开'),
+            h('div', { className: 'fm-layout-menu-wrap', ref: layoutMenuRef },
+              h('button', { type: 'button', className: 'fm-button fm-layout-menu-trigger', ref: layoutTriggerRef,
+                'aria-haspopup': 'menu', 'aria-expanded': layoutMenuOpen,
+                onClick: () => setLayoutMenuOpen(open => !open) }, '布局'),
+              layoutMenuOpen && h('div', { className: 'fm-layout-menu', role: 'menu', 'aria-label': '设置卡片布局' },
+                h('button', { type: 'button', className: 'fm-layout-menu-item fm-autofill-toggle', role: 'menuitemcheckbox',
+                  'aria-checked': autoFill, title: '展开组件时由其他卡片自动填补空位',
+                  onClick: () => updateSettingsLayout({ ...settingsLayout, autoFill: !autoFill }) },
+                h('span', { className: 'fm-autofill-dot', 'aria-hidden': true }), '自动补齐空白'),
+                h('button', { type: 'button', className: 'fm-layout-menu-item', role: 'menuitem',
+                  onClick: () => { resetSettingsLayout(); setLayoutMenuOpen(false); } }, '恢复默认布局'),
+                h('p', { className: 'fm-layout-menu-hint' }, '拖动卡片手柄或按方向键可调整顺序'))))),
         h('div', { className: 'fm-settings-board', ref: boardRef, 'data-auto-fill': autoFill },
           settingsLayout.order.map(id => {
             const def = settingsTileDefs[id];
@@ -3267,10 +3305,8 @@ window.__ModuleLoader__.load({
                     h('span', { className: 'fm-tile-pill', 'data-ok': def.pillTone === 'ok' || undefined, 'data-accent': def.pillTone === 'accent' || undefined }, def.pill)),
                   h('div', { className: 'fm-tile-sub-wrap' }, h('span', { className: 'fm-tile-sub' }, def.sub))),
                 h('div', { className: 'fm-tile-actions' },
-                  def.canWide
-                    ? h('button', { type: 'button', className: 'fm-tile-btn fm-tile-widen-btn', 'aria-pressed': size === 'wide', title: '切换单列 / 跨两列宽展',
-                      onClick: event => { event.stopPropagation(); setTileSize(id, size === 'wide' ? 'standard' : 'wide'); } }, size === 'wide' ? '标准宽' : '宽展')
-                    : h('span', { className: 'fm-fixed-tag', title: '表单类组件固定舒适单列宽' }, '固定宽'),
+                  def.canWide && h('button', { type: 'button', className: 'fm-tile-btn fm-tile-widen-btn', 'aria-pressed': size === 'wide', title: '切换单列 / 跨两列宽展',
+                    onClick: event => { event.stopPropagation(); setTileSize(id, size === 'wide' ? 'standard' : 'wide'); } }, size === 'wide' ? '标准宽' : '宽展'),
                   h('button', { type: 'button', className: 'fm-tile-btn', 'aria-expanded': expanded,
                     'aria-label': `${expanded ? '收起' : '展开'}${def.title}`,
                     onClick: event => { event.stopPropagation(); setTileSize(id, expanded ? 'compact' : 'standard'); } }, expanded ? '收起' : '展开'))),
@@ -3281,6 +3317,7 @@ window.__ModuleLoader__.load({
       const replyCurrent = !current?.decisionId || !insights?.reply?.decisionId || current.decisionId === insights.reply.decisionId;
       const selectView = (value, loadProfile = true) => {
         controller.setFeedbackOpen(value === 'taste' && feedbackRef.current?.querySelector('.fm-feedback-manager')?.open === true);
+        if (value !== 'settings') setLayoutMenuOpen(false);
         if (value !== view && inkRef.current && allowMovement(state.motion)) {
           previousInk.current = inkRef.current.getBoundingClientRect();
         }
@@ -3291,11 +3328,8 @@ window.__ModuleLoader__.load({
       const guideStep = step => {
         controller.setGuideStage(step);
         selectView(step === 'listen' ? 'listen' : 'settings', false);
-        if (step !== 'listen') {
-          setPlatformExpanded(true);
-          if ((settingsLayout.sizes?.library || 'compact') === 'compact') {
-            updateSettingsLayout({ ...settingsLayout, sizes: { ...settingsLayout.sizes, library: 'standard' } });
-          }
+        if (step !== 'listen' && (settingsLayout.sizes?.library || 'compact') === 'compact') {
+          updateSettingsLayout({ ...settingsLayout, sizes: { ...settingsLayout.sizes, library: 'standard' } });
         }
         setGuideFocus(step);
       };
