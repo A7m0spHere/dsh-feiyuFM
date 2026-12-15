@@ -8,7 +8,7 @@
 
 | 项目 | 当前范围 |
 | --- | --- |
-| 系统 | Windows，真实播放依赖 WPF `MediaPlayer` 与命名管道；macOS 实验性适配使用 AVFoundation、Unix socket 和 Keychain，现场音频/登录/退出仍未完成验收 |
+| 系统 | Windows，真实播放依赖 WPF `MediaPlayer` 与命名管道；macOS 实验性适配使用 AVFoundation、Unix socket 和 Keychain，源码版已通过 Apple Silicon 静音媒体与隔离宿主验收，真实平台登录与听音待验 |
 | Node.js | `>=24.14.0 <25`；使用内置 `node:sqlite` |
 | DSH | 0.2.0 已在官方 DSH `0.2.2-rc.1` 隔离 Web profile 验证升级、迁移、RPC 与生命周期，并在 Windows 日常 DSH Desktop 验证网易云播放、切换 QQ 账号、导入与整曲播放；其他版本需验证 |
 | 网易云 | 扫码、账号校验、导入、点播、歌词跳转、进度条、音量条与自主续播已有真实验证；会员、版权与 30 秒试听限制由平台决定 |
@@ -24,7 +24,7 @@ FeiyuFM 以 npm 包分发，通过 DSH 安装到当前 profile。在侧栏「插
 
 也可通过 GitHub 源码安装：在「包名或地址」输入 `https://github.com/A7m0spHere/dsh-feiyuFM`，从 `main` 安装；需要固定验收代码时可使用 `github:A7m0spHere/dsh-feiyuFM#<完整提交号>`。记录 profile 锁文件实际解析的提交号。GitHub 源码安装会解析普通运行依赖；npm `0.2.0` 包含完整运行依赖树与双平台、可播预检、进度条／音量条及代理等全部功能。安装后从托盘完整退出并重开，按 [人工验收卡](spikes/P0-07-desktop-checklist.md) 验证，保留现有数据与凭据。
 
-Windows 的隔离宿主验证使用 DSH `0.2.1-rc.5`；桌面宿主自带兼容 Node 24 时无需单独安装 Node。macOS 实验性适配要求 Xcode Command Line Tools 提供 `/usr/bin/swiftc`，首次启动原生后端时会编译 Helper 到 DSH 私有数据目录。这不代表 macOS 真机验收完成。
+Windows 的隔离宿主验证使用 DSH `0.2.1-rc.5`；桌面宿主自带兼容 Node 24 时无需单独安装 Node。macOS 实验性适配要求 Xcode Command Line Tools 提供 `/usr/bin/swiftc`，首次启动原生后端时会编译 Helper 到 DSH 私有数据目录。这次源码适配未发布到 npm，详见[移植记录](https://github.com/A7m0spHere/dsh-feiyuFM/blob/main/docs/spikes/MACOS_PORT.md)。
 
 在 macOS 桌面 profile 中从源码接入：
 

@@ -9,18 +9,18 @@
 | `npm run check` | Node 版本、源码语法与客户端 bundle 一致性 |
 | `npm run build:client` | 从 `src/ui/client/` 生成 DSH 单文件客户端 |
 | `npm run build` | 生成客户端、检查、构建 `dist/` 并运行 debug smoke |
-| `npm test` | 自动化回归；Windows 默认包含静音 WPF 媒体回归，需可用音频环境 |
+| `npm test` | 自动化回归；Windows 和 macOS 默认包含对应的静音 WPF 或 AVFoundation 回归，需可用音频环境 |
 | `npm run audit:acceptance` | 验收引用和文档链接核对，只检查证据存在，不替代运行验收 |
 | `npm run verify:lifecycle` | 在隔离临时状态目录验证生命周期，不访问真实 DSH home |
 | `node scripts/playback-navigation-latency.mjs --out <新目录> [--repo <源码目录>] [--real-provider] [--wait-natural]` | Windows 新建隔离 DSH Web profile、真实认证 RPC/挂载客户端/静音 WPF，记录 1/4/10/20 秒 next、快速点击（controller 同步与 GUI 顺序点击）、next→pause、历史前进与自然续播。默认本地静音媒体；`--real-provider` 读取本机 FeiyuFM 数据库和 DPAPI 凭据的副本，仅改隔离副本并禁用模型，远端自然结束需 `--wait-natural`。分别记录状态投影与 DOM 显示，范围和结果见 [R3](../docs/spikes/R3-playback-navigation-prefetch.md)、[R4](../docs/spikes/R4-playback-delivery-and-reliability.md) |
-| `node scripts/verify-dsh-integration.mjs --runtime-node <exe> --runtime-root <bundled-dsh> --out <新目录> [--package <tarball>] [--model-home <已有home>]` | Windows 后台真实 DSH Web profile、认证 RPC、Session、静音 WPF、成长与停用；传 `--package` 时安装最终包，合成 Provider 探针也从该 profile 的实际安装目录加载生产模块并核对版本。显式提供模型 home 才调用模型。范围及复现见 [N24](../docs/spikes/N24-dsh-background-acceptance.md) |
-| 上述入口增加 `--repeat-policy`，不传 `--model-home` | 受控 filtered、两批合成批准、真实静音 WPF 的窗口／失败／重启／待播池验证，并核对小池耗尽等待、普通 next 不能绕过最近 50 次硬窗口；预算为 0，不调用真实模型，见 [N26](../docs/spikes/N26-hard-repeat-window.md)，旧证据见 N25 |
+| `node scripts/verify-dsh-integration.mjs --runtime-node <exe> --runtime-root <bundled-dsh> --out <新目录> [--package <tarball>] [--model-home <已有home>]` | Windows／macOS 后台真实 DSH Web profile、认证 RPC、Session、原生静音播放、成长与停用；传 `--package` 时安装最终包，合成 Provider 探针也从该 profile 的实际安装目录加载生产模块并核对版本。显式提供模型 home 才调用模型。范围及复现见 [N24](../docs/spikes/N24-dsh-background-acceptance.md) |
+| 上述入口增加 `--repeat-policy`，不传 `--model-home` | 受控 filtered、两批合成批准、原生静音播放的窗口／失败／重启／待播池验证，并核对小池耗尽等待、普通 next 不能绕过最近 50 次硬窗口；预算为 0，不调用真实模型，见 [N26](../docs/spikes/N26-hard-repeat-window.md)，旧证据见 N25 |
 | `npm run research -- --help` | #7 单批推荐只读导出、离线比较与人工评价；见 [研究说明](../docs/research/README.md)，不调用模型或播放 |
 | `npm run research -- trial-init / trial-report` | #11 生成任务卡与自愿参与材料、校验并匿名汇总本机反馈；完整参数见 [试用操作卡](../docs/research/TRIAL.md) |
 | `npm run research -- signals --out <新目录>` | #9 用固定合成候选检查反馈、成长、重置与切号语义；[语义表与边界](../docs/research/PREFERENCE_SIGNALS.md)，不访问生产数据库或真实模型 |
 | `npm run research -- exploration --input <快照> --out <新目录>` | #10 复用 #7 指标比较探索边界与排名假设；[操作和限制](../docs/research/EXPLORATION.md)，没有新模型请求或生产策略切换 |
 
-托管 CI 通过 `FISHFM_TEST_REAL_AUDIO=0` 跳过四项真实媒体回归，协议和控制测试仍运行。不要把跳过、引用审计或构建当作生产通过。
+托管 CI 通过 `FISHFM_TEST_REAL_AUDIO=0` 跳过真实媒体回归，协议和控制测试仍运行。不要把跳过、引用审计或构建当作生产通过。
 
 ## 预览、包与素材维护
 
@@ -36,7 +36,8 @@
 | `node scripts/probes/release-rehearsal.mjs --out <全新目录>` | 只在临时源码副本设为 0.1.1，重复构建、比对 tgz、核对锁定依赖并以空缓存正常离线安装；仅对本机只读模拟 registry 做 publish `--dry-run`，验证文件／目录生命周期差异，不发布也不修改仓库版本 |
 | `node scripts/probes/wpf-branch-compare.mjs --baseline <main 源码快照> --out <全新目录>` | 校验播放源码／两项媒体测试相同，记录音频环境，按 main→fix→fix→main 串行执行原始测试；不增加阈值、不跳过或改动音频设置 |
 | `node scripts/probes/initial-state-install.mjs --package <tgz> --out <全新目录>` | 官方隔离 DSH、默认生产 Core、认证 minimal RPC、安装客户端的登录入口与阶段诊断；`--missing-dependency` 注入缺包，`--database-from <库> --reinstall` 只读复制旧库并核对重装保留，`--online` 允许普通源码依赖解析，`--qr` 只申请二维码、授权由用户完成 |
-| `node scripts/verify-installed-package.mjs <consumer-directory>` | 在已安装的隔离消费者目录核对入口、资源、依赖及静音 WPF；消费者通常应在仓库外 |
+| `node scripts/verify-installed-package.mjs <consumer-directory>` | 在已安装的隔离消费者目录核对入口、资源、依赖及本机音频宿主握手；消费者通常应在仓库外 |
+| `node scripts/verify-macos-credentials.mjs [安装包根目录]` | 在 macOS 登录钥匙串用随机测试项验证写入、跨进程读取、目录隔离、更新和删除，默认使用当前源码 |
 | `node scripts/verify-windows-credentials.mjs <installed-package-root>` | 必须在 Windows 上实测已安装包的 DPAPI：PowerShell 7、5.1、仅 5.1 PATH 的写入/跨进程读取/删除；使用合成数据，不输出凭据。非 Windows 明示不适用 |
 | `node scripts/probes/initial-state-install.mjs --package <tgz> --out <新目录> --single-account` | 隔离真实 DSH 的双适配器注册、单扫码限制、QQ 二维码、取消和重启验证。仅通过认证 RPC 操作，账号授权由用户另行完成 |
 | `node scripts/probes/qq-provider-live.mjs --out <新目录>` | 独立 QQ 真实账号验证，手机 QQ 扫码后检查导入、搜索、取链、静音音频、歌词、推荐与重启恢复。使用新建隔离加密存储，结束清理临时凭据，仅保存脱敏步骤结果 |
@@ -50,7 +51,7 @@
 
 | 入口 | 实际边界 |
 |---|---|
-| `npm run smoke:playback` | 真实 WPF 合成测试音，无平台账号；会发声 |
+| `npm run smoke:playback` | 本机 WPF／AVFoundation 合成测试音，无平台账号。默认发声，设置 `FISHFM_PLAYBACK_VOLUME=0` 可静音 |
 | `npm run login` | 网易云独立扫码探针，凭据使用探针引用，插件登录在 DSH 设置完成 |
 | `npm run observe:runtime -- --seconds <时长> --out <报告>` | 附着已运行生产插件的证据，不启动第二个 Core |
 | `node scripts/observe-processes.mjs --seconds <时长> --out <报告>` | Windows 进程资源只读观察，不输出命令行/凭据 |

@@ -1,5 +1,9 @@
 # 更新记录
 
+## 未发布
+
+- macOS 使用备用 AVPlayer 静音预加载下一首，在起播前应用音量与静音。修复进度快照反复重置计时导致的有效收听少记，补充原生播放、Keychain 和 DSH 隔离验收。
+
 ## 0.2.0（2026-11-28）
 
 > 已正式上架 [npm](https://www.npmjs.com/package/dsh-feiyufm)（`latest = 0.2.0`）与 [GitHub Release v0.2.0](https://github.com/A7m0spHere/dsh-feiyuFM/releases/tag/v0.2.0)（annotated tag `v0.2.0` 指向 `d22f6e7`），两处公开 `.tgz` 字节与 SHA-256 摘要完全一致，空缓存消费安装校验通过。完整范围、许可立场、安全审计与发行摘要见 [0.2.0 发行记录](docs/releases/0.2.0.md)。

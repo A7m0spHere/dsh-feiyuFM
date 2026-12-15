@@ -109,11 +109,13 @@ private final class AudioHost {
     private var signalSources: [DispatchSourceSignal] = []
     private var input = Data()
 
-    private let player = AVPlayer()
+    private var player = AVPlayer()
+    private var standby: (player: AVPlayer, resource: String, request: String?)?
+    private var standbyObservation: NSKeyValueObservation?
     private var itemObservation: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
-    private var timeObserver: Any?
-    private var pendingLoad: (id: String, item: AVPlayerItem, startMs: Int, deadline: DispatchTime)?
+    private var progressTimer: DispatchSourceTimer?
+    private var pendingLoad: (id: String, item: AVPlayerItem, startMs: Int, autoplay: Bool, preloaded: Bool)?
     private var pendingSeek: (id: String, item: AVPlayerItem)?
     private var status = "idle"
     private var playInstanceID: String?
@@ -126,15 +128,15 @@ private final class AudioHost {
     private var errorMessage: String?
     private var positionAtPlay = 0
     private var lastProgress = -1
-    private var lastAdvanceAt = Date()
+    private var lastAdvanceAt = DispatchTime.now()
     private var startedSent = false
     private var isStopping = false
 
-    init(socketPath: String, ownerPID: pid_t, protocolVersion: Int) {
+    init(socketPath: String, ownerPID: pid_t, protocolVersion: Int, volume: Float) {
         self.socketPath = socketPath
         self.ownerPID = ownerPID
         self.protocolVersion = protocolVersion
-        player.volume = 0.35
+        player.volume = volume
         player.actionAtItemEnd = .pause
     }
 
@@ -145,14 +147,18 @@ private final class AudioHost {
         listenerSource?.setCancelHandler { [fd = listener] in if fd >= 0 { Darwin.close(fd) } }
         listenerSource?.resume()
 
-        timeObserver = player.addPeriodicTimeObserver(
-            forInterval: CMTime(value: 1, timescale: 5), queue: .main
-        ) { [weak self] time in self?.onTick(time) }
+        // Sample only the active player's media clock. A stalled AVPlayer stops
+        // delivering periodic callbacks, so the watchdog needs an independent timer.
+        let progress = DispatchSource.makeTimerSource(queue: .main)
+        progress.schedule(deadline: .now() + .milliseconds(200), repeating: .milliseconds(200))
+        progress.setEventHandler { [weak self] in self?.onTick() }
+        progressTimer = progress
+        progress.resume()
         endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main
+            forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main
         ) { [weak self] note in
             guard let self, let ended = note.object as? AVPlayerItem,
-                  ended === self.player.currentItem, self.status == "playing" else { return }
+                  ended === self.player.currentItem, self.status == "playing", self.pendingSeek == nil else { return }
             self.status = "ended"
             self.sendEvent("ended", extra: ["positionMs": self.position()])
             self.marker("FISHFM_PLAYBACK_MEDIA_ENDED")
@@ -242,7 +248,8 @@ private final class AudioHost {
         send([
             "type": "hello", "protocol": protocolVersion, "pid": getpid(),
             "backend": "avfoundation", "ownerPid": ownerPID,
-            "capabilities": ["seek": true, "seekInPlace": true, "mute": true, "volume": true],
+            "capabilities": ["seek": true, "seekInPlace": true, "mute": true, "volume": true,
+                             "autoplay": true, "preload": true, "reuseSwitch": true],
         ])
         sendState()
         marker("FISHFM_PLAYBACK_CLIENT_CONNECTED")
@@ -290,9 +297,11 @@ private final class AudioHost {
                 sendResultError(id, code: "stale_version", message: "Ignored an older playback command")
                 return
             }
-            if value > acceptedVersion { cancelSeek() }
-            acceptedVersion = value
-            if playInstanceID != nil { version = value }
+            if type != "preload" {
+                if value > acceptedVersion { cancelSeek() }
+                acceptedVersion = value
+                if playInstanceID != nil { version = value }
+            }
         }
 
         switch type {
@@ -314,7 +323,7 @@ private final class AudioHost {
                     self.pendingSeek = nil
                     self.lastProgress = self.position()
                     self.positionAtPlay = self.lastProgress
-                    self.lastAdvanceAt = Date()
+                    self.lastAdvanceAt = .now()
                     if finished { self.sendResult(id, extra: ["positionMs": self.lastProgress]) }
                     else { self.sendResultError(id, code: "seek_failed", message: "Media did not complete seeking") }
                 }
@@ -325,21 +334,21 @@ private final class AudioHost {
                 item.cancelPendingSeeks()
                 self.sendResultError(id, code: "seek_failed", message: "Media seek timed out")
             }
+        case "preload": preload(command, id: id)
+        case "preloadCancel":
+            clearStandby()
+            sendResult(id)
         case "load": load(command, id: id)
         case "play":
-            guard player.currentItem != nil, playInstanceID != nil else {
+            guard player.currentItem?.status == .readyToPlay, pendingLoad == nil, playInstanceID != nil else {
                 sendResultError(id, code: "no_media", message: "Nothing is loaded")
                 return
             }
-            player.play()
-            status = "playing"
-            positionAtPlay = position()
-            lastProgress = -1
-            startedSent = false
-            lastAdvanceAt = Date()
+            startPlayback()
             sendResult(id, extra: ["positionMs": positionAtPlay])
         case "pause":
-            cancelPendingLoad(message: "Media open was superseded by a playback control")
+            clearStandby()
+            if pendingLoad != nil { stopPlayback() }
             player.pause()
             if status == "playing" || status == "ready" { status = "paused" }
             sendResult(id, extra: ["positionMs": position()])
@@ -372,15 +381,77 @@ private final class AudioHost {
         }
     }
 
+    private func startPlayback() {
+        positionAtPlay = position()
+        lastProgress = -1
+        startedSent = false
+        lastAdvanceAt = .now()
+        status = "playing"
+        player.play()
+    }
+
+    private func clearStandby(code: String = "cancelled") {
+        standbyObservation = nil
+        let previous = standby
+        standby = nil
+        previous?.player.replaceCurrentItem(with: nil)
+        if let id = previous?.request {
+            sendResultError(id, code: code, message: "Standby media did not finish opening", retryable: code != "cancelled")
+        }
+    }
+
+    // PlaybackService stages remote media before sending either command.
+    // Never play or emit listening events from the standby player.
+    private func preload(_ command: [String: Any], id: String) {
+        clearStandby()
+        guard let path = command["resource"] as? String, path.hasPrefix("/"),
+              FileManager.default.isReadableFile(atPath: path) else {
+            sendResult(id, extra: ["preloaded": false])
+            return
+        }
+        let item = AVPlayerItem(url: URL(fileURLWithPath: path))
+        let next = AVPlayer()
+        next.isMuted = true
+        next.actionAtItemEnd = .pause
+        standby = (next, path, id)
+        standbyObservation = item.observe(\.status, options: [.new]) { [weak self, weak item] _, _ in
+            DispatchQueue.main.async {
+                guard let self, let item, self.standby?.player.currentItem === item else { return }
+                if item.status == .failed { self.clearStandby(code: "media_failed") }
+                else if item.status == .readyToPlay, self.standby?.request == id {
+                    self.standby?.request = nil
+                    self.sendResult(id, extra: ["preloaded": true])
+                }
+            }
+        }
+        next.replaceCurrentItem(with: item)
+        let timeout = max(1, (command["openTimeoutMs"] as? NSNumber)?.intValue ?? 12_000)
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(timeout)) { [weak self] in
+            if self?.standby?.request == id { self?.clearStandby(code: "media_open_timeout") }
+        }
+    }
+
     private func load(_ command: [String: Any], id: String) {
         guard let value = command["resource"] as? String, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             sendResultError(id, code: "resource_missing", message: "load needs a resource handle")
             return
         }
         cancelPendingLoad(message: "Media open was superseded by another load")
+        cancelSeek()
+        itemObservation = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
+        let preloaded = command["usePreload"] as? Bool == true && standby?.resource == value
+            && standby?.request == nil && standby?.player.currentItem?.status == .readyToPlay
+        if preloaded, let next = standby {
+            standbyObservation = nil
+            standby = nil
+            next.player.volume = player.volume
+            player = next.player
+        } else { clearStandby() }
         status = "loading"
+        if let outputMuted = command["muted"] as? Bool { muted = outputMuted }
+        player.isMuted = muted
         if let level = (command["volume"] as? NSNumber)?.doubleValue, level.isFinite {
             player.volume = Float(max(0, min(1, level)))
         }
@@ -408,17 +479,18 @@ private final class AudioHost {
             return
         }
 
-        let item = AVPlayerItem(url: url)
+        let item = player.currentItem ?? AVPlayerItem(url: url)
         let start = max(0, (command["startPositionMs"] as? NSNumber)?.intValue ?? 0)
         let timeoutMs = max(1, (command["openTimeoutMs"] as? NSNumber)?.intValue ?? 12_000)
-        pendingLoad = (id, item, start, .now() + .milliseconds(timeoutMs))
+        pendingLoad = (id, item, start, command["autoplay"] as? Bool == true, preloaded)
         itemObservation = item.observe(\.status, options: [.new]) { [weak self, weak item] observed, _ in
             DispatchQueue.main.async {
                 guard let self, let item, observed === item, self.player.currentItem === item else { return }
                 self.onItemStatus(item)
             }
         }
-        player.replaceCurrentItem(with: item)
+        if preloaded { onItemStatus(item) }
+        else { player.replaceCurrentItem(with: item) }
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(timeoutMs)) { [weak self, weak item] in
             guard let self, let item, self.pendingLoad?.item === item else { return }
             self.failPendingLoad(code: "media_open_timeout", message: "Media did not open within \(timeoutMs) ms")
@@ -438,7 +510,7 @@ private final class AudioHost {
                 item.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self, weak item] finished in
                     DispatchQueue.main.async {
                         guard let self, let item, self.pendingLoad?.item === item else { return }
-                        self.completeLoad(pending.id, position: finished ? pending.startMs : self.position(), seeked: finished)
+                        self.completeLoad(pending.id, position: self.position(), seeked: finished)
                     }
                 }
             } else {
@@ -461,10 +533,12 @@ private final class AudioHost {
     }
 
     private func completeLoad(_ id: String, position: Int, seeked: Bool) {
-        guard pendingLoad?.id == id else { return }
+        guard let pending = pendingLoad, pending.id == id else { return }
         pendingLoad = nil
         status = "ready"
+        if pending.autoplay { startPlayback() }
         sendResult(id, extra: [
+            "playing": pending.autoplay, "preloaded": pending.preloaded,
             "positionMs": max(0, position), "seek": seeked,
             "muted": muted, "durationMs": durationMs.map { $0 as Any } ?? NSNull(),
         ])
@@ -497,6 +571,7 @@ private final class AudioHost {
     }
 
     private func stopPlayback() {
+        clearStandby()
         cancelSeek()
         cancelPendingLoad(message: "Media open was superseded by a playback control")
         player.pause()
@@ -513,16 +588,14 @@ private final class AudioHost {
         startedSent = false
     }
 
-    private func onTick(_ time: CMTime) {
+    // Reserve state frames for reconnect and terminal snapshots. Sending
+    // one every tick resets PlaybackService's effective listening interval.
+    private func onTick() {
         guard status == "playing", pendingSeek == nil else { return }
-        if let pending = pendingLoad, DispatchTime.now() >= pending.deadline {
-            failPendingLoad(code: "media_open_timeout", message: "Media did not open before its deadline")
-            return
-        }
-        let current = position(time)
+        let current = position()
         if current > lastProgress {
             lastProgress = current
-            lastAdvanceAt = Date()
+            lastAdvanceAt = .now()
             if current > 0 && current > positionAtPlay {
                 if !startedSent {
                     startedSent = true
@@ -531,7 +604,7 @@ private final class AudioHost {
                     sendEvent("progress", extra: ["positionMs": current, "progressSource": "audio"])
                 }
             }
-        } else if Date().timeIntervalSince(lastAdvanceAt) >= 15 {
+        } else if DispatchTime.now() >= lastAdvanceAt + .seconds(15) {
             status = "error"
             errorCode = "media_stalled"
             errorMessage = "Audio timeline did not advance for 15 seconds"
@@ -539,11 +612,10 @@ private final class AudioHost {
             sendEvent("error", extra: ["code": errorCode!, "message": errorMessage!, "retryable": true])
             sendState()
         }
-        sendState()
     }
 
-    private func position(_ time: CMTime? = nil) -> Int {
-        let value = time ?? player.currentTime()
+    private func position() -> Int {
+        let value = player.currentTime()
         guard value.isValid && value.isNumeric && value.seconds.isFinite else { return 0 }
         return max(0, Int((value.seconds * 1_000).rounded()))
     }
@@ -628,7 +700,7 @@ private final class AudioHost {
         guard !isStopping || listenerSource != nil || clientSource != nil || listener >= 0 || client >= 0 else { return }
         isStopping = true
         player.pause()
-        if let timeObserver { player.removeTimeObserver(timeObserver); self.timeObserver = nil }
+        progressTimer?.cancel(); progressTimer = nil
         if let endObserver { NotificationCenter.default.removeObserver(endObserver); self.endObserver = nil }
         ownerTimer?.cancel(); ownerTimer = nil
         signalSources.forEach { $0.cancel() }
@@ -670,7 +742,8 @@ private enum FeiyuFMMacHost {
                 guard let socket = argument("--socket") else { throw NSError(domain: "FeiyuFMMacHost", code: 2, userInfo: [NSLocalizedDescriptionKey: "Missing --socket"]) }
                 let owner = pid_t(Int32(argument("--owner-pid", default: "0") ?? "0") ?? 0)
                 let version = Int(argument("--protocol", default: String(protocolVersionDefault)) ?? String(protocolVersionDefault)) ?? protocolVersionDefault
-                let host = AudioHost(socketPath: socket, ownerPID: owner, protocolVersion: version)
+                let volume = Float(argument("--volume") ?? "").flatMap { (0...1).contains($0) ? $0 : nil } ?? 0.35
+                let host = AudioHost(socketPath: socket, ownerPID: owner, protocolVersion: version, volume: volume)
                 try host.run()
             default: throw NSError(domain: "FeiyuFMMacHost", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unknown helper mode"])
             }

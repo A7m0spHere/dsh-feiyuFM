@@ -121,13 +121,13 @@ const EVIDENCE = [
   {
     id: 'A08', claim: '多 Session 不抢占播放；插件退出停止音乐，DSH 正常工作',
     status: 'partial',
-    files: ['test/sessions.test.mjs', 'test/dsh-adapter.test.mjs', 'test/plugin-bundle.test.mjs', 'docs/spikes/A08-sessions.md', 'test/runtime-evidence.test.mjs', 'docs/spikes/N24-dsh-background-acceptance.md', 'docs/spikes/assets/N24-dsh-background-results.json'],
+    files: ['test/playback-macos.test.mjs', 'docs/spikes/MACOS_PORT.md', 'test/sessions.test.mjs', 'test/dsh-adapter.test.mjs', 'test/plugin-bundle.test.mjs', 'docs/spikes/A08-sessions.md', 'test/runtime-evidence.test.mjs', 'docs/spikes/N24-dsh-background-acceptance.md', 'docs/spikes/assets/N24-dsh-background-results.json'],
     tests: [
       { file: 'test/sessions.test.mjs', name: 'two concurrent sessions do not let the inactive one start music' },
       { file: 'test/dsh-adapter.test.mjs', name: 'stopping the bridge stops the core process, which is what unload does' },
       { file: 'test/runtime-evidence.test.mjs', name: 'a successful close persists its final state and is immediately read as closed' },
     ],
-    unverified: 'N24 隔离 Web 已验真实并发、session.id、停用清理与重启；原生 Desktop、macOS 和真实平台组合未验',
+    unverified: 'N24 隔离 Web 已验真实并发、session.id、停用清理与重启；macOS 隔离 Web 已验停用与重启，日常 Desktop 多会话与真实平台组合未验',
   },
   {
     id: 'A09', claim: '逐曲零模型请求；计划内低频调用受各自门控和共享预算约束并入账，不持续注入音乐状态',

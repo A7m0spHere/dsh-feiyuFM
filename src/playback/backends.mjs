@@ -116,12 +116,15 @@ export function wpfBackend({
 }
 
 /** AVFoundation host launched through the DSH Node runtime on macOS. */
-export function macBackend() {
+export function macBackend({ env = process.env, volume = null } = {}) {
+  const effectiveVolume = volume ?? playbackVolumeFromEnv(env);
   return {
     name: 'avfoundation',
+    volumeOverride: volume ?? (env.FISHFM_PLAYBACK_VOLUME ? effectiveVolume : null),
     script: MAC_HOST_LAUNCHER_SCRIPT,
     candidates: [{ command: process.execPath, args: [], label: 'DSH Node runtime', source: 'process.execPath' }],
     extraArgs: (context) => [
+      '--volume', String(effectiveVolume),
       '--socket', pipePath(context.pipeName, 'darwin'),
       '--owner-pid', String(context.ownerPid ?? 0),
       '--protocol', String(context.protocol),

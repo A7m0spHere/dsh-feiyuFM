@@ -212,11 +212,11 @@ U24 为 filtered 状态投影的 `playbackPool` 可选增加 `tracks`：最多 1
 
 ## 6. Playback 与有效进度
 
-`PlaybackService` 通过协议 v1 控制独立本机音频宿主：Windows 使用同用户命名管道与 WPF，macOS 源码版使用同用户 AF_UNIX socket 与 AVFoundation：
+`PlaybackService` 通过协议 v1 控制独立本机音频宿主：Windows 使用同用户命名管道与 WPF，macOS 使用同用户 AF_UNIX socket 与 AVFoundation：
 
 | 方法/事件 | 字段与要求 |
 |---|---|
-| `load` | `{resource, playInstanceId, startPositionMs, version, signal, volume?}`，媒体就绪返回实际 `{positionMs}`，无法 seek 返回 0。可选音量在起播前应用 |
+| `load` | `{resource, playInstanceId, startPositionMs, version, signal, volume?, muted?, autoplay?, usePreload?}`，媒体就绪返回实际 `{positionMs, playing, preloaded}`。可选音量与静音在起播前应用 |
 | `play/pause/stop/setMuted` | 携带版本，拒绝旧命令；暂停/停止可取消 pending open |
 | `setVolume` | `{volume,muted}`，原子更新原生输出。使用独立输出状态，不携带或递增播放版本，保持加载／跳转／暂停。宿主快照含实际 `volume` |
 | `seek` | `{playInstanceId,positionMs,version,signal}`；需 hello 的 `seekInPlace:true`（旧 `seek` 仅表示加载起点能力），返回宿主实际 `{positionMs}`；不重新 Open／Play、不改变暂停或静音 |
@@ -225,7 +225,9 @@ U24 为 filtered 状态投影的 `playbackPool` 可选增加 `tracks`：最多 1
 | `positioned` | PlaybackService 确认定位或暂停快照后向 Core 发出的位置更新，可向后；不累计有效时间，不登记播放开始 |
 | `ended/error` | 当前实例/版本，结束带最终位置，错误保留分类 |
 
-下载准备期间采用最新输出状态，预加载交换将保存的音量应用到新播放器，恢复／重新加载沿用 Core 设置。非自动起播宿主在 load 完成后重新读取当前声音开关，再发送 setMuted，加载期间的静音／恢复优先于加载开始时的值。WPF 显式诊断 `volume` 参数或 `FISHFM_PLAYBACK_VOLUME` 保留覆盖优先级。协议继续使用 v1，增加 `setVolume` 命令及可选 `load.volume` 字段。
+下载准备期间采用最新输出状态，预加载交换将保存的音量应用到新播放器，恢复／重新加载沿用 Core 设置。非自动起播宿主在 load 完成后重新读取当前声音开关，再发送 setMuted，加载期间的静音／恢复优先于加载开始时的值。WPF 与 AVFoundation 的显式诊断 `volume` 参数或 `FISHFM_PLAYBACK_VOLUME` 保留覆盖优先级。协议继续使用 v1，增加 `setVolume` 命令及可选 `load.volume` 字段。
+
+macOS 的备用 AVPlayer 保持静音，只有同一临时文件已就绪且请求命中时才交换。每 200 ms 采样当前播放器的媒体时间，停滞时独立计时。日常推进只发 started／progress，连接时的 state 快照重置有效时长基准，不能随进度重复发送。
 
 断线主动要新快照，不用 supervisor 缓存判断资源是否还在；匹配实例/版本的 `ended/error` 补发一次，不补计失联时间。每实例/版本共享恢复任务，最多三轮连接/快照尝试；await 后检查实例和版本，旧恢复不能清掉新曲目。超时/写入异常拒绝所有等待者；宿主退出、所有者消失及 `dispose` 都停止音频。
 
@@ -241,7 +243,7 @@ Provider 解析最多 3 次；不可播替换有有限预算（`media_unavailabl
 
 ### 匿名媒体暂存
 
-[Core Host](../src/core-host.mjs) 向 [PlaybackService](../src/playback/service.mjs) 注入同一个网络策略下的 [MediaDownloads](../src/playback/media-download.mjs)。`load/preload` 的 HTTP(S) handle 经 Node 匿名下载，完整落盘后再交给 WPF 或实验性 AVFoundation。前台下载前停止旧源；暂存器的 AbortController 随版本／暂停／停止／关闭取消，迟到下载只释放自身文件，不能提交或清理新曲目。预加载按原 handle 与宿主代次识别，消费时转移同一文件、不重新下载；WPF 交换后关闭退役本地源，再释放旧文件。禁止默认／代理认证、Cookie、URL 用户信息、非 HTTP(S) 跳转和 HTTPS 降级；遵循第 3 节的直连或自定义代理设置，最多 5 次跳转、64 MiB，同时检查声明与实际字节、空文件和截断。下载采用双层超时：默认单次握手／无字节停滞超时 `openTimeoutMs`（12000ms），字节持续流入时的活跃下载总上限 `downloadTimeoutMs`（25000ms，显式传入更小 `openTimeoutMs` 时共用同一上限）；下载耗时从总预算扣除后，本地打开余量仍以 `openTimeoutMs` 为上限，不给两段各一份完整预算。下载失败代码 `media_download_failed`，按候选失败退避 5 分钟，不生成收听／成长；准备超时为 `media_open_timeout`，本机解码仍为 `media_failed`。临时文件由 Playback 服务保留至对应播放器释放，取消／失败／正常退出后清理；文件仍被原生播放器占用时延后到控制应答／关闭后重试。不进入存储、UI、模型或日志；异常强杀可能留下系统临时文件。见 [#19 修复依据](spikes/ISSUE-19-wpf-public-media.md)。
+[Core Host](../src/core-host.mjs) 向 [PlaybackService](../src/playback/service.mjs) 注入同一个网络策略下的 [MediaDownloads](../src/playback/media-download.mjs)。`load/preload` 的 HTTP(S) handle 经 Node 匿名下载，完整落盘后再交给 WPF 或实验性 AVFoundation。前台下载前停止旧源；暂存器的 AbortController 随版本／暂停／停止／关闭取消，迟到下载只释放自身文件，不能提交或清理新曲目。预加载按原 handle 与宿主代次识别，消费时转移同一文件、不重新下载；两个后端在交换时释放退役本地源，再释放旧文件。禁止默认／代理认证、Cookie、URL 用户信息、非 HTTP(S) 跳转和 HTTPS 降级；遵循第 3 节的直连或自定义代理设置，最多 5 次跳转、64 MiB，同时检查声明与实际字节、空文件和截断。下载采用双层超时：默认单次握手／无字节停滞超时 `openTimeoutMs`（12000ms），字节持续流入时的活跃下载总上限 `downloadTimeoutMs`（25000ms，显式传入更小 `openTimeoutMs` 时共用同一上限）；下载耗时从总预算扣除后，本地打开余量仍以 `openTimeoutMs` 为上限，不给两段各一份完整预算。下载失败代码 `media_download_failed`，按候选失败退避 5 分钟，不生成收听／成长；准备超时为 `media_open_timeout`，本机解码仍为 `media_failed`。临时文件由 Playback 服务保留至对应播放器释放，取消／失败／正常退出后清理；文件仍被原生播放器占用时延后到控制应答／关闭后重试。不进入存储、UI、模型或日志；异常强杀可能留下系统临时文件。见 [#19 修复依据](spikes/ISSUE-19-wpf-public-media.md)。
 
 
 ## 7. 存储与恢复

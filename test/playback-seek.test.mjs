@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PlaybackService } from '../src/playback/service.mjs';
 import { PlaybackSupervisor } from '../src/playback/supervisor.mjs';
-import { fakeBackend, wpfBackend } from '../src/playback/backends.mjs';
+import { fakeBackend, macBackend, wpfBackend } from '../src/playback/backends.mjs';
 
 const wait = async predicate => {
   const deadline = Date.now() + 8000;
@@ -148,11 +148,13 @@ test('pause replacing a backward seek still adopts the actual lower position', a
   assert.equal(h.service.active.positionMs, 5000);
   assert.equal(h.supervisor.hostState.status, 'paused');
 });
-test('real muted WPF seeks forward/backward/zero and seeks while paused without reopening media',
-  { skip: process.platform !== 'win32' || process.env.FISHFM_TEST_REAL_AUDIO === '0', timeout: 40_000 }, async t => {
+test('real muted native player seeks forward/backward/zero and seeks while paused without reopening media',
+  { skip: !['darwin', 'win32'].includes(process.platform) || process.env.FISHFM_TEST_REAL_AUDIO === '0', timeout: 40_000 }, async t => {
     const directory = mkdtempSync(join(tmpdir(), 'feiyufm-seek-'));
     const file = join(directory, 'silent.wav'); writeFileSync(file, silentWav());
-    const h = await serviceFor(t, wpfBackend({ volume: 0, warmHolders: 0 }));
+    const backend = process.platform === 'darwin' ? { ...macBackend({ volume: 0 }), env: { DSH_HOME: directory } }
+      : wpfBackend({ volume: 0, warmHolders: 0 });
+    const h = await serviceFor(t, backend);
     try {
       await h.service.load({ resource: { handle: pathToFileURL(file).href }, playInstanceId: 'real-seek', version: 1, muted: true, autoplay: true });
       await wait(() => h.events.some(row => row.type === 'started'));

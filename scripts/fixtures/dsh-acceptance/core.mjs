@@ -44,6 +44,6 @@ if(repeatPolicy){
  facade=createProviderFacade({store,registry});
 }
 const evidence=createRuntimeEvidence({directory:join(dirname(db),'runtime'),mode:'synthetic',
- metadata:{nativeAudio:'wpf',provider:'local-fixture',generatedSilentMedia:true}});
+ metadata:{nativeAudio:process.platform==='darwin'?'avfoundation':'wpf',provider:'local-fixture',generatedSilentMedia:true}});
 try{await runCoreHost({store,dbPath:db,playbackMode:'real',provider,...(facade?{platformsFacade:facade,providerRegistry:registry}:{}),onLog:e=>evidence.event(e)});}
 finally{evidence.close();store.close();}

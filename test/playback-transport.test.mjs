@@ -29,7 +29,7 @@ async function unresponsiveHost(t) {
 }
 
 test('a timed-out audio request rejects itself and every other waiter', {
-  skip: process.platform !== 'win32', timeout: 5000,
+  skip: !['win32', 'darwin'].includes(process.platform), timeout: 5000,
 }, async t => {
   const transport = await unresponsiveHost(t);
   const other = assert.rejects(transport.request({ type: 'snapshot' }, { timeoutMs: 4000 }), { code: 'command_timeout' });
@@ -40,7 +40,7 @@ test('a timed-out audio request rejects itself and every other waiter', {
 });
 
 test('a synchronous audio pipe write failure rejects the request and clears its timeout', {
-  skip: process.platform !== 'win32', timeout: 5000,
+  skip: !['win32', 'darwin'].includes(process.platform), timeout: 5000,
 }, async t => {
   const transport = await unresponsiveHost(t);
   transport.socket.write = () => { throw new Error('simulated write failure'); };
@@ -50,7 +50,7 @@ test('a synchronous audio pipe write failure rejects the request and clears its 
 });
 
 test('an advisory timeout rejects only its request and leaves other pipe waiters connected', {
-  skip: process.platform !== 'win32', timeout: 5000,
+  skip: !['win32', 'darwin'].includes(process.platform), timeout: 5000,
 }, async t => {
   const transport = await unresponsiveHost(t);
   const foreground = transport.request({ type: 'load' }, { timeoutMs: 4000 });
@@ -65,7 +65,7 @@ test('an advisory timeout rejects only its request and leaves other pipe waiters
 });
 
 test('late standby cancellation cannot abort a concurrent foreground load through the real pipe', {
-  skip: process.platform !== 'win32', timeout: 5000,
+  skip: !['win32', 'darwin'].includes(process.platform), timeout: 5000,
 }, async t => {
   const name = `fishfm-advisory-test-${randomUUID()}`;
   const peers = new Set(), timers = new Set(), unexpected = [];

@@ -168,9 +168,15 @@ export class PlaybackSupervisor {
     child.once('exit', (code) => {
       this.diagnostics.push(`host exited with code ${String(code)}`);
       if (this.child === child) {
+        // macOS may deliver child exit before the socket's close event.
+        // Teardown suppresses the latter, so forward an unreported loss only
+        // after detaching the old child and transport. Recovery may spawn now.
+        const notify = this.hello && this.transport && !this.transport.closed;
+        const loss = playbackError('playback_host_lost', `Audio host exited with code ${String(code)}`, { retryable: true });
         this.child = null;
         this.hello = null;
-        this._teardownConnection(playbackError('playback_host_lost', `Audio host exited with code ${String(code)}`, { retryable: true }));
+        this._teardownConnection(loss);
+        if (notify) this._handleClose(loss);
       }
     });
 

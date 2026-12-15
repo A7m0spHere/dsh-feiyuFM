@@ -1,6 +1,6 @@
 // Real-audio verification for the independent playback backend (Phase 2, P1).
 //
-// It uses the actual WPF audio host, a generated WAV, and no music account, so
+// It uses the native audio host, a generated WAV, and no music account, so
 // it answers the P1 completion conditions directly:
 //   real backend under the shared contract, observable pause/mute/end/error,
 //   playback that survives a UI process exiting, and a host that stops when the
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { playbackError } from '../src/playback/protocol.mjs';
 import { PlaybackSupervisor } from '../src/playback/supervisor.mjs';
 import { PlaybackService } from '../src/playback/service.mjs';
-import { wpfBackend } from '../src/playback/backends.mjs';
+import { backendForPlatform } from '../src/playback/backends.mjs';
 import { writeTone } from './make-tone.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,7 +41,7 @@ console.log(`tone: ${tonePath} ${tone.durationMs}ms ${tone.bytes} bytes`);
 const events = [];
 const logs = [];
 const supervisor = new PlaybackSupervisor({
-  backend: wpfBackend(),
+  backend: backendForPlatform(),
   startupTimeoutMs: 25000,
   greetTimeoutMs: 8000,
   onLog: (entry) => logs.push(entry),
@@ -64,7 +64,7 @@ const probePid = (pid) => {
 let exitCode = 0;
 try {
   const loaded = await service.load({ resource: { handle: tonePath }, playInstanceId: 'smoke-1', version: 1 });
-  record('real host greets and opens a local WAV', supervisor.hello?.backend === 'wpf-mediaplayer' && loaded.positionMs === 0, {
+  record('real host greets and opens a local WAV', supervisor.hello?.backend === supervisor.backend.name && loaded.positionMs === 0, {
     backend: supervisor.hello?.backend, hostPid: supervisor.pid, positionMs: loaded.positionMs,
   });
 
@@ -78,7 +78,7 @@ try {
   await service.play({ playInstanceId: 'smoke-1', version: 1 });
   const startedOk = await waitFor(() => events.some((e) => e.type === 'started'), { what: 'started' });
   record('audio timeline really advances after play', startedOk, {
-    started: events.find((e) => e.type === 'started')?.positionMs ?? null,
+    started: startedOk,
   });
 
   await waitFor(() => events.some((e) => e.type === 'progress' && e.positionMs > 500), { what: 'progress past 500ms' });
@@ -86,9 +86,9 @@ try {
   record('playback continues with no UI process alive', beforePause > 500, { positionMs: beforePause });
 
   await service.pause({ version: 2 });
-  const afterPause = events.filter((e) => e.type === 'progress').at(-1)?.positionMs ?? 0;
+  const afterPause = (await service.hostSnapshot()).positionMs;
   await delay(1200);
-  const stillPaused = events.filter((e) => e.type === 'progress').at(-1)?.positionMs ?? 0;
+  const stillPaused = (await service.hostSnapshot()).positionMs;
   record('pause freezes the position', stillPaused <= afterPause + 50, { afterPause, stillPaused });
 
   await service.setMuted({ muted: true, version: 2 });

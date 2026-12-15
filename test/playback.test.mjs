@@ -203,6 +203,27 @@ test('a song ending during a pipe disconnect reaches Core and starts the queued 
   } finally { await shutdown(h.service); await core.waitForIdle(); store.close(); }
 });
 
+test('a child exit before socket close reports one host loss and allows a fresh handshake', async () => {
+  const h = harness();
+  const losses = [];
+  h.supervisor.onHostClose = error => losses.push(error.code);
+  try {
+    const first = await h.supervisor.ensureHost();
+    // Hold the socket close callback until the OS has delivered child exit.
+    const transport = h.supervisor.transport;
+    const close = transport._closed.bind(transport);
+    transport._closed = () => { if (transport.closeReason) close(); };
+    h.supervisor.child.kill();
+    await waitFor(() => !h.supervisor.alive);
+    close();
+    assert.deepEqual(losses, ['playback_host_lost']);
+    const next = await h.supervisor.ensureHost();
+    assert.notEqual(next.pid, first.pid);
+    assert.equal(h.supervisor.connected, true);
+  } finally { await shutdown(h.service); }
+  assert.equal(losses.length, 1);
+});
+
 test('Core restores the same listen after a real playback child exits', async () => {
   const store = new MusicStore();
   const h = harness({ durationMs: 4000 });

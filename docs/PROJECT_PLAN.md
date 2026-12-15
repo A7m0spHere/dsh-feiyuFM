@@ -1,6 +1,6 @@
 # 肥鱼电台 FeiyuFM — 开发状态与下一步
 
-更新：2026-12-14。本文是源码、发布、日常 Desktop、验收缺口和接续任务的唯一状态入口。产品规则见 [MVP](MVP.md)，接口见 [控制契约](CORE_CONTRACT.md)，操作命令见 [贡献指南](../CONTRIBUTING.md) 和 [脚本索引](../scripts/README.md)。
+更新：2026-12-15。本文是源码、发布、日常 Desktop、验收缺口和接续任务的唯一状态入口。产品规则见 [MVP](MVP.md)，接口见 [控制契约](CORE_CONTRACT.md)，操作命令见 [贡献指南](../CONTRIBUTING.md) 和 [脚本索引](../scripts/README.md)。
 
 ## 当前基线
 
@@ -10,9 +10,9 @@
 | 浏览器预览 | Chrome 158、React 18、模拟 RPC。约 1 秒无请求窗口内，改前主面板、歌单和隐藏悬浮条各渲染 6 次，改后均为 0 次，进度条更新 5 次、歌词换行 1 次。实测浅深色、320–1050px 播放按钮内容边界、连续切页、键盘排序与焦点、全部展开／收起、三档动效与系统减少动态效果、悬浮条开合。仅计组件渲染和界面行为，实际起播延迟、日常 Desktop 手感未测。 |
 | 主线修复 | [#26](https://github.com/A7m0spHere/dsh-feiyuFM/pull/26) 阻止网易云旧会话回包写入新账号，并在“今天停止”拒绝无曲起播时保留暂停。2026-12-12 Core 与网易云定向 47/47。此前 [#25](https://github.com/A7m0spHere/dsh-feiyuFM/pull/25) 保留暂停／跳转时的画像缓存。 |
 | 发布与安装 | [0.2.0 正式版](releases/0.2.0.md) 于 2026-11-28 发布到 npm 与 GitHub，已核对下载摘要与全新安装。仓库版本号仍为 `0.2.0`。该发行包不含以上主线修复和本轮界面改动。 |
-| 日常 Desktop | 0.2.0 发布前已由用户验证 Windows 升级保留数据、网易云播放和歌词、切换 QQ 扫码／导入／整曲播放、受限曲跳过、一次模型选曲、设置排序与重启恢复。日常实例当前加载的提交为 `unknown`，本轮未部署。 |
+| 日常 Desktop | 0.2.0 发布前已由用户验证 Windows 升级保留数据、网易云播放和歌词、切换 QQ 扫码／导入／整曲播放、受限曲跳过、一次模型选曲、设置排序与重启恢复。Windows 日常实例当前加载的提交为 `unknown`，本轮未部署。 |
 | 上次全量与隔离验证 | 2026-12-01 Windows／Node 24.22.1 离线 894 项，887 通过、7 项真实媒体跳过。另测 WPF 静音 7/7、隔离生命周期 14/14、DSH `0.2.2-rc.5` 隔离 Web 源码安装 14/14。当时生产依赖审计报告 2 high、2 moderate。该轮未使用平台账号或真实模型。 |
-| macOS | [移植记录](spikes/MACOS_PORT.md) 已确认 Helper 编译与本地 profile 加载。真机登录、音频与退出生命周期仍待验。 |
+| macOS | 2026-12-15，Apple Silicon，Node 24.16.0。全量 905 项，893 通过、12 项 Windows 专项跳过。原生播放 14/14、隔离生命周期 14/14、DSH 0.3.0-rc.2 隔离源码 14/14、打包安装防重复 23/23，Keychain 合成项通过。日常 Desktop 已从 0.1.2 切到本地 0.2.0 构建，SQLite v11→v12、曲库、历史、面板和暂停状态已核对。旧凭据需重新扫码，平台播放与实际听音待验。[移植记录](spikes/MACOS_PORT.md) |
 
 ## 接续顺序与所需输入
 
@@ -34,7 +34,7 @@
 | A05 候选／筛选／探索／重复 | 离线通过＋真实链路局部实测 | N22／N23 的严格筛选和真实链路证据保留；N25 的 100 首入选池沿用。[N26](spikes/N26-hard-repeat-window.md) 已将最近 50 次实际开始设为硬限制，覆盖小池等待、50 次边界、短播跳过、普通 next 与补批恢复，隔离 DSH 原生音频小池耗尽亦已验。显式用户回退链、空缓存一次刷新、暂停取消和预检结果不完整已离线回归。[0.2.0 实机记录](releases/0.2.0.md) 已验 QQ 受限曲跳过及一次模型选曲。双平台自动补曲供给与长期推荐体验待验 |
 | A06 环境／偏好／Session 分离 | 离线通过＋真实成长局部实测 | [N1](spikes/N1-autonomous-accounting.md) 及 [N24](spikes/N24-dsh-background-acceptance.md) 已验成长来源／重启、真实短会话身份与减权；旧导入取消有回归，长期差异及平台场景待验 |
 | A07 DSH 音乐控制 UI | 部分通过 | [U5](spikes/U5-official-desktop.md) 基础入口、P3 离开面板续播及 [U7](spikes/U7-phl-ui-motion.md) 浏览器覆盖已验；[U24](spikes/U24-companion-player.md) 已补陪伴布局、旧版设置抽屉与 doll 的模拟浏览器验证，当前设置标签页和动效见上方浏览器预览；日常宿主完整主题／窄窗口／键盘和播放中浮层组合待验 |
-| A08 多 Session 与退出清理 | 部分通过 | [N24](spikes/N24-dsh-background-acceptance.md) 已补真实 Session `id`、实际模型请求并发／不抢播／暂停、Loader 停用后的 Core 与 WPF 子进程清理和重启；原生 Desktop、macOS 与真实平台组合仍待验 |
+| A08 多 Session 与退出清理 | 部分通过 | [N24](spikes/N24-dsh-background-acceptance.md) 已补真实 Session `id`、实际模型请求并发／不抢播／暂停、Loader 停用后的 Core 与 WPF 子进程清理和重启；macOS 隔离 Web 已验停用与重启，日常 Desktop 多会话与真实平台组合仍待验 |
 | A09 逐曲零模型请求／低频账本 | 部分通过 | 门控／账本／故障回归与 [N24](spikes/N24-dsh-background-acceptance.md) 的真实启停任务、静态工具、逐曲零请求及显式总结归因通过；默认 filtered 平台补批／自动调用完整现场组合、供应商内部重试仍未覆盖。两小时播放已由用户完成，本次请求计数未知，不能替代本项专项证据 |
 | A10 不伪增收听或成长 | 离线通过＋隔离原生进度实测 | N1／REV-03／N24 及 [N25](spikes/N25-recent-playback-and-approved-pool.md) 覆盖有效进度、失败不入播放窗口／不成长、重启保持暂停且不重复结算；短暂开始只影响防重复，不改变成长门槛。真实平台长期行为待验 |
 

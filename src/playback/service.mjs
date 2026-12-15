@@ -44,8 +44,10 @@ export class PlaybackService {
     this.progressIntervalMs = progressIntervalMs;
     this.maxRecoveries = maxRecoveries;
     this.onLog = onLog;
+    const native = (supervisor.platform === 'win32' && supervisor.backend?.name === 'wpf-mediaplayer')
+      || (supervisor.platform === 'darwin' && supervisor.backend?.name === 'avfoundation');
     this.mediaDownloads = mediaDownloads === undefined
-      ? (supervisor.platform === 'win32' && supervisor.backend?.name === 'wpf-mediaplayer' ? new MediaDownloads({ onLog }) : null)
+      ? (native ? new MediaDownloads({ onLog }) : null)
       : mediaDownloads;
     this._mediaLoad = null;
     this._mediaActive = null;
@@ -334,6 +336,7 @@ export class PlaybackService {
       else if (startMs > 0) this.capabilities.seek = true;
       if (outputRevision === this.outputRevision && typeof answer.muted === 'boolean') this.muted = answer.muted;
       const playing = answer.playing === true;
+      if (playing) this.lastEffectiveAt = performance.now();
       const preloaded = answer.preloaded === true;
       const previousMedia = this._mediaActive;
       this._mediaActive = media;

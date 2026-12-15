@@ -67,4 +67,4 @@ try {
   await supervisor.ensureHost();
   assert.equal((await service.hostSnapshot()).status, 'idle');
 } finally { await service.close(); }
-console.log(`ALL-PASS installed ${manifest.name}@${manifest.version}: FTP ${basic.version}, entry/assets/Core/WPF`);
+console.log(`ALL-PASS installed ${manifest.name}@${manifest.version}: FTP ${basic.version}, entry/assets/Core/${supervisor.backend.name}`);

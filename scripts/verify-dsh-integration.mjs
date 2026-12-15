@@ -10,14 +10,16 @@ import {writeTone} from './make-tone.mjs';
 const arg=(name,fallback)=>{const i=process.argv.indexOf(name);return i<0?fallback:process.argv[i+1];};
 const runtimeNode=arg('--runtime-node',null),runtime=arg('--runtime-root',null),output=arg('--out',null);
 const packageSource=arg('--package',null);
-if(process.platform!=='win32')throw new Error('This acceptance runner requires Windows native WPF playback');
+const mac=process.platform==='darwin';
+if(!mac&&process.platform!=='win32')throw new Error('Native acceptance requires Windows or macOS');
 if(!runtimeNode||!runtime||!output)throw new Error('Pass --runtime-node <Electron executable> --runtime-root <bundled dsh directory> --out <new isolated directory> [--model-home <existing DSH home>]');
 const root=resolve(import.meta.dirname,'..'),out=resolve(output),home=join(out,'home'),workspace=join(out,'workspace');
 if(existsSync(out))throw new Error('Acceptance output must be a new directory');
 const modelHome=arg('--model-home',null),fixture=join(root,'scripts/fixtures/dsh-acceptance');
 const repeatPolicy=process.argv.includes('--repeat-policy');
 if(repeatPolicy&&modelHome)throw new Error('--repeat-policy uses synthetic approvals and must not receive --model-home');
-mkdirSync(workspace,{recursive:true});
+mkdirSync(out,{recursive:true,mode:0o700});
+mkdirSync(workspace);
 const report={schema:1,startedAt:new Date().toISOString(),scope:repeatPolicy?'isolated-real-dsh-web-native-repeat-policy':'isolated-real-dsh-web-native-muted-local-media',
  realPlatformAudio:'not_executed',nativeDesktop:'not_executed',checks:[],phases:[],modelHomeUnchanged:null};
 const digest=p=>existsSync(p)?createHash('sha256').update(readFileSync(p)).digest('hex'):null;
@@ -52,10 +54,13 @@ function dbSummary(){
 const alive=pid=>{try{process.kill(pid,0);return true;}catch{return false;}};
 const recentState=()=>JSON.parse(command(['-e',`const{DatabaseSync}=require('node:sqlite');const d=new DatabaseSync(${JSON.stringify(join(home,'fishfm/music.sqlite'))},{readOnly:true});const r=d.prepare("SELECT value_json FROM settings WHERE key='recent_playback_v1'").get();console.log(r?.value_json??'null');d.close();`]));
 function processTree(parent){
- const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+ const r=mac?spawnSync('/bin/ps',['-axo','pid=,ppid=,comm='],{encoding:'utf8',timeout:15000}):spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',
   'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name | ConvertTo-Json -Compress'],{windowsHide:true,encoding:'utf8',timeout:15000});
  if(r.status!==0)throw new Error('Process tree query failed');
- const rows=JSON.parse(r.stdout),ids=new Set([parent]);
+ const rows=mac?r.stdout.trim().split('\n').map(line=>{
+  const [,pid,ppid,name]=line.match(/^\s*(\d+)\s+(\d+)\s+(.+)$/);
+  return {ProcessId:Number(pid),ParentProcessId:Number(ppid),Name:name.split('/').at(-1)};
+ }):JSON.parse(r.stdout),ids=new Set([parent]);
  for(let n=0;n<8;n++)for(const p of rows)if(ids.has(p.ParentProcessId))ids.add(p.ProcessId);
  return rows.filter(p=>ids.has(p.ProcessId)).map(p=>({pid:p.ProcessId,parentPid:p.ParentProcessId,name:p.Name}));
 }
@@ -163,10 +168,11 @@ try{
  const failureBefore=dbSummary();
  const recentBeforeFailure=repeatPolicy?recentState():null;
  await rpc('fishfm/command',{type:'requestTrack',track:{provider:'netease',providerTrackId:'acceptance-broken',title:'Missing fixture',artist:'Fixture',durationMs:16000}});
- await control('resume');
- await until(async()=>{const s=(await state()).snapshot;return s.lastError||s.status==='error';},{timeout:20000});
+ // requestTrack starts immediately. A second resume after a fast failure
+ // would clear the error and start an unrelated song.
+ const failed=await until(async()=>{const s=(await state()).snapshot;return s.status==='error'&&s.lastError;},{timeout:20000});
  await control('pause');
- const failureAfter=dbSummary();report.nativeFailure={beforeJobs:failureBefore.jobs.length,afterJobs:failureAfter.jobs.length,error:(await state()).snapshot.lastError};save();
+ const failureAfter=dbSummary();report.nativeFailure={beforeJobs:failureBefore.jobs.length,afterJobs:failureAfter.jobs.length,error:failed};save();
  check('native media failure creates no positive growth',failureAfter.jobs.filter(j=>j.result?.updated).length===failureBefore.jobs.filter(j=>j.result?.updated).length);
  if(repeatPolicy)check('a failed native media load does not advance the repeat window',JSON.stringify(recentState())===JSON.stringify(recentBeforeFailure));
  // Disable through the real Loader, then inspect processes and on-disk evidence.
@@ -177,7 +183,7 @@ try{
  const recentBeforeDisable=repeatPolicy?recentState():null;
  await probe({op:'toggle',disabled:true});
  await until(()=>ownedProcesses.every(p=>!alive(p.pid)),{timeout:20000});
- check('disabling the real plugin stops Core and all native audio children',ownedProcesses.length>=2&&ownedProcesses.every(p=>!alive(p.pid)));
+ check('disabling the real plugin stops Core and all native audio children',ownedProcesses.length>=2&&(!mac||ownedProcesses.some(p=>p.name.startsWith('fishfm-macos-')))&&ownedProcesses.every(p=>!alive(p.pid)));
  check('normal plugin teardown persists closed runtime evidence',['core','adapter'].every(n=>JSON.parse(readFileSync(join(home,`fishfm/runtime/${n}.json`))).closed===true));
  report.disabledProbe=await probe({op:'status'});save();
  if(modelHome){
