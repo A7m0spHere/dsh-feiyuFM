@@ -99,6 +99,13 @@ CREATE TABLE growth_jobs (play_instance_id TEXT PRIMARY KEY, entry_json TEXT NOT
 CREATE TABLE track_availability (track_key TEXT PRIMARY KEY, code TEXT NOT NULL, expires_at INTEGER NOT NULL);
 `;
 
+function normalizedRow(row) {
+  let artists = [];
+  try { artists = JSON.parse(row.artists_json); } catch { /* unknown metadata */ }
+  return normalizeTrack({ provider: row.provider, providerTrackId: row.provider_track_id,
+    title: row.title, artist: row.artist, durationMs: row.duration_ms, artists, metadataSource: row.metadata_source });
+}
+
 export class MusicStore {
   constructor(path = ':memory:') {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
@@ -106,6 +113,21 @@ export class MusicStore {
     this.db.exec('PRAGMA foreign_keys = ON');
     try {
       this.migrate();
+      // Reference keys can change through imports, resets or account archive SQL.
+      // This connection-local counter rolls back with the rows. data_version
+      // also invalidates it on a commit from another SQLite connection.
+      this.db.exec(`
+        CREATE TEMP TABLE reference_changes AS SELECT 0 AS revision;
+        CREATE TEMP TRIGGER reference_added AFTER INSERT ON main.user_environment
+          BEGIN UPDATE reference_changes SET revision = revision + 1; END;
+        CREATE TEMP TRIGGER reference_removed AFTER DELETE ON main.user_environment
+          BEGIN UPDATE reference_changes SET revision = revision + 1; END;
+        CREATE TEMP TRIGGER reference_changed AFTER UPDATE OF track_key, provider ON main.user_environment
+          WHEN OLD.track_key IS NOT NEW.track_key OR OLD.provider IS NOT NEW.provider
+          BEGIN UPDATE reference_changes SET revision = revision + 1; END;
+      `);
+      this.referenceStamp = this.db.prepare(`
+        SELECT revision || ':' || data_version AS stamp FROM temp.reference_changes, pragma_data_version`);
     } catch (error) {
       // A refused schema must not leave the database file locked behind us.
       try { this.db.close(); } catch { /* already gone */ }
@@ -241,6 +263,8 @@ export class MusicStore {
   }
 
   close() { this.db.close(); }
+
+  referenceRevision() { return this.referenceStamp.get().stamp; }
 
   getSetting(key, fallback = null) {
     const row = this.db.prepare('SELECT value_json FROM settings WHERE key = ?').get(key);
@@ -425,14 +449,34 @@ export class MusicStore {
     return new Set(this.db.prepare('SELECT track_key FROM user_environment').all().map(row => row.track_key));
   }
 
+  // Probe the bounded candidate list through the track_key indexes. The
+  // discovery cache considers all liked keys; the selector requires a stored
+  // track for a like, matching listLikedTracks() even after partial imports.
+  familiarKeys(tracks, { requireStoredLike = true } = {}) {
+    if (!tracks.length) return new Set();
+    const rows = this.db.prepare(`SELECT value AS track_key FROM json_each(?) AS candidate
+      WHERE EXISTS (SELECT 1 FROM user_environment e WHERE e.track_key=candidate.value)
+        OR EXISTS (SELECT 1 FROM user_track_feedback f WHERE f.track_key=candidate.value AND f.score=1
+          AND (?=0 OR EXISTS (SELECT 1 FROM tracks t WHERE t.track_key=f.track_key)))
+        OR EXISTS (SELECT 1 FROM listen_history h LEFT JOIN tracks t USING(track_key)
+          WHERE h.track_key=candidate.value AND h.end_reason IN ('ended','skipped')
+          AND h.effective_ms >= MIN(30000, COALESCE(t.duration_ms / 2.0, 30000)))`)
+      .all(JSON.stringify(tracks.map(trackId)), Number(requireStoredLike));
+    return new Set(rows.map(row => row.track_key));
+  }
+
   effectiveListenKeys() {
     return new Set(this.db.prepare(`SELECT DISTINCT h.track_key FROM listen_history h LEFT JOIN tracks t USING(track_key)
       WHERE h.end_reason IN ('ended','skipped')
       AND h.effective_ms >= MIN(30000, COALESCE(t.duration_ms / 2.0, 30000))`).all().map(row => row.track_key));
   }
 
-  feedbackScores() {
-    return new Map(this.db.prepare('SELECT track_key, score FROM user_track_feedback').all().map(row => [row.track_key, row.score]));
+  feedbackScores(keys = null) {
+    const rows = keys === null
+      ? this.db.prepare('SELECT track_key, score FROM user_track_feedback').all()
+      : this.db.prepare('SELECT track_key, score FROM user_track_feedback WHERE track_key IN (SELECT value FROM json_each(?))')
+        .all(JSON.stringify(keys));
+    return new Map(rows.map(row => [row.track_key, row.score]));
   }
 
   listAgentKnownTracks() {
@@ -479,11 +523,8 @@ export class MusicStore {
   }
 
   getNormalizedTrack(track) {
-    const row=this.getTrack(track);
-    if (!row) return normalizeTrack(track);
-    let artists=[]; try {artists=JSON.parse(row.artists_json);} catch { /* unknown metadata */ }
-    return normalizeTrack({provider:row.provider,providerTrackId:row.provider_track_id,title:row.title,artist:row.artist,
-      durationMs:row.duration_ms,artists,metadataSource:row.metadata_source});
+    const row = this.getTrack(track);
+    return row ? normalizedRow(row) : normalizeTrack(track);
   }
 
   recordEnvironmentSource({track,source,sourceRef='',playCount=null,lastPlayedAt=null}, now) {
@@ -533,19 +574,34 @@ export class MusicStore {
     return this.db.prepare('SELECT * FROM user_environment WHERE track_key = ?').get(trackId(track)) ?? null;
   }
 
-  // Batched environment projection: the selector describes the whole environment
-  // on every decision, and one prepared statement per row cost ~140 ms.
-  normalizedTracksForEnvironment() {
-    const rows = this.db.prepare('SELECT e.track_key AS environment_key, t.* FROM user_environment e LEFT JOIN tracks t USING(track_key)').all();
+  // Preserve the same key order and missing-metadata fallback as listEnvironment
+  // followed by getNormalizedTrack, without a statement for every row.
+  environmentTrackRows(limit = 100000, provider = null) {
+    const args = provider ? [provider, limit] : [limit];
+    return this.db.prepare(`SELECT e.track_key, e.provider, t.provider_track_id, t.title, t.artist,
+      t.duration_ms, t.artists_json, t.metadata_source
+      FROM user_environment e LEFT JOIN tracks t USING(track_key)
+      ${provider ? 'WHERE e.provider = ?' : ''} ORDER BY e.track_key LIMIT ?`).all(...args);
+  }
+
+  normalizedTracksForEnvironment(limit = -1, provider = null) {
     const map = new Map();
-    for (const row of rows) {
-      if (!row.provider) continue;
-      let artists = [];
-      try { artists = JSON.parse(row.artists_json); } catch { /* unknown metadata */ }
-      map.set(row.environment_key, normalizeTrack({ provider: row.provider, providerTrackId: row.provider_track_id,
-        title: row.title, artist: row.artist, durationMs: row.duration_ms, artists, metadataSource: row.metadata_source }));
+    for (const row of this.environmentTrackRows(limit, provider)) {
+      row.provider_track_id ??= row.track_key.slice(row.provider.length + 1);
+      map.set(row.track_key, normalizedRow(row));
     }
     return map;
+  }
+
+  // Map replacement preserves first insertion order, including ties in seeded scoring.
+  familiarTracks(provider, { limitPerProvider = false } = {}) {
+    // Seed recall applies the limit within the platform; legacy manual
+    // selection applies it to the entire input library before filtering.
+    const tracks = this.normalizedTracksForEnvironment(100000, limitPerProvider ? provider : null);
+    for (const row of [...this.listAgentKnownTracks(), ...this.listLikedTracks()]) {
+      if (!tracks.has(row.track_key)) tracks.set(row.track_key, normalizedRow(row));
+    }
+    return [...tracks.values()].filter(track => track.provider === provider);
   }
 
   environmentSourcesByTrack() {

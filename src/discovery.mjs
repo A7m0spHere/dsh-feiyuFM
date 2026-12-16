@@ -31,10 +31,9 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
       } };
     } catch { return null; }
   };
-  const accountKey = () => {
-    const active = musicAccount(store);
+  const accountKey = (active = musicAccount(store)) => {
     if (active) return active.provider ? `source-v3:${JSON.stringify([active.provider, active.accountId])}` : 'source-v3:logged-out';
-    const source = playbackSourceView(store);
+    const source = playbackSourceView(store, active);
     const account = registry.getAccount?.(source.provider) ?? registry.providers[source.provider]?.getAccount() ?? { status: 'unavailable' };
     return `source-v2:${source.provider}:${source.revision}:${account.status}:${account.accountId ?? ''}`;
   };
@@ -51,19 +50,18 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
     seedOffset = Number.isSafeInteger(saved.seedOffset) && saved.seedOffset >= 0 ? saved.seedOffset : 0;
     failureUntil = Number.isFinite(saved.failureUntil) ? saved.failureUntil : 0;
   };
-  const accountReady = () => {
-    const active = musicAccount(store);
+  const accountReady = (active = musicAccount(store)) => {
     if (!active) return true;
     if (!active.provider) return false;
     const account = registry.getAccount?.(active.provider) ?? registry.providers[active.provider]?.getAccount();
     return account?.status === 'authorized' && account.accountId === active.accountId;
   };
-  const synchronizeAccount = () => {
-    const key = accountKey();
+  const synchronizeAccount = (active = musicAccount(store)) => {
+    const key = accountKey(active);
     if (key === owner) return;
     owner = key; generation++; candidateRevision = randomUUID(); controller?.abort(); entries = []; lastSuccessAt = null;
     lastAttemptAt = null; nextAttemptAt = 0; seedOffset=0;failureUntil=0;reason = null; state = enabled ? 'idle' : 'disabled';
-    if (musicAccount(store)) {
+    if (active) {
       inflight = null;
       controller = null;
       readSaved();
@@ -75,32 +73,23 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
   };
   owner = accountKey();
   readSaved();
-  // One batched lookup per projection instead of one prepared statement per
-  // cached candidate: a real library made every snapshot cost 100-300 ms.
-  const candidates = () => {
-    const unavailable = store?.unavailableKeys?.(now()) ?? new Set();
-    return entries.filter(track => {
-      const expiry = track.discovery?.expiresAt;
-      return Number.isFinite(expiry) && expiry > now() && !unavailable.has(trackId(track));
-    });
+  const candidates = (at, unavailable) => entries.filter(track =>
+    Number.isFinite(track.discovery?.expiresAt) && track.discovery.expiresAt > at && !unavailable.has(trackId(track)));
+  const usable = (tracks = candidates(now(), store?.unavailableKeys(now()) ?? new Set())) => {
+    if (!store || !tracks.length) return tracks;
+    const familiar = store.familiarKeys(tracks, { requireStoredLike: false });
+    return tracks.filter(track => !familiar.has(trackId(track)));
   };
-  const usable = () => {
-    const unavailable = store?.unavailableKeys?.(now()) ?? new Set();
-    const environment = store?.environmentKeys?.() ?? new Set();
-    const effective = store?.effectiveListenKeys?.() ?? new Set();
-    const feedback = store?.feedbackScores?.() ?? new Map();
-    return entries.filter(track => {
-      const expiry = track.discovery?.expiresAt;
-      if (!(Number.isFinite(expiry) && expiry > now())) return false;
-      const key = trackId(track);
-      return !unavailable.has(key) && !environment.has(key) && !effective.has(key) && feedback.get(key) !== 1;
-    });
+  const readFilter = () => {
+    try { return store?.getSetting('discovery_filter_v1', null) ?? null; }
+    catch (error) {
+      if (error instanceof SyntaxError) return null; // Unreadable metadata cannot approve a track.
+      throw error;
+    }
   };
   /** LLM 筛选结果按 trackKey 戳到候选上；结果随缓存清理一并失效。 */
-  const stamped = (tracks) => {
-    if (!store) return tracks;
-    let picks, filter;
-    try { filter = store.getSetting('discovery_filter_v1', null); picks = filter?.picks; } catch { return tracks; }
+  const stamped = (tracks, filter = readFilter()) => {
+    const picks = filter?.picks;
     if (!Array.isArray(picks) || !picks.length) return tracks;
     const ranked = new Map(picks.filter(p => p && typeof p.trackKey === 'string').map(p => [p.trackKey, p]));
     if (!ranked.size) return tracks;
@@ -111,26 +100,52 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
         ...(typeof filter.callId === 'string' && /^[\w-]{1,100}$/.test(filter.callId) ? {modelCallId: filter.callId} : {}) } };
     });
   };
-  const status = () => {
-    synchronizeAccount();
-    const ready = accountReady();
-    const tracks = ready ? stamped(usable()) : [];
+  const status = view => {
+    const tracks = view.ready ? stamped(usable(view.valid()), view.filter()) : [];
     const picked = tracks.filter(track => Number.isSafeInteger(track.discovery?.llmRank)).length;
     return { state: !enabled ? 'disabled' : inflight ? 'refreshing' : state === 'ready' && !tracks.length ? 'empty' : state,
       count: enabled ? tracks.length : 0, cached: tracks.length, lastAttemptAt, lastSuccessAt, nextAttemptAt,
       reason, sources: [...new Set(tracks.map(t => t.discovery?.source).filter(Boolean))], refreshing: Boolean(inflight),
-      picked, candidateRevision, candidateOwner:createHash('sha256').update(owner??'').digest('hex'),
-      candidateCount: enabled && ready ? candidates().length : 0,
-      filtering: Boolean(store?.db.prepare("SELECT 1 FROM music_model_calls WHERE status IN ('reserved','running') AND purpose='discovery-filter'").get()) };
+      picked, candidateRevision, candidateOwner:view.candidateOwner,
+      candidateCount: view.candidates().length, filtering: view.filtering() };
   };
-  const recommendations = () => {
-    const filter = store?.getSetting('discovery_filter_v1', null);
+  const recommendations = view => {
+    const filter = view.filter();
     if (filter?.source !== 'llm-discovery-filter') return [];
-    const sameOwner=filter.candidateOwner===createHash('sha256').update(owner??'').digest('hex');
-    const retained=sameOwner&&Array.isArray(filter.tracks)?(()=>{const unavailable=store?.unavailableKeys?.(now())??new Set();return filter.tracks.filter(track=>track.discovery?.expiresAt>now()&&!unavailable.has(trackId(track)));})():[];
-    const source=filter.candidateRevision===candidateRevision?candidates():retained;
-    return stamped(source).filter(track => Number.isSafeInteger(track.discovery?.llmRank)&&track.discovery.llmRank>0)
+    const source = filter.candidateRevision === candidateRevision ? view.valid()
+      : filter.candidateOwner === view.candidateOwner && Array.isArray(filter.tracks)
+        ? filter.tracks.filter(t => t.discovery?.expiresAt > view.at && !view.unavailable().has(trackId(t))) : [];
+    return stamped(source, filter).filter(track => Number.isSafeInteger(track.discovery?.llmRank)&&track.discovery.llmRank>0)
       .sort((a,b) => a.discovery.llmRank - b.discovery.llmRank);
+  };
+  const replenishAt = () => Math.max(failureUntil, lastAttemptAt === null ? 0 : lastAttemptAt + SUPPLY_POLICY.refreshMs);
+
+  // One synchronous projection only. Never retain this view across an await,
+  // account transition or write. A heartbeat does not need the UI projection.
+  const read = () => {
+    const active = musicAccount(store);
+    synchronizeAccount(active);
+    const at = now(), ready = accountReady(active);
+    const candidateOwner = createHash('sha256').update(owner ?? '').digest('hex');
+    let unavailable, valid, approved, filtering, filter;
+    const view = {
+      at, ready, candidateOwner, source: playbackSourceView(store, active),
+      canReplenish: ready && enabled && !inflight && at >= replenishAt(),
+      filtering: () => filtering ??= Boolean(store?.db.prepare(
+        "SELECT 1 FROM music_model_calls WHERE status IN ('reserved','running') AND purpose='discovery-filter'").get()),
+      filter: () => {
+        if (filter === undefined) filter = readFilter();
+        return filter;
+      },
+      unavailable: () => unavailable ??= store?.unavailableKeys(at) ?? new Set(),
+      valid: () => valid ??= candidates(at, view.unavailable()),
+      candidates: () => enabled && ready ? view.valid() : [],
+      approved: () => approved ??= enabled && ready && store
+        ? approvedPlaybackTracks(store, candidateOwner, at, { unavailable: view.unavailable(), readFilter: view.filter }) : [],
+      recommendations: () => enabled && ready ? recommendations(view) : [],
+      status: () => status(view),
+    };
+    return view;
   };
   const refresh = ({ manual = false, signal = null, replenish = false } = {}) => {
     synchronizeAccount();
@@ -138,7 +153,7 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
     if (!accountReady()) return Promise.resolve({ tracks: [], attempts: [], reason: 'login-required' });
     if (inflight) return inflight;
     const earliest = manual && lastAttemptAt !== null ? lastAttemptAt + parameters.manualIntervalMs
-      :replenish?Math.max(failureUntil,lastAttemptAt===null?0:lastAttemptAt+SUPPLY_POLICY.refreshMs):nextAttemptAt;
+      :replenish?replenishAt():nextAttemptAt;
     if (now() < earliest) return Promise.resolve({ tracks: usable(), attempts: [], reason: 'refresh-budget' });
     const key = owner, version = generation;
     controller = new AbortController();
@@ -216,6 +231,7 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
         for (const track of accepted) collected.set(trackId(track), track);
         if (probeIncomplete || rejectedCount === 0 || collected.size >= (parameters.lowYield ?? 12)) break;
       }
+      let available;
       if (succeeded) {
         const seen = new Set();
         const identity = tracks => JSON.stringify(tracks.map(t => [trackId(t), t.title, t.artist, t.discovery?.seedTrackKey]).sort((a, b) => a[0].localeCompare(b[0])));
@@ -223,7 +239,8 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
           const id = trackId(track); if (seen.has(id)) return false; seen.add(id); return true;
         }).slice(0, parameters.capacity);
         if (identity(previous) !== identity(entries)) candidateRevision = randomUUID();
-        const hasUsable = usable().length > 0;
+        available = usable();
+        const hasUsable = available.length > 0;
         if (probeIncomplete) {
           nextAttemptAt = failureUntil = now() + parameters.retryMs;
           state = hasUsable ? 'ready' : 'error';
@@ -237,14 +254,15 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
       } else {
         const signedIn = registry.getAccount(provider).status === 'authorized';
         const unavailable = attempts.every(a => ['provider_unavailable', 'capability_unavailable', 'login_required'].includes(a.code));
-        state = usable().length ? 'ready' : !signedIn ? 'login_required' : unavailable ? 'unavailable' : 'error';
+        available = usable();
+        state = available.length ? 'ready' : !signedIn ? 'login_required' : unavailable ? 'unavailable' : 'error';
         reason = !signedIn ? 'login-required' : unavailable ? 'recommendation-unavailable' : 'refresh-failed';
         nextAttemptAt = now() + parameters.retryMs;
         failureUntil = nextAttemptAt;
         persist();
       }
-      onLog({ type: 'discovery', count: usable().length, status: state });
-      return { attempts, tracks: stamped(usable()), reason: lastResultReason };
+      onLog({ type: 'discovery', count: available.length, status: state });
+      return { attempts, tracks: stamped(available), reason: lastResultReason };
     }).catch(error => {
       if (!combined.aborted && generation === version && enabled) { state = usable().length ? 'ready' : 'error'; reason = 'refresh-failed'; nextAttemptAt = now() + parameters.retryMs;failureUntil=nextAttemptAt; persist(); }
       onLog({ type: 'discovery-error', code: error.code ?? 'provider_failure' });
@@ -261,16 +279,17 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
     return work;
   };
   return {
-    tracks() { synchronizeAccount(); return enabled && accountReady() ? stamped(usable()) : []; }, status, refresh,
+    tracks() { synchronizeAccount(); return enabled && accountReady() ? stamped(usable()) : []; },
+    read, status: () => read().status(), refresh,
     /**
      * 显式用户回退（手动开始／下一首）专用的平台发现候选：只含未过期、
      * 未标记不可播、未导入／未有效听过／未喜欢且未被判定减少推荐的条目。
      * 预检能力可用的平台在缓存时已剔除拿不到完整音源的歌曲；自动续播不使用。
      */
     fallbackTracks() { synchronizeAccount(); return enabled && accountReady() ? stamped(usable()) : []; },
-    candidates() { synchronizeAccount(); return enabled && accountReady() ? candidates() : []; },
-    recommendations() { synchronizeAccount(); return enabled && accountReady() ? recommendations() : []; },
-    playbackRecommendations() {synchronizeAccount();return enabled&&store&&accountReady()?approvedPlaybackTracks(store,createHash('sha256').update(owner??'').digest('hex'),now()):[];},
+    candidates: () => read().candidates(),
+    recommendations: () => read().recommendations(),
+    playbackRecommendations: () => read().approved(),
     setEnabled(value) {
       if (enabled === Boolean(value)) return;
       enabled = Boolean(value); generation++;

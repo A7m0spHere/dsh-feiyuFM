@@ -58,6 +58,7 @@
 | 2026-10-12 | HTTP 200／推理流不代表成功；必须检查最终回答和结束原因。输出耗尽不应用截断文本，纯推理独立报错，不自动加额／重试；输出可设 64–4096，默认 256、共享预算保留 | [N23](spikes/N23-model-route-completion.md) |
 | 2026-10-16～30 | 取消连续两小时观察门槛。后续用户反馈单独保留。逐曲零请求用故障注入与 DSH 启停对照验证，缺失指标保留 `unknown`。 | [R2](spikes/R2-two-hour-playback-20261030.md)、[N24](spikes/N24-dsh-background-acceptance.md)、[REV-04](spikes/REV-04-host-failure-isolation.md) |
 | 2026-11-01 | 现场 32 首入选均在防重复窗口内，后台筛选次数已用完但预算仍有余额。先前 U18 只取消手动等待，N27 进一步取消筛选次数上限与成功冷却，按整个池的可播余量补充。保留共享预算、并发限制和失败退避。 | [U18](spikes/U18-manual-picking-without-countdown.md)、[N27](spikes/N27-continuous-recommendation-supply.md) |
+| 2026-12-16 | 补歌心跳只计算供给条件。即使平台还在退避，也要记录可播余量跨过 12 或 24 首的时刻。曲库摘要按已提交的输入变化失效，时间敏感的数据仅在单次同步读取内共享。 | [N28](spikes/N28-recommendation-performance.md) |
 | 2026-10-18～11-11 | #7 两批数据不足以证明重排收益，保留原策略。单用户盲测、可控探索、连续试用各自回答不同问题，不能合并样本或据此直接调权重。 | [#7](research/ISSUE_7_BASELINE_20261101.md)、[盲测](research/ABLATION_V2_20261111.md)、[#10](research/EXPLORATION.md)、[#11](research/TRIAL.md) |
 
 ## 界面、表达与素材

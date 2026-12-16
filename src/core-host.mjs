@@ -16,7 +16,7 @@ import { MusicCore } from './core.mjs';
 import { FakePlayback } from './fakes.mjs';
 import { createSelector } from './selection.mjs';
 import {initializeRecentPlayback,recentPlayback,repeatContext} from './recent-playback.mjs';
-import {SUPPLY_POLICY,reviewedKeys} from './recommendation-supply.mjs';
+import { SUPPLY_POLICY, reviewContext, reviewedKeys } from './recommendation-supply.mjs';
 import { createRng, readAgentSeed, initializeAgentPreferences, describeTaste } from './taste.mjs';
 import { importSeedTracks, describeEnvironment, describeEnvironmentProfile } from './environment.mjs';
 import { applyListenGrowth, decayPreferences, describeGrowth } from './growth.mjs';
@@ -144,8 +144,14 @@ export class ProviderRegistry {
  */
 export function buildSelector({ store, now = () => Date.now(), rng = null, listDiscovery = null, listDiscoveryFallback = null, graphCache = null }) {
   const seed = readAgentSeed(store);
-  const familiar = track => store.getEnvironmentEntry(track)||store.hasEffectiveListen(track)
-    ||store.listLikedTracks().some(row=>row.track_key===`${track.provider}:${track.providerTrackId}`);
+  const onPlatform = tracks => {
+    const { provider } = playbackSourceView(store);
+    return tracks.filter(track => track.provider === provider);
+  };
+  const byFamiliarity = (tracks, wanted) => {
+    const known = store.familiarKeys(tracks);
+    return tracks.filter(track => known.has(trackId(track)) === wanted);
+  };
   const selector = createSelector({
     store,
     graphCache,
@@ -155,37 +161,34 @@ export function buildSelector({ store, now = () => Date.now(), rng = null, listD
     // Availability is filtered by the selector itself; see core.mjs.
     // LLM 模式的默认池只来自模型歌单。options.libraryFallback 是用户主动
     // 下一首的回退通道：歌单没有可播曲目时改用输入曲库，自主续播不用它。
-    listFamiliar: (options = {}) => recommendationMode(store)==='filtered'&&!options.libraryFallback
-      ? (listDiscovery?.()??[]).filter(track=>track.provider===playbackSourceView(store).provider&&Number.isSafeInteger(track.discovery?.llmRank)
-        &&track.discovery.llmRank>0&&isRecommendationSource(track.discovery?.source, track.provider)
-        &&(options.discoveryRate>0||familiar(track)))
-      : recommendationMode(store)==='llm'&&!options.libraryFallback
-      ? modelRecommendationTracks(store).filter(t=>t.provider===playbackSourceView(store).provider).filter(t=>store.getEnvironmentEntry(t)||store.hasEffectiveListen(t)||store.listLikedTracks().some(r=>r.track_key===`${t.provider}:${t.providerTrackId}`))
-      : [...new Map([...store.listEnvironment({ limit: 100000 }), ...store.listAgentKnownTracks(), ...store.listLikedTracks()].map(row => [row.track_key, row])).values()].map((row) => {
-      // Restore the stored metadata, not just the key: the effective-progress
-      // threshold needs the real duration, and a title is needed to tell the
-      // user what is playing.
-      const stored = store.getNormalizedTrack({
-        provider: row.provider,
-        providerTrackId: row.track_key.split(':').slice(1).join(':'),
-      });
-      return stored;
-    }).filter(track => track.provider === playbackSourceView(store).provider),
+    listFamiliar: (options = {}) => {
+      const mode = recommendationMode(store);
+      if (!options.libraryFallback && mode === 'filtered') {
+        const ranked = onPlatform(listDiscovery?.() ?? []).filter(track =>
+          Number.isSafeInteger(track.discovery?.llmRank) && track.discovery.llmRank > 0
+          && isRecommendationSource(track.discovery?.source, track.provider));
+        return options.discoveryRate > 0 ? ranked : byFamiliarity(ranked, true);
+      }
+      if (!options.libraryFallback && mode === 'llm') {
+        return byFamiliarity(onPlatform(modelRecommendationTracks(store)), true);
+      }
+      return store.familiarTracks(playbackSourceView(store).provider);
+    },
     listDiscovery: (options = {}) => {
-      if(recommendationMode(store)==='filtered')return [];
+      const mode = recommendationMode(store);
+      if (mode === 'filtered') return [];
       // LLM 模式探索池：模型歌单中未听过的歌 + 平台发现候选（后续由 LLM 筛选排序）。
-      if (recommendationMode(store) === 'llm' && !options.libraryFallback) {
-        const playlist = modelRecommendationTracks(store).filter(t=>t.provider===playbackSourceView(store).provider).filter(t=>!store.getEnvironmentEntry(t)&&!store.hasEffectiveListen(t)&&!store.listLikedTracks().some(r=>r.track_key===`${t.provider}:${t.providerTrackId}`));
+      if (mode === 'llm' && !options.libraryFallback) {
+        const playlist = byFamiliarity(onPlatform(modelRecommendationTracks(store)), false);
         const seen = new Set(playlist.map(t=>`${t.provider}:${t.providerTrackId}`));
         const platform = (listDiscovery?.() ?? []).filter(t => !seen.has(`${t.provider}:${t.providerTrackId}`));
         return [...playlist, ...platform];
       }
-      return (listDiscovery?.()??[]).filter(track => track.provider === playbackSourceView(store).provider);
+      return onPlatform(listDiscovery?.() ?? []);
     },
     // 只在显式用户回退里使用：平台发现缓存中已预检可播的候选。自动续播
     // 不读取它，filtered 的入选池仍是唯一自动来源。
-    listDiscoveryFallback: options => (listDiscoveryFallback?.() ?? [])
-      .filter(track => track.provider === playbackSourceView(store).provider),
+    listDiscoveryFallback: () => onPlatform(listDiscoveryFallback?.() ?? []),
     now,
   });
   return {...selector,next(options={}){
@@ -194,7 +197,7 @@ export function buildSelector({ store, now = () => Date.now(), rng = null, listD
     // unrelated pools that can randomly produce "no candidates".
     const decision=selector.next(options);
     if(recommendationMode(store)==='filtered'&&decision.track&&decision.pool!=='queue'&&!options.libraryFallback&&!options.discoveryFallback){
-      const unfamiliar=!familiar(decision.track);
+      const unfamiliar = store.familiarKeys([decision.track]).size === 0;
       return {...decision,pool:unfamiliar?'discovery':'familiar',fellBack:false,fallbackReason:null,attemptedDiscovery:unfamiliar};
     }
     return decision;
@@ -352,36 +355,90 @@ export function createProviderFacade({ registry, store = null, now = () => Date.
     }
     return Promise.resolve(null);
   };
-  const freshTracks = tracks => {
-    const recent=repeatContext(store),current=store?.getCoreState()?.current?.track;
-    const currentKey=current?`${current.provider}:${current.providerTrackId}`:recent.lastTrackKey;
-    return tracks.filter(track=>{const key=`${track.provider}:${track.providerTrackId}`;return !recent.keys.has(key)&&key!==currentKey;});
+  let replenishing = true;
+
+  // Share only within this synchronous read. Track expiry, account readiness,
+  // the repeat window and the current song must be rechecked on the next one.
+  const supplyRead = () => {
+    const view = discovery.read();
+    const snapshot = store.getCoreState();
+    const settings = snapshot?.settings;
+    let recent, availableTracks, pendingTracks;
+    const history = () => recent ??= repeatContext(store);
+    const current = snapshot?.current?.track;
+    const currentKey = current ? trackId(current) : null;
+    const fresh = track => {
+      const key = trackId(track);
+      const window = history();
+      return !window.keys.has(key) && key !== (currentKey ?? window.lastTrackKey);
+    };
+    const onPlatform = track => track.provider === view.source.provider;
+
+    function available() {
+      if (availableTracks) return availableTracks;
+      const approved = view.approved();
+      const known = settings?.discovery === false || settings?.discoveryRate === 0
+        ? store.familiarKeys(approved) : null;
+      availableTracks = approved.filter(t => fresh(t) && (!known || known.has(trackId(t))));
+      if (availableTracks.length <= SUPPLY_POLICY.lowWater) replenishing = true;
+      if (availableTracks.length >= SUPPLY_POLICY.target) replenishing = false;
+      return availableTracks;
+    }
+
+    function supply() {
+      const approved = view.approved();
+      const tracks = available();
+      return {
+        total: approved.length, available: tracks.length, recentBlocked: approved.filter(t => history().keys.has(trackId(t))).length,
+        replenishing, lowWater: SUPPLY_POLICY.lowWater, target: SUPPLY_POLICY.target,
+        tracks: tracks.slice(0, 100).map(track => ({
+          ...normalizeTrack(track), discovery: { source: track.discovery?.source ?? 'platform_recommendation',
+            llmReason: typeof track.discovery?.llmReason === 'string' ? track.discovery.llmReason.slice(0, 420) : '' },
+        })),
+      };
+    }
+
+    const pending = () => pendingTracks ??= collectPending();
+    function collectPending() {
+      const candidates = view.candidates();
+      if (!candidates.length) return [];
+      const approved = new Set(view.approved().map(trackId));
+      const unpicked = candidates.filter(t => onPlatform(t) && fresh(t) && !approved.has(trackId(t)));
+      if (!unpicked.length) return [];
+      const reviewed = reviewedKeys(store, view.candidateOwner, view.at, reviewContext(store, snapshot, view.source));
+      return unpicked.filter(t => !reviewed.has(trackId(t)));
+    }
+
+    function status() {
+      const base = view.status();
+      const picks = view.recommendations().filter(onPlatform);
+      const filter = view.filter();
+      const selectionComplete = filter?.source === 'llm-discovery-filter' && filter.candidateRevision === base.candidateRevision;
+      return { ...base, pipeline: 'platform-filter', count: view.candidates().filter(onPlatform).length,
+        picked: picks.length, remaining: picks.filter(fresh).length, filterCallId: filter?.callId ?? null,
+        tracks: picks.slice(0, 12), summary: selectionComplete || picks.length ? filter?.text ?? '' : '', selectionComplete,
+        playbackPool: supply(), referenceCount: store.countEnvironment(view.source.provider), playlist: null };
+    }
+
+    function tick() {
+      if (settings?.listening === false || snapshot?.blockUntil > view.at || view.filtering()) return;
+      // Preserve 12/24 hysteresis even while a request or backoff is active.
+      available();
+      if (replenishing && view.canReplenish && !pending().length) {
+        void discovery.refresh({ replenish: true });
+        return true;
+      }
+    }
+    return { status, pending, tick, filter: view.filter };
   };
-  let replenishing=true;
-  const playbackSupply=(includeTracks=false)=>{
-    const approved=discovery.playbackRecommendations(),recent=repeatContext(store),settings=store.getCoreState()?.settings;
-    const discoveryOff=Boolean(settings&&(settings.discovery===false||settings.discoveryRate===0));
-    const liked=new Set(discoveryOff?store.listLikedTracks().map(r=>r.track_key):[]);
-    // Batched sets instead of two prepared statements per approved track.
-    const environment=discoveryOff?(store.environmentKeys?.()??new Set()):null;
-    const effective=discoveryOff?(store.effectiveListenKeys?.()??new Set()):null;
-    const permitted=discoveryOff
-      ?approved.filter(t=>environment.has(`${t.provider}:${t.providerTrackId}`)||effective.has(`${t.provider}:${t.providerTrackId}`)||liked.has(`${t.provider}:${t.providerTrackId}`)):approved;
-    const availableTracks=freshTracks(permitted),available=availableTracks.length;
-    if(available<=SUPPLY_POLICY.lowWater)replenishing=true;
-    if(available>=SUPPLY_POLICY.target)replenishing=false;
-    return{total:approved.length,available,recentBlocked:approved.filter(t=>recent.keys.has(`${t.provider}:${t.providerTrackId}`)).length,
-      replenishing,lowWater:SUPPLY_POLICY.lowWater,target:SUPPLY_POLICY.target,
-      ...(includeTracks?{tracks:availableTracks.slice(0,100).map(track=>({
-        ...normalizeTrack(track),discovery:{source:track.discovery?.source??'platform_recommendation',
-          llmReason:typeof track.discovery?.llmReason==='string'?track.discovery.llmReason.slice(0,420):''},
-      }))}:{})};
-  };
-  const recommendationCandidates=()=>{
-    const owner=discovery.status().candidateOwner,reviewed=reviewedKeys(store,owner,now());
-    const approved=new Set(discovery.playbackRecommendations().map(t=>`${t.provider}:${t.providerTrackId}`));
-    return freshTracks(discovery.candidates().filter(track=>track.provider===playbackSourceView(store).provider))
-      .filter(t=>!reviewed.has(`${t.provider}:${t.providerTrackId}`)&&!approved.has(`${t.provider}:${t.providerTrackId}`));
+
+  const discoveryStatus = () => {
+    const mode = recommendationMode(store);
+    if (mode === 'filtered') return supplyRead().status();
+    const status = discovery.status();
+    if (mode !== 'llm') return status;
+    const record = modelRecommendations(store);
+    return { ...status, playlist: record ? { verification: record.verification, verified: record.verified.length, total: record.songs.length } : null };
   };
 
   return {
@@ -399,36 +456,31 @@ export function createProviderFacade({ registry, store = null, now = () => Date.
     platforms: () => describePlatforms(registry),
 
     /** Synchronous, cache-only: the selector must not perform network I/O. */
-    discoveryTracks: () => recommendationMode(store)==='filtered'
-      ? discovery.playbackRecommendations().filter(track=>track.provider===playbackSourceView(store).provider) : discovery.tracks(),
-    /** 显式用户回退：filtered 下返回缓存里已预检可播的发现候选（非入选池）。 */
-    discoveryFallbackTracks: () => recommendationMode(store)==='filtered'
-      ? discovery.fallbackTracks().filter(track=>track.provider===playbackSourceView(store).provider) : discovery.tracks(),
-    recommendationCandidates,
-    // LLM 模式下平台候选同样进入缓存，供 LLM 筛选（探索池）；歌单核对信息单列。
-    discoveryStatus: () => {
-      const status = discovery.status();
-      if(recommendationMode(store)==='filtered'){
-        const picks=discovery.recommendations().filter(track=>track.provider===playbackSourceView(store).provider);
-        const filter=store.getSetting('discovery_filter_v1',null);
-        const selectionComplete=filter?.source==='llm-discovery-filter'&&filter.candidateRevision===status.candidateRevision;
-        return {...status,pipeline:'platform-filter',count:discovery.candidates().filter(track=>track.provider===playbackSourceView(store).provider).length,
-          picked:picks.length,remaining:freshTracks(picks).length,filterCallId:filter?.callId??null,
-          tracks:picks.slice(0,12),summary:selectionComplete||picks.length?filter?.text??'':'',selectionComplete,
-          playbackPool:playbackSupply(true),
-          referenceCount:store.countEnvironment(playbackSourceView(store).provider),playlist:null};
-      }
-      if (recommendationMode(store) !== 'llm') return status;
-      const record = modelRecommendations(store);
-      return { ...status, playlist: record ? { verification: record.verification, verified: record.verified.length, total: record.songs.length } : null };
+    discoveryTracks: () => {
+      if (recommendationMode(store) !== 'filtered') return discovery.tracks();
+      const view = discovery.read();
+      return view.approved().filter(t => t.provider === view.source.provider);
+    },
+    discoveryFallbackTracks: () => {
+      if (recommendationMode(store) !== 'filtered') return discovery.tracks();
+      const { provider } = playbackSourceView(store);
+      return discovery.fallbackTracks().filter(t => t.provider === provider);
+    },
+    recommendationCandidates: () => supplyRead().pending(),
+    discoveryStatus,
+    filterInputs: ({ tick = false } = {}) => {
+      let read = supplyRead();
+      // Refresh writes its attempt time and publishes a change synchronously.
+      // A caller asking for status must see that new in-flight request.
+      if (tick && read.tick()) read = supplyRead();
+      return { status: read.status(), pending: read.pending(), filter: read.filter() };
     },
     setDiscoveryEnabled: value => discovery.setEnabled(recommendationMode(store)==='filtered'?store.countEnvironment(playbackSourceView(store).provider)>0:Boolean(value)),
     tickDiscovery: () => {
-      if(recommendationMode(store)==='filtered'){
-        const snapshot=store.getCoreState(),status=discovery.status();
-        const allowed=snapshot?.settings.listening!==false&&!(snapshot?.blockUntil>now());
-        discovery.tick({replenish:allowed&&!status.filtering&&playbackSupply().replenishing&&recommendationCandidates().length===0});
-      }else{discovery.tick();if(recommendationMode(store)==='llm')modelResolver.tick();}
+      const mode = recommendationMode(store);
+      if (mode === 'filtered') { supplyRead().tick(); return; }
+      discovery.tick();
+      if (mode === 'llm') modelResolver.tick();
     },
     onDiscoveryChange: fn => {listeners.add(fn);const off=discovery.onChange(fn);return()=>{listeners.delete(fn);off();};},
     closeDiscovery: () => { closed = true; cancelLibraryWarmup(); modelResolver.close(); discovery.close(); listeners.clear(); },
@@ -543,8 +595,11 @@ export function createCoreHost({
     profileCache.insightsFacts=describeMusicFacts(store);
     // 相似图与画像同源失效；歌单生成的事实包也带关系事实（P2）。
     profileCache.graph=trackGraph.get();
-    profileCache.bundle=factBundle(store,core.snapshot());
-    profileCache.strategyBundle=factBundle(store,core.snapshot(),STRATEGY_PURPOSE,null,profileCache.graph);
+    // These consumers read the current song and settings synchronously. They
+    // do not need a copy of the entire discovery feed or navigation history.
+    const view = describeMusicInsights(store, core.state, now(), profileCache.insightsFacts);
+    profileCache.bundle = factBundle(store, core.state, 'persona-summary', null, null, view);
+    profileCache.strategyBundle = factBundle(store, core.state, STRATEGY_PURPOSE, null, profileCache.graph, view);
     profileCache.growthRows=store.db.prepare('SELECT rowid,entry_json FROM growth_jobs ORDER BY rowid').all()
       .map(row=>{try{return{rowid:row.rowid,entry:JSON.parse(row.entry_json)};}catch{return null;}}).filter(Boolean);
     profileCache.callRows=store.db.prepare('SELECT * FROM music_model_calls ORDER BY started_at DESC').all();
@@ -779,8 +834,8 @@ export function createCoreHost({
         }
         case 'setQueue': {
           for (const track of message.tracks ?? []) checkAccount(message, track.provider);
-          core.setQueue(message.tracks ?? []);
-          send({ type: 'result', id, ok: true, snapshot: core.snapshot() });
+          const snapshot = core.setQueue(message.tracks ?? []);
+          send({ type: 'result', id, ok: true, snapshot });
           return;
         }
         case 'autonomous': {
@@ -804,7 +859,7 @@ export function createCoreHost({
           const gate = mapped.allowsAutonomy
             ? mayStartPlayback({
               registry: sessions, sessionId: message.sessionId,
-              playing: Boolean(core.snapshot().current), at: now(),
+              playing: Boolean(core.state.current), at: now(),
             })
             : { allowed: false, reason: 'this event may not start music' };
           onLog({
@@ -874,7 +929,7 @@ export function createCoreHost({
           return;
         }
         case 'insights': {
-          send({type:'result',id,ok:true,accountRevision:musicAccount(store)?.revision,insights:describeMusicInsights(store,core.snapshot(),now(),profileInputs().insightsFacts)});return;
+          send({type:'result',id,ok:true,accountRevision:musicAccount(store)?.revision,insights:describeMusicInsights(store,core.state,now(),profileInputs().insightsFacts)});return;
         }
         case 'feedback-list': {
           send({type:'result',id,ok:true,accountRevision:musicAccount(store)?.revision,feedbackPage:listTrackFeedback(store,message)});return;
@@ -884,7 +939,7 @@ export function createCoreHost({
           const query=validateFeedbackQuery(message.view??{});
           clearTrackFeedback(store,message,now());
           invalidateProfile();
-          send({type:'result',id,ok:true,accountRevision:musicAccount(store)?.revision,feedbackPage:listTrackFeedback(store,query),feedback:feedbackView(store,core.snapshot())});return;
+          send({type:'result',id,ok:true,accountRevision:musicAccount(store)?.revision,feedbackPage:listTrackFeedback(store,query),feedback:feedbackView(store,core.state)});return;
         }
         case 'expression-style': {
           const expression=setExpressionStyle(store,message.style,message.expectedRevision);
@@ -915,14 +970,14 @@ export function createCoreHost({
         }
         case 'persona':{
           const cachedProfile=profileInputs();
-          const persona=personaView(store,core.snapshot(),now(),
+          const persona=personaView(store,core.state,now(),
             {bundle:cachedProfile.bundle,strategyBundle:cachedProfile.strategyBundle,growthRows:cachedProfile.growthRows,callRows:cachedProfile.callRows,graph:cachedProfile.graph});
           persona.recommendationPipeline=platformsFacade?.discoveryStatus?.()??null;
           if(persona.recommendationPipeline){const last=cachedProfile.callRows.find(row=>row.purpose==='discovery-filter');
             const refused=store.getSetting('recommendation_error_v1',null);
             persona.recommendationPipeline.lastError=refused?.candidateRevision===persona.recommendationPipeline.candidateRevision?refused.code:last?.status==='failed'?last.error_code:null;}
           persona.recommendationRoute=store.getSetting('recommendation_route_v1',null);
-          persona.discoveryJournal=describeDiscoveryJournal({store,pipeline:persona.recommendationPipeline,snapshot:core.snapshot(),now:now()});
+          persona.discoveryJournal=describeDiscoveryJournal({store,pipeline:persona.recommendationPipeline,snapshot:core.state,now:now()});
           send({type:'result',id,ok:true,accountRevision:musicAccount(store)?.revision,persona});return;
         }
         case 'recommendation-route':{
@@ -940,22 +995,29 @@ export function createCoreHost({
         case 'persona-reserve':{
           // 发现候选筛选：预留时把缓存里的候选（带来源线索）交给事实组装。
           const reservePurpose=message.purpose??'persona-summary';
-          const candidates=reservePurpose==='discovery-filter'&&platformsFacade
-            ? (recommendationMode(store)==='filtered'?platformsFacade.recommendationCandidates():platformsFacade.discoveryTracks()).map(track=>{
+          const filtering = reservePurpose === 'discovery-filter' && Boolean(platformsFacade);
+          const filtered = filtering && recommendationMode(store) === 'filtered';
+          const inputs = filtered ? platformsFacade.filterInputs?.() : null;
+          const batch = filtered ? inputs?.status ?? platformsFacade.discoveryStatus() : null;
+          const seedTitles = new Map();
+          const candidates = filtering
+            ? (filtered ? inputs?.pending ?? platformsFacade.recommendationCandidates() : platformsFacade.discoveryTracks()).map(track=>{
               let seedTitle;
               try {
                 const seedKey=track.discovery?.seedTrackKey;
                 if (typeof seedKey === 'string' && seedKey.includes(':')) {
                   const split=seedKey.indexOf(':');
-                  seedTitle=store.getNormalizedTrack({provider:seedKey.slice(0,split),providerTrackId:seedKey.slice(split+1)})?.title||undefined;
+                  if (!seedTitles.has(seedKey)) seedTitles.set(seedKey,
+                    store.getNormalizedTrack({provider:seedKey.slice(0,split),providerTrackId:seedKey.slice(split+1)})?.title || undefined);
+                  seedTitle = seedTitles.get(seedKey);
                 }
               } catch { /* 来源线索缺失只是提示变弱，不影响筛选 */ }
               return {...track,discovery:{...track.discovery,seedTitle}};
             })
             : null;
-          const plan=reserveSummary({store,snapshot:core.snapshot(),provider:message.provider,model:message.model,now:now(),automatic:message.automatic===true,purpose:reservePurpose,candidates,graph:profileInputs().graph,
-            candidateRevision:reservePurpose==='discovery-filter'&&recommendationMode(store)==='filtered'?platformsFacade?.discoveryStatus().candidateRevision:null,
-            candidateOwner:reservePurpose==='discovery-filter'&&recommendationMode(store)==='filtered'?platformsFacade?.discoveryStatus().candidateOwner:null});
+          const plan=reserveSummary({store,snapshot:core.state,provider:message.provider,model:message.model,now:now(),automatic:message.automatic===true,purpose:reservePurpose,candidates,
+            graph:reservePurpose===STRATEGY_PURPOSE ? trackGraph.get() : null,
+            candidateRevision:batch?.candidateRevision??null, candidateOwner:batch?.candidateOwner??null});
           profileCache.valid=false;
           send({type:'result',id,ok:true,plan});
           return;
@@ -963,7 +1025,7 @@ export function createCoreHost({
         case 'persona-start':{const started=startSummary(store,message.callId);profileCache.valid=false;send({type:'result',id,ok:true,started});return;}
         case 'persona-finish':{const status=platformsFacade?.discoveryStatus?.();const result=finishSummary({store,...message,now:now(),candidateRevision:status?.candidateRevision??null,candidateOwner:status?.candidateOwner});invalidateProfile();
           if(result.success)store.removeSetting('recommendation_error_v1');
-          platformsFacade?.setDiscoveryEnabled(core.snapshot().settings.discovery&&core.snapshot().settings.discoveryRate>0);
+          platformsFacade?.setDiscoveryEnabled(core.state.settings.discovery && core.state.settings.discoveryRate > 0);
           if(message.status==='completed'&&result.success&&recommendationMode(store)==='filtered')core.selectAutonomously();
           send({type:'result',id,ok:true,result});platformsFacade?.verifyModelRecommendations();return;}
         case 'platforms': {
@@ -1099,21 +1161,19 @@ export function createCoreHost({
           return;
         }
         case 'discovery-filter-status': {
-          // 调度器/设置页据此决定是否跑一次发现候选筛选；判定保持诚实：
-          // 没有候选、有调用进行中、筛选结果仍新于最近一次成功刷新，都不算 due。
-          const llmMode = ['llm','filtered'].includes(store.getSetting('recommendation_mode_v1', null));
-          platformsFacade?.tickDiscovery();
-          const status = platformsFacade?.discoveryStatus?.() ?? null;
-          const filter = store.getSetting('discovery_filter_v1', null);
-          const stale = !filter
-            || !Number.isSafeInteger(status?.picked) || (status.picked === 0&&!(status?.pipeline==='platform-filter'&&status.selectionComplete&&filter.picks?.length===0))
-            || (status?.pipeline==='platform-filter'&&filter.candidateRevision!==status.candidateRevision)
-            || (status?.pipeline==='platform-filter'&&status.remaining<=1&&status.picked>0&&platformsFacade.recommendationCandidates()
-              .some(track=>!status.tracks.some(pick=>pick.provider===track.provider&&pick.providerTrackId===track.providerTrackId)))
+          const mode = recommendationMode(store);
+          const llmMode = mode === 'llm' || mode === 'filtered';
+          const inputs = mode === 'filtered' ? platformsFacade?.filterInputs?.({ tick: true }) : null;
+          if (!inputs) platformsFacade?.tickDiscovery();
+          const status = inputs?.status ?? platformsFacade?.discoveryStatus?.() ?? null;
+          const filter = inputs ? inputs.filter : store.getSetting('discovery_filter_v1', null);
+          const pendingCandidates = status?.pipeline === 'platform-filter'
+            ? inputs?.pending ?? platformsFacade.recommendationCandidates() : null;
+          // Filtered batches follow the whole pool; only legacy mode uses the
+          // latest filter's age. A manual call still needs the candidate order.
+          const stale = !filter || !Number.isSafeInteger(status?.picked) || status.picked === 0
             || (Number.isFinite(status?.lastSuccessAt) && Number.isFinite(filter.generatedAt) && filter.generatedAt < status.lastSuccessAt);
-          const snapshot=core.snapshot();
-          const automaticAllowed=status?.pipeline!=='platform-filter'||(snapshot.settings.listening&&!(snapshot.blockUntil>now()));
-          const pendingCandidates=status?.pipeline==='platform-filter'?platformsFacade.recommendationCandidates():null;
+          const automaticAllowed = !pendingCandidates || (core.state.settings.listening && !(core.state.blockUntil > now()));
           const due = Boolean(llmMode && automaticAllowed && status && !status.refreshing && !status.filtering
             &&(pendingCandidates?status.playbackPool.replenishing&&pendingCandidates.length>0:status.count>0&&stale));
           send({ type: 'result', id, ok: true, filter: {
@@ -1122,7 +1182,7 @@ export function createCoreHost({
             playbackPool:status?.playbackPool??null,
             filtering: status?.filtering === true, refreshing: status?.refreshing === true,
             hasFilter: Boolean(filter), llmMode, pipeline:status?.pipeline??null,
-            referenceCount:store.countEnvironment(playbackSourceView(store).provider),
+            referenceCount:status?.referenceCount ?? store.countEnvironment(playbackSourceView(store).provider),
           } });
           return;
         }
@@ -1306,7 +1366,7 @@ export function createCoreHost({
         if (accepted) publishIfChanged();
         return accepted;
       });
-      platformsFacade?.setDiscoveryEnabled(core.snapshot().settings.discovery && core.snapshot().settings.discoveryRate > 0);
+      platformsFacade?.setDiscoveryEnabled(core.state.settings.discovery && core.state.settings.discoveryRate > 0);
       send({ type: 'ready', protocol: CORE_HOST_PROTOCOL, snapshot: core.snapshot() });
       if (registry.providers.qq && store.getCredentialReference('qq')?.state === 'authorized'
         && (!accountIsolation || musicAccount(store).provider === 'qq')) {

@@ -64,6 +64,7 @@
 | `node scripts/probes/evidence-review.mjs` | 复核 REV-04 的永久失败/恢复/回调/接管语义；同上 |
 | `node scripts/probes/evidence-flush-cost.mjs` | 量测同步 flush 成本（合成上限） |
 | `node scripts/probes/evidence-flush-realistic.mjs` | 量测真实事件混合下的 flush 成本 |
+| `node scripts/probes/recommendation-performance.mjs` | 用合成内存库核对推荐供给、快照、摘要耗时与选歌指纹。加 `--cpu` 测每组 300 次心跳，加 `--steady` 在 267 首曲库上跑三组各 5,000 次。见 [N28](../docs/spikes/N28-recommendation-performance.md) |
 
 `make-tone.mjs`、`client-bundle.mjs` 和 `fixtures/` 是脚本复用模块/替身。早期 P0 探针放在根 [spikes/](../spikes/README.md)，当前流程以本索引和生产源码为准。
 

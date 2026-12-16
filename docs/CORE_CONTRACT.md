@@ -96,7 +96,9 @@ URL 解析与媒体预加载分为两个阶段。Core 每次写入解析缓存�
 
 预取先看历史前进或自动推荐；自动池无候选时，可按手动 next 的同一 `libraryFallback` 路径准备资源，但只允许手动 next 使用该回退曲，不能据此扩大自动续播范围。窥视保存并恢复 RNG，包含自动失败与曲库回退的同一选择顺序；真实选择继续由 Selector 执行。播放命令 RPC 复用 dispatch 已生成的快照，避免接受后重复计算平台发现投影；设置命令仍在更新 Provider 状态后返回新投影。
 
-CoreHost 周期发布先检查 Core revision，未变化时不计算完整快照；发现状态变化仍通过原回调递增 revision 后发布。不新增状态缓存或改变状态推送条件。
+CoreHost 周期发布先检查 Core revision，未变化时不计算完整快照。发现状态变化仍通过原回调递增 revision 后发布。一次同步读取可共用账号、候选、可播性、入选池和近期播放窗口。触发平台刷新后重新读取状态，异步回包仍校验账号和候选代次。画像和筛选内部只读所需的 Core 字段，对外快照仍独立复制。
+
+默认 `filtered` 的 400 ms 心跳只检查补池条件，不计算展示列表。允许补池且没有筛选任务时，先按当前可播余量维护 12／24 首的补池状态，再判断在途请求和失败退避。满足平台刷新时间且需要补池，才检查是否还有可筛选候选。手动刷新、登录恢复、模型请求预算和最近 50 次硬窗口沿用原规则。
 
 共享解析由独立 AbortController 所有，后台取消仅撤销自己的等待；切歌选中同一资源时先交给前台，过时目标才中止底层解析。单次前台等待 4 秒，后台/底层请求上限 15 秒；前台超时会退役并中止旧请求，100ms 后真正重新请求一次，迟到结果不写缓存。缓存/预加载失效或宿主失败均保留按需加载和既有有界恢复路径。默认预取仍在确认开始/直接恢复后延迟 3000ms，保留并发资源保护。计时只记录 traceId、版本、播放实例、阶段与命中事实，不传 URL 到 UI/证据文件，见 [第二轮修复](spikes/R3-playback-navigation-prefetch.md)。
 
@@ -183,6 +185,8 @@ filtered 未配置 `recommendation_route_v1` 且确实无候选时，`no_candida
 `snapshot.discovery`／`persona.recommendationPipeline` 的 `playbackPool:{total,available,recentBlocked,replenishing,lowWater,target}` 描述整个有效池：`available` 排除最近 50 次、当前曲、禁播、不可播、到期及探索设置不允许的歌曲。余量 <=12 进入补池，>=24 停止，启动默认补至 24，区间内保持状态；`lowWater=12/target=24`。原 `picked/tracks/summary/filterCallId/remaining` 继续描述当前批次，不能作为整个池的低水位。`discovery-filter-status` 增加可选 `playbackPool/candidateSignature`，`count` 在 filtered 下是未评且窗口外候选数；调度器按不同候选签名连续处理批次，达到目标／无新候选／失败／预算不足即停止，30 秒轮询兜底。详见 [N27](spikes/N27-continuous-recommendation-supply.md)。
 
 `discovery_reviews_v1` 为 `{version:1,owner,context,entries:[{key,reviewedAt,expiresAt}]}`，最多 400 条、最多保留 6 小时；只在成功且未迟到的筛选事务中登记实际送入的候选，包括明确未选中或空批。相同歌曲不因刷新时间或 revision 改变而重评；参考曲目集合、明确反馈 revision、偏好重置、探索设置和模型路线改变时 context 失效。已有效批准的歌曲无需再次筛选。切号／清缓存／重置清理，失败／取消／过期响应及事务回滚不写入；不发送 context 或该记录给模型。
+
+每个 MusicStore 最多复用一个已提交的 context 摘要。SQLite 连接内的临时触发器追踪参考歌曲键的增删和平台变化，`data_version` 识别其他连接的提交。事务内重算的结果不会进入缓存。摘要仍按原排序、字段顺序和 SHA-256 格式生成，未改持久化表或 schema 版本。候选到期、禁播与账号验证状态每轮单独检查。见 [N28 性能对照](spikes/N28-recommendation-performance.md)。
 
 U24 为 filtered 状态投影的 `playbackPool` 可选增加 `tracks`：最多 100 首，集合与 `available` 使用相同的近期／当前曲／权限／探索过滤；只含 `normalizeTrack` 的安全元数据和 `discovery:{source,llmReason}`（理由最多 420 字符），不包含媒体地址、凭据、内部 handle 或模型调用标识。旧 `recommendationPipeline.tracks` 仍表示最新批次。新客户端优先使用整个池的 `playbackPool.tracks`，空数组表示确实无可选曲，不回退旧批次；缺字段的旧宿主按“当前批次”明确展示。该列表不是固定播放顺序，不改变选曲或补池策略。
 

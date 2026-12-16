@@ -1,7 +1,7 @@
 // Bounded, local seed choice. Platform relationships remain evidence, not genre guesses.
 import {trackId} from './contracts.mjs';
 import {environmentWeight} from './environment.mjs';
-import {feedbackScore,trackFeedback} from './feedback.mjs';
+import {FEEDBACK_WEIGHT} from './feedback.mjs';
 import {buildTrackGraph,artistKeys} from './track-graph.mjs';
 export {artistKeys};
 export function selectRecommendationSeeds({store,provider='netease',limit=3,now=Date.now(),graph=null,offset=0}={}) {
@@ -10,12 +10,24 @@ export function selectRecommendationSeeds({store,provider='netease',limit=3,now=
   const graphInstance=graph??buildTrackGraph(store,{});
   const centrality=key=>graphInstance.maxDegree>0?graphInstance.degree(key)/graphInstance.maxDegree:0;
   const banned=new Set(store.activeConstraints(now).filter(r=>r.kind==='ban_track').map(r=>r.track_key));
-  const rows=[...new Map([...store.listEnvironment({provider,limit:100000}),...[...store.listAgentKnownTracks(),...store.listLikedTracks()].filter(t=>t.provider===provider)].map(r=>[r.track_key,r])).values()];
-  const ranked=rows.map(row=>{
-    const track=store.getNormalizedTrack({provider,providerTrackId:row.track_key.slice(provider.length+1)});
-    const preference=store.getPreference('track',row.track_key)?.affinity??0.5;
-    return{track,key:row.track_key,score:preference*0.8+Math.min(1,environmentWeight(store.listEnvironmentSources(track),now)/1.65)*0.2+feedbackScore(store,track)+0.15*centrality(row.track_key)};
-  }).filter(r=>!banned.has(r.key)&&trackFeedback(store,r.track)!==-1&&store.isTrackAvailable(r.track,now)).sort((a,b)=>b.score-a.score||(a.key<b.key?-1:1));
+  const tracks = store.familiarTracks(provider, { limitPerProvider: true });
+  const unavailable = store.unavailableKeys(now);
+  const feedback = store.feedbackScores();
+  const sources = store.environmentSourcesByTrack();
+  const preferences = new Map(store.listPreferences({ targetType: 'track', limit: -1 })
+    .map(row => [row.target_key, row.affinity]));
+  const ranked = [];
+  for (const track of tracks) {
+    const key = trackId(track);
+    const vote = feedback.get(key);
+    if (banned.has(key) || vote === -1 || unavailable.has(key)) continue;
+    const preference = preferences.get(key) ?? 0.5;
+    const weight = environmentWeight(sources.get(key) ?? [], now);
+    const score = preference * 0.8 + Math.min(1, weight / 1.65) * 0.2
+      + (vote === 1 ? FEEDBACK_WEIGHT.liked : 0) + 0.15 * centrality(key);
+    ranked.push({ track, key, score });
+  }
+  ranked.sort((a,b)=>b.score-a.score||(a.key<b.key?-1:1));
   const start=ranked.length?Math.max(0,Math.floor(offset))%ranked.length:0;
   const rotated=[...ranked.slice(start),...ranked.slice(0,start)];
   const chosen=[],used=new Set();

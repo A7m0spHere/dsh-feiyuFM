@@ -31,7 +31,7 @@
 | 本地推荐 | [N3 发现缓存](N3-discovery-cache.md)、[N5 种子关系](N5-seeded-recommendation.md)、[N6 推荐说明](N6-recommendation-insights.md)、[N16 缓存与相似图](N16-p0-cache-track-graph.md)、[N18 进度与关系事实](N18-p2-progress-and-relations.md) |
 | 模型与反馈 | [N9 人格与用量](N9-transparent-persona.md)、[N10 反馈重置](N10-feedback-reset.md)、[N22 平台先推荐](N22-platform-first-recommendations.md)、[N23 模型最终回答](N23-model-route-completion.md) |
 | 早期歌单方案 | [N11 生成歌单](N11-model-playlist.md)、[N12 核对修复](N12-playlist-verification-fix.md)、[N13 重建与预算](N13-crash-recovery-and-verification-bound.md)、[N14 手动回退](N14-user-next-library-fallback.md)、[N15 筛选加分](N15-llm-discovery-filter.md) |
-| 防重复与补充 | [N25 多批入选池](N25-recent-playback-and-approved-pool.md)、[N26 硬性窗口](N26-hard-repeat-window.md)、[N27 持续补歌](N27-continuous-recommendation-supply.md) |
+| 防重复与补充 | [N25 多批入选池](N25-recent-playback-and-approved-pool.md)、[N26 硬性窗口](N26-hard-repeat-window.md)、[N27 持续补歌](N27-continuous-recommendation-supply.md)、[N28 推荐性能](N28-recommendation-performance.md) |
 
 ## 界面与交互
 

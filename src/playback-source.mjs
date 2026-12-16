@@ -3,8 +3,7 @@ import { musicAccount } from './music-account.mjs';
 
 const SETTING_KEY = 'playback_source_v1';
 
-export function playbackSourceView(store) {
-  const account = musicAccount(store);
+export function playbackSourceView(store, account = musicAccount(store)) {
   if (account) return { version: 1, revision: account.revision, provider: account.provider ?? 'netease' };
   const saved = store?.getSetting?.(SETTING_KEY, null);
   if (saved?.version === 1 && Number.isSafeInteger(saved.revision) && saved.revision >= 0 && PROVIDERS.includes(saved.provider)) {

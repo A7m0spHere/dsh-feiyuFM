@@ -45,11 +45,8 @@ export function buildTrackGraph(store, {parameters = TRACK_GRAPH_PARAMETERS} = {
       byPlaylist.set(row.source_ref, bucket);
     }
   }
-  for (const row of store.listEnvironment({limit: 100000})) {
-    const key = row.track_key;
+  for (const [key, track] of store.normalizedTracksForEnvironment(100000)) {
     seenTracks.add(key);
-    let track;
-    try { track = store.getNormalizedTrack({provider: row.provider, providerTrackId: key.split(':').slice(1).join(':')}); } catch { continue; }
     const keys = artistKeys(track);
     trackArtists.set(key, keys);
     for (const artist of keys) {

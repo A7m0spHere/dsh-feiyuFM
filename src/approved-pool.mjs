@@ -20,17 +20,15 @@ function fromFilter(filter,owner,now){
  }catch{return null;}
  }).filter(Boolean);
 }
-function records(store,owner,now){
+function records(store,owner,now,readFilter=()=>store.getSetting('discovery_filter_v1',null)){
  const saved=store?.getSetting(APPROVED_POOL_KEY,null);
  if(saved?.version===1&&saved.owner===owner&&Array.isArray(saved.entries))return saved.entries.map(e=>sanitize(e,now)).filter(Boolean);
  // Only the current verifiable approved batch can bootstrap an old database.
- return store?fromFilter(store.getSetting('discovery_filter_v1',null),owner,now):[];
+ return store?fromFilter(readFilter(),owner,now):[];
 }
-export function approvedPlaybackTracks(store,owner,now){
+export function approvedPlaybackTracks(store,owner,now,{unavailable=store?.unavailableKeys?.(now)??new Set(),readFilter}={}){
  const banned=new Set(store?.activeConstraints(now).filter(r=>r.kind==='ban_track').map(r=>r.track_key)??[]);
- // Batched availability: the pool is read on every snapshot projection.
- const unavailable=store?.unavailableKeys?.(now)??new Set();
- return records(store,owner,now).slice(-APPROVED_POOL_LIMIT).map(r=>r.track)
+ return records(store,owner,now,readFilter).slice(-APPROVED_POOL_LIMIT).map(r=>r.track)
   .filter(track=>!banned.has(trackId(track))&&!unavailable.has(trackId(track)));
 }
 /** Called only inside the successful, current-owner filter completion transaction. */

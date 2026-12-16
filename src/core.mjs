@@ -159,7 +159,7 @@ export class MusicCore {
     const discovery = this.provider.discoveryStatus ? this.provider.discoveryStatus() : null;
     const afterDiscovery = performance.now();
     const musicAccount = publicMusicAccount(this.store);
-    const value = structuredClone({ ...this.state, ...(musicAccount ? { musicAccount } : {}), playbackSource: playbackSourceView(this.store), ...(discovery ? { discovery } : {}), navigation: this._navigationView(),
+    const value = structuredClone({ ...this.state, ...(musicAccount ? { musicAccount } : {}), playbackSource: playbackSourceView(this.store, musicAccount), ...(discovery ? { discovery } : {}), navigation: this._navigationView(),
       playbackCapabilities: { seek: this.playback.canSeek?.({ playInstanceId: this.state.current?.playInstanceId }) === true } });
     const afterClone = performance.now();
     const durationMs = afterClone - started;

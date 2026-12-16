@@ -130,27 +130,26 @@ export function environmentWeight(facts, now = Date.now()) {
 }
 
 export function describeEnvironmentProfile(store, now=Date.now()) {
-  const entries=store.listEnvironment({limit:100000}), artists=new Map(), sources={};
-  // Batched joins: one statement per table instead of two per environment row.
-  const trackMap=store.normalizedTracksForEnvironment?.()??null;
-  const sourceMap=store.environmentSourcesByTrack?.()??null;
+  const tracks = store.normalizedTracksForEnvironment(100000);
+  const sourceMap = store.environmentSourcesByTrack();
+  const artists = new Map(), sources = {};
   let withIds=0, knownCounts=0, knownDates=0, totalWeight=0;
-  for (const row of entries) {
-    const key={provider:row.provider,providerTrackId:row.track_key.split(':').slice(1).join(':')};
-    const track=trackMap?.get(row.track_key)??store.getNormalizedTrack(key), facts=sourceMap?.get(row.track_key)??store.listEnvironmentSources(key);
+  for (const [key, track] of tracks) {
+    // Old imports may have no source rows. The batch already covers them.
+    const facts = sourceMap.get(key) ?? [];
     const weight=environmentWeight(facts,now); totalWeight+=weight;
     knownCounts+=Number(facts.some(f=>f.play_count!==null)); knownDates+=Number(facts.some(f=>f.last_played_at!==null));
     for(const source of new Set(facts.map(f=>f.source))) sources[source]=(sources[source]??0)+1;
     const members=track.artists?.length?track.artists:[{id:null,name:track.artist||'未知艺人'}];
     if(track.artists?.length)withIds++;
     for(const member of members) {
-      const artistKey=member.id?`${row.provider}:${member.id}`:`${row.provider}:name:${member.name}`;
+      const artistKey=member.id?`${track.provider}:${member.id}`:`${track.provider}:name:${member.name}`;
       const current=artists.get(artistKey)??{key:artistKey,name:member.name,identified:Boolean(member.id),weight:0,tracks:0};
       current.weight+=weight/members.length;current.tracks++;artists.set(artistKey,current);
     }
   }
-  return {version:1,kind:'user_environment',total:entries.length,sources,coverage:{artistIds:entries.length?withIds/entries.length:0,
-    playCounts:entries.length?knownCounts/entries.length:0,dates:entries.length?knownDates/entries.length:0,genres:0,moods:0},
+  return {version:1,kind:'user_environment',total:tracks.size,sources,coverage:{artistIds:tracks.size?withIds/tracks.size:0,
+    playCounts:tracks.size?knownCounts/tracks.size:0,dates:tracks.size?knownDates/tracks.size:0,genres:0,moods:0},
     artists:[...artists.values()].map(a=>({...a,share:totalWeight?a.weight/totalWeight:0})).sort((a,b)=>b.share-a.share||a.key.localeCompare(b.key)),
     featureLimits:['genre_unknown','mood_unknown','no_audio_analysis']};
 }

@@ -81,6 +81,8 @@ const EVIDENCE = [
     status: 'offline-passed',
     files: ['test/selection.test.mjs', 'docs/spikes/T2-selection.md', 'test/discovery-cache.test.mjs', 'test/discovery-provider.test.mjs', 'docs/spikes/N2-netease-discovery.md', 'docs/spikes/N3-discovery-cache.md', 'test/recommendation-pipeline.test.mjs', 'docs/spikes/N22-platform-first-recommendations.md', 'test/repeat-policy.test.mjs', 'test/approved-pool.test.mjs', 'docs/spikes/N25-recent-playback-and-approved-pool.md', 'docs/spikes/assets/N25-repeat-policy-results.json', 'docs/spikes/N26-hard-repeat-window.md', 'docs/spikes/assets/N26-hard-repeat-window-results.json', 'test/playability-filter.test.mjs'],
     tests: [
+      { file: 'test/recommendation-performance.test.mjs', name: 'pool hysteresis survives ticks between snapshots, including an expiring ban' },
+      { file: 'test/review-context.test.mjs', name: 'rolled-back references cannot poison a later transaction with the same change count' },
       { file: 'test/selection.test.mjs', name: 'discovery rate 0 always stays familiar; 100 always tries discovery' }
       , { file: 'test/selection.test.mjs', name: 'an empty discovery pool falls back to familiar and records that no exploration happened' }
       , { file: 'test/selection.test.mjs', name: 'repeat penalty grows with the number of recent plays' },

@@ -7,12 +7,27 @@ export const REVIEW_KEY='discovery_reviews_v1';
 
 // Refresh timestamps and batch IDs do not change a song's review. Explicit
 // feedback, references, exploration preferences and model changes do.
-export function reviewContext(store,snapshot=store?.getCoreState()){
- return createHash('sha256').update(JSON.stringify({
-  feedback:store?.getSetting('feedback_revision_v1',0),reset:store?.getSetting('preference_reset_v1',null)?.id,
-  source:playbackSourceView(store),references:store?.listEnvironment({provider:playbackSourceView(store).provider,limit:100000}).map(row=>row.track_key),route:store?.getSetting('recommendation_route_v1',null),
-  discovery:snapshot?.settings?.discovery,rate:snapshot?.settings?.discoveryRate,
- })).digest('hex');
+const lastReview = new WeakMap();
+export function reviewContext(store, snapshot = store?.getCoreState(), source = playbackSourceView(store)) {
+  const facts = {
+    feedback: store?.getSetting('feedback_revision_v1', 0),
+    reset: store?.getSetting('preference_reset_v1', null)?.id,
+    source,
+    references: undefined, // Reserve the original JSON key order for existing review hashes.
+    route: store?.getSetting('recommendation_route_v1', null),
+    discovery: snapshot?.settings?.discovery,
+    rate: snapshot?.settings?.discoveryRate,
+  };
+  const revision = store?.referenceRevision?.();
+  const key = revision == null ? null : JSON.stringify([revision, facts]);
+  const cached = lastReview.get(store);
+  if (cached && cached.key === key) return cached.digest;
+  facts.references = store?.listEnvironment({ provider: source.provider, limit: 100000 }).map(row => row.track_key);
+  const digest = createHash('sha256').update(JSON.stringify(facts)).digest('hex');
+  // A rollback can reuse this revision for different tracks. Never publish
+  // an uncommitted digest; a matching committed one remains safe to read.
+  if (key !== null && !store.db.isTransaction) lastReview.set(store, { key, digest });
+  return digest;
 }
 export function reviewedKeys(store,owner,now,context=reviewContext(store)){
  const saved=store?.getSetting(REVIEW_KEY,null);
