@@ -125,6 +125,27 @@ test('a failed volume update preserves the current track and a later retry clear
   } finally { h.store.close(); }
 });
 
+test('a late mute failure cannot stop a track after a newer sound command succeeded', async t => {
+  const h = harness();
+  t.after(() => { h.core._invalidate(); h.store.close(); });
+  h.send('requestTrack', { track: a });
+  await h.core.waitForIdle();
+  const before = h.core.snapshot();
+  const first = Promise.withResolvers();
+  const sendMute = h.playback.setMuted.bind(h.playback);
+  h.playback.setMuted = args => args.muted ? first.promise : sendMute(args);
+  h.send('setHumanPlayback', { value: false });
+  await new Promise(resolve => setImmediate(resolve));
+  h.send('setHumanPlayback', { value: true });
+  await new Promise(resolve => setImmediate(resolve));
+  first.reject(new Error('late mute failure'));
+  await h.core.waitForIdle();
+  assert.equal(h.core.snapshot().status, 'playing');
+  assert.equal(h.core.snapshot().current.playInstanceId, before.current.playInstanceId);
+  assert.equal(h.playback.playing, true);
+  assert.equal(h.playback.muted, false);
+});
+
 for (const initiallyAudible of [true, false]) {
   test(`a non-autoplay load keeps the latest volume mute state (initiallyAudible=${initiallyAudible})`, async () => {
     const h = harness();

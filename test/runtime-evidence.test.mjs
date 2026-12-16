@@ -22,14 +22,16 @@ test('download evidence retains bounded metadata and only the known protocol nam
   try {
     const traceId = randomUUID(), playInstanceId = randomUUID();
     evidence.event({ type: 'media-download', phase: 'error', protocol: 'https', httpStatus: 200,
-      traceId, background: true, receivedBytes: 1024, declaredBytes: 2048, durationMs: 12500, code: 'media_open_timeout',
+      traceId, background: true, version: 3, receivedBytes: 1024, declaredBytes: 2048, durationMs: 12500, code: 'media_open_timeout',
       firstResponseMs: 100, firstByteMs: 200, transferMs: 300, idleMs: 12000, timeoutReason: 'stall',
       url: 'https://private.example/?token=secret', path: 'private.mp3', message: 'secret' });
-    evidence.event({ type: 'media-handoff', phase: 'downloading', traceId, playInstanceId, durationMs: 250 });
+    evidence.event({ type: 'media-handoff', phase: 'downloading', traceId, playInstanceId, version: 4, durationMs: 250 });
     const [event, handoff] = evidence.report().events;
     assert.equal(handoff.traceId, event.traceId);
     assert.equal(handoff.traceId, traceId);
     assert.equal(handoff.playInstanceId, playInstanceId);
+    assert.equal(event.version, 3);
+    assert.equal(handoff.version, 4);
     assert.equal(event.background, true);
     assert.equal(event.firstResponseMs, 100);
     assert.equal(event.firstByteMs, 200);
@@ -44,7 +46,7 @@ test('download evidence retains bounded metadata and only the known protocol nam
     assert.equal(JSON.stringify(event).includes('private'), false);
     for (const type of ['media-download', 'media-handoff']) {
       evidence.event({ type, protocol: 'private-token', traceId: 'private-token', playInstanceId: 'preload:qq:track',
-        trackKey: 'qq:track', timeoutReason: 'secret', firstByteMs: -1, transferMs: Infinity, idleMs: '100' });
+        trackKey: 'qq:track', version: -1, timeoutReason: 'secret', firstByteMs: -1, transferMs: Infinity, idleMs: '100' });
       assert.deepEqual(Object.keys(evidence.report().events.at(-1)).sort(), ['at', 'seq', 'type']);
     }
   } finally { evidence.close(); }

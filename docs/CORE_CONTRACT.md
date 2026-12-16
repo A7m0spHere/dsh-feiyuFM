@@ -92,7 +92,7 @@ URL 解析与媒体预加载分为两个阶段。Core 每次写入解析缓存�
 
 从头播放且命中未完成的预加载时，前台接管同一次下载或正在打开的本地文件，沿用预取开始计算的截止时间。旧的预取等待者不得再打开或释放该文件。暂停、换曲、重置账号和关闭服务都可取消前台任务。旧原生打开请求的超时只结束该请求，不断开前台管道。接管不改变选歌或计入收听，仍以播放宿主的实际开始和进度为准。
 
-后台 `preloadCancel` 使用正常 `commandTimeoutMs`，其 advisory 超时只从 IPC pending 中移除并拒绝该请求，迟到应答忽略，不能关闭正在服务前台 load 的连接。其他播放命令沿用超时关闭整条连接的默认保护。该例外只针对后台取消，不把真实宿主无响应当作前台成功。
+后台 `preload` 与 `preloadCancel` 超时只移除并拒绝对应的 IPC 请求，忽略迟到应答，不能断开前台播放的连接。前台 `load` 保留原有的超时断开保护。备用目标更换时，Core 立即清除旧就绪标记，新的后台任务由其独立控制器标识，直到宿主确认就绪。
 
 预取先看历史前进或自动推荐；自动池无候选时，可按手动 next 的同一 `libraryFallback` 路径准备资源，但只允许手动 next 使用该回退曲，不能据此扩大自动续播范围。窥视保存并恢复 RNG，包含自动失败与曲库回退的同一选择顺序；真实选择继续由 Selector 执行。播放命令 RPC 复用 dispatch 已生成的快照，避免接受后重复计算平台发现投影；设置命令仍在更新 Provider 状态后返回新投影。
 
@@ -104,7 +104,9 @@ CoreHost 周期发布先检查 Core revision，未变化时不计算完整快照
 
 网易云 `resolve()` 在资源进入 Core 缓存前，将 `http://m<数字>.music.126.net`（默认端口或显式 `:80`）升级为 HTTPS 默认端口，原始路径、查询与 fragment 逐字节保留，`expiresAt/version` 沿用解析结果。规则限于该编号域名结构；凭据形式、非标准端口及其他来源使用原解析结果。前台、恢复和预加载共用 Provider 结果。
 
-Core 运行记录用 `metadata.playbackPipeline=media-handoff-v1` 标识本版计时口径。`media-download` 的 `phase` 为 `headers/complete/error/cancelled`，保留单次下载随机 `traceId`、发起时的 `background`、`protocol`（仅 `http/https`）、可用时的 `httpStatus/declaredBytes`、`receivedBytes/durationMs` 和失败安全 `code`。前台下载带播放实例 UUID。预取转前台时，`media-handoff` 用同一下载 UUID 关联新的 `playInstanceId`，`phase` 区分 `downloading/opening/ready`，`durationMs` 从预下载开始算到接管。预取的宿主命令和就绪记录也保留下载标识。下载与接管事件不含歌曲键、地址或账号。
+Core 运行记录用 `metadata.playbackPipeline=media-handoff-v1` 标识本版计时口径。`media-download` 的 `phase` 为 `headers/complete/error/cancelled`，保留单次下载随机 `traceId`、发起时的 `version` 和 `background`、`protocol`（仅 `http/https`）、可用时的 `httpStatus/declaredBytes`、`receivedBytes/durationMs` 和失败安全 `code`。前台下载带播放实例 UUID。预取转前台时，`media-handoff` 用同一下载 UUID 关联前台的 `playInstanceId` 和新 `version`，原下载的版本不变。`phase` 区分 `downloading/opening/ready`，`durationMs` 从预下载开始算到接管。预取的宿主命令和就绪记录也保留下载标识。下载与接管事件不含歌曲键、地址或账号。
+
+`playback-stage` 和 `playback-error` 按发起命令的 `version` 归属，前者用 `status=ok/cancelled/error` 标明该阶段的结果。版本只接受非负安全整数。旧记录缺失版本时不能凭日志到达次序推断所属命令。
 
 从下载起点到首个响应头（含重定向）和首个音频块分别记为 `firstResponseMs`、`firstByteMs`。`transferMs` 从首个到最后一个非空音频块，`idleMs` 从最近进展到结束，含文件收尾。未观测到的阶段省略。超时附 `timeoutReason=stall|total`，下载错误仍用 `details:{stage:'download'}`。按播放实例和命令版本核对 `playback-stage.resolve`（前台取链等待）、`host-command.load`（本机打开含 IPC）及 `started.durationMs`（Core 开始解析到收到起播事件）。这些区间可重叠，不能相加推算用户听到声音的时间。时限见第 6 节，验证见 [R5](spikes/R5-media-handoff.md)。
 
@@ -220,7 +222,7 @@ U24 为 filtered 状态投影的 `playbackPool` 可选增加 `tracks`：最多 1
 
 | 方法/事件 | 字段与要求 |
 |---|---|
-| `load` | `{resource, playInstanceId, startPositionMs, version, signal, volume?, muted?, autoplay?, usePreload?}`，媒体就绪返回实际 `{positionMs, playing, preloaded}`。可选音量与静音在起播前应用 |
+| `load` | `{resource, mediaId?, playInstanceId, startPositionMs, version, signal, volume?, muted?, autoplay?, usePreload?}`，媒体就绪返回实际 `{positionMs, playing, preloaded}`。可选音量与静音在起播前应用 |
 | `play/pause/stop/setMuted` | 携带版本，拒绝旧命令；暂停/停止可取消 pending open |
 | `setVolume` | `{volume,muted}`，原子更新原生输出。使用独立输出状态，不携带或递增播放版本，保持加载／跳转／暂停。宿主快照含实际 `volume` |
 | `seek` | `{playInstanceId,positionMs,version,signal}`；需 hello 的 `seekInPlace:true`（旧 `seek` 仅表示加载起点能力），返回宿主实际 `{positionMs}`；不重新 Open／Play、不改变暂停或静音 |
@@ -229,7 +231,7 @@ U24 为 filtered 状态投影的 `playbackPool` 可选增加 `tracks`：最多 1
 | `positioned` | PlaybackService 确认定位或暂停快照后向 Core 发出的位置更新，可向后；不累计有效时间，不登记播放开始 |
 | `ended/error` | 当前实例/版本，结束带最终位置，错误保留分类 |
 
-下载准备期间采用最新输出状态，预加载交换将保存的音量应用到新播放器，恢复／重新加载沿用 Core 设置。非自动起播宿主在 load 完成后重新读取当前声音开关，再发送 setMuted，加载期间的静音／恢复优先于加载开始时的值。WPF 与 AVFoundation 的显式诊断 `volume` 参数或 `FISHFM_PLAYBACK_VOLUME` 保留覆盖优先级。协议继续使用 v1，增加 `setVolume` 命令及可选 `load.volume` 字段。
+正在播放或准备歌曲时，单独切换声音开关、静听、日常和专注模式保留在途下载与原截止时间。准备期间通过音量同步路径更新静音状态，预加载交换将最新音量应用到新播放器。旧静音命令的迟到失败不能覆盖更新的输出操作。`off` 仍关闭两开关并暂停。非自动起播宿主在 load 完成后重新读取当前声音开关，再发送 setMuted。WPF 与 AVFoundation 的显式诊断 `volume` 参数或 `FISHFM_PLAYBACK_VOLUME` 保留覆盖优先级。协议继续使用 v1。
 
 macOS 的备用 AVPlayer 保持静音，只有同一临时文件已就绪且请求命中时才交换。每 200 ms 采样当前播放器的媒体时间，停滞时独立计时。日常推进只发 started／progress，连接时的 state 快照重置有效时长基准，不能随进度重复发送。
 

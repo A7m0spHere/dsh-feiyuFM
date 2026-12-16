@@ -378,6 +378,9 @@ export class MusicCore {
       const mediaId = this.resourceCache.get(key)?.mediaId;
       const ready = this.playback.isPreloaded?.(resource, mediaId) ?? this.preloadedTrackKey === key;
       if (this.playback.supportsPreload?.() === true && !ready && this._isCurrent(version, controller.signal)) {
+        // Starting a replacement retires the previous standby immediately.
+        // Until it opens only prefetchAbort identifies the pending target.
+        this.preloadedTrackKey = null;
         controller.mediaId = mediaId;
         const loaded = await this.playback.preload({ resource, mediaId, playInstanceId: randomUUID(), version, signal: controller.signal });
         // Cancellation belongs to the service token. An old completion must
@@ -493,7 +496,7 @@ export class MusicCore {
       // Classify the failure without leaking the media URL: host open progress
       // and the resource age separate a stalled CDN from an expired handle.
       const expiry = this.resourceExpiries.get(failed?.playInstanceId);
-      this.onLog({ type: 'playback-error', code: error.code ?? 'internal', playInstanceId: failed?.playInstanceId,
+      this.onLog({ type: 'playback-error', code: error.code ?? 'internal', version, playInstanceId: failed?.playInstanceId,
         ...(Number.isFinite(error.downloadProgress) ? { downloadProgress: error.downloadProgress } : {}),
         ...(Number.isFinite(error.bufferingProgress) ? { bufferingProgress: error.bufferingProgress } : {}),
         ...(Number.isFinite(error.openElapsedMs) ? { openElapsedMs: error.openElapsedMs } : {}),
@@ -605,10 +608,14 @@ export class MusicCore {
 
   _control(method, args, stopOnError = false) {
     const version = args.version;
+    if (method === 'setMuted') this.lastMuteCommand = args;
     this._launch(async () => {
       try {
         await this.playback[method](args);
       } catch (error) {
+        // Sound-only commands share a transport version. An older failure
+        // must not stop playback after a newer mute or volume change.
+        if (method === 'setMuted' && this.lastMuteCommand !== args) return;
         if (stopOnError && version === this.state.commandVersion) {
           try { await this.playback.stop({ version }); } catch { /* Keep the original error. */ }
         }
@@ -618,6 +625,7 @@ export class MusicCore {
   }
 
   _syncVolume() {
+    this.lastMuteCommand = null;
     const revision = ++this.volumeRevision;
     this.state.volumeError = null;
     const task = Promise.resolve().then(() => {
@@ -768,11 +776,16 @@ export class MusicCore {
     this.abortController = controller;
     const stage = async (phase, work) => {
       const started = performance.now();
+      let status = 'ok';
       try { return await work(); }
+      catch (error) {
+        status = controller.signal.aborted || error?.code === 'cancelled' ? 'cancelled' : 'error';
+        throw error;
+      }
       // Diagnostics must never replace the failure being reported: a throwing
       // logger would otherwise turn a named playback error into "internal".
       finally {
-        try { this.onLog({ type: 'playback-stage', phase, playInstanceId: current.playInstanceId, durationMs: Math.round(performance.now() - started) }); }
+        try { this.onLog({ type: 'playback-stage', phase, status, version, playInstanceId: current.playInstanceId, durationMs: Math.round(performance.now() - started) }); }
         catch { /* A logger fault is not a playback fault. */ }
       }
     };
@@ -921,9 +934,12 @@ export class MusicCore {
       case 'setHumanPlayback':
         this.state.settings.humanPlayback = command.value;
         if (this.state.current && !this.state.paused && this.state.status === 'resolving') {
-          this._restartCurrent();
+          this._syncVolume();
         } else {
-          if (this.state.current && !this.state.paused) this._invalidate();
+          // A sound toggle must not cancel the next download while a track
+          // is playing. Retain the existing seek/selection supersession.
+          if (this.state.current && !this.state.paused &&
+              (this.state.seekPending || this.state.status !== 'playing')) this._invalidate();
           this._control('setMuted', { muted: !command.value, version: this.state.commandVersion }, !command.value);
         }
         break;
@@ -946,26 +962,20 @@ export class MusicCore {
           this._control('setMuted', { muted: true, version: this.state.commandVersion }, true);
         } else {
           const wasPlaying = this.state.current && !this.state.paused && this.state.status === 'playing';
+          const preparing = this.state.current && !this.state.paused && this.state.status === 'resolving';
+          const audible = command.value !== 'silent';
+          const outputChanged = this.state.settings.humanPlayback !== audible;
           this.state.settings.listening = true;
-          if (command.value === 'silent') {
-            this.state.settings.humanPlayback = false;
-          } else {
-            this.state.settings.strategy = command.value;
-            // 日常/专注承诺保留声音：从静音状态切回来必须恢复输出，
-            // 否则按钮看起来没有生效，声音也回不来。
-            if (!this.state.settings.humanPlayback) {
-              this.state.settings.humanPlayback = true;
-              if (wasPlaying) {
-                this._invalidate();
-                this._control('setMuted', { muted: false, version: this.state.commandVersion }, true);
-              }
-            }
-          }
+          this.state.settings.humanPlayback = audible;
+          if (audible) this.state.settings.strategy = command.value;
           this.state.paused = false;
-          if (this.state.current && !wasPlaying) this._restartCurrent();
-          else if (wasPlaying && command.value === 'silent') {
-            this._invalidate();
-            this._control('setMuted', { muted: true, version: this.state.commandVersion }, true);
+          if (preparing) {
+            // Keep the selected instance, transfer and original deadline.
+            if (outputChanged) this._syncVolume();
+          } else if (this.state.current && !wasPlaying) this._restartCurrent();
+          else if (wasPlaying && (outputChanged || !audible)) {
+            if (this.state.seekPending) this._invalidate();
+            this._control('setMuted', { muted: !audible, version: this.state.commandVersion }, true);
           }
         }
         break;

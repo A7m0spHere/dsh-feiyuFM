@@ -5,7 +5,7 @@ import { extname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { MusicError } from '../contracts.mjs';
 import { createNetworkClient } from '../network.mjs';
-import { isMediaTraceId } from '../runtime/evidence.mjs';
+import { isMediaTraceId, isPlaybackVersion } from '../runtime/evidence.mjs';
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const EXTENSIONS = new Set(['.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.wma', '.mp4']);
@@ -20,11 +20,12 @@ export class MediaDownloads {
     this.closed = false;
   }
 
-  async stage(handle, { signal, timeoutMs = 25000, stallTimeoutMs = timeoutMs, traceId, playInstanceId, background = false } = {}) {
+  async stage(handle, { signal, timeoutMs = 25000, stallTimeoutMs = timeoutMs, traceId, playInstanceId, version, background = false } = {}) {
     if (this.closed || signal?.aborted) throw new MusicError('cancelled', 'Media staging was cancelled', { details: { stage: 'download' } });
     const entry = { controller: new AbortController(), created: false, completed: false, released: false,
       traceId: isMediaTraceId(traceId) ? traceId : randomUUID(), background: background === true,
       playInstanceId: isMediaTraceId(playInstanceId) ? playInstanceId : null,
+      version: isPlaybackVersion(version) ? version : null,
       started: performance.now(), progressMs: 0, receivedBytes: 0, protocol: null, httpStatus: null, declaredBytes: null };
     this.entries.add(entry);
     const abort = () => entry.controller.abort();
@@ -68,6 +69,7 @@ export class MediaDownloads {
       const durationMs = Math.round(performance.now() - entry.started);
       this.onLog({ type: 'media-download', phase, traceId: entry.traceId, background: entry.background,
         ...(entry.playInstanceId ? { playInstanceId: entry.playInstanceId } : {}),
+        ...(entry.version !== null ? { version: entry.version } : {}),
         ...(entry.protocol ? { protocol: entry.protocol } : {}),
         ...(entry.httpStatus !== null ? { httpStatus: entry.httpStatus } : {}),
         ...(entry.declaredBytes !== null ? { declaredBytes: entry.declaredBytes } : {}),

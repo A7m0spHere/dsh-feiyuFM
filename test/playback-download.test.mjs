@@ -174,21 +174,23 @@ test('media traces follow redirects and never copy untrusted caller IDs to the l
   const media = new MediaDownloads({ onLog: entry => logs.push(entry) });
   t.after(() => media.close());
   const traceId = randomUUID(), playInstanceId = randomUUID();
-  const item = await media.stage(`${s.origin}/redirect`, { traceId, playInstanceId, background: true });
+  const item = await media.stage(`${s.origin}/redirect`, { traceId, playInstanceId, background: true, version: 0 });
   await item.release();
   assert.deepEqual(logs.map(e => e.httpStatus), [302, 200, 200]);
   for (const event of logs) {
     assert.equal(event.traceId, traceId);
     assert.equal(event.playInstanceId, playInstanceId);
+    assert.equal(event.version, 0);
     assert.equal(event.background, true);
     assert.equal(event.firstResponseMs, logs[0].firstResponseMs);
   }
   logs.length = 0;
   await assert.rejects(media.stage(`${s.origin}/auth`, {
-    traceId: 'private-token', playInstanceId: 'preload:netease:123', background: 'private',
+    traceId: 'private-token', playInstanceId: 'preload:netease:123', background: 'private', version: 'private',
   }), { code: 'media_download_failed' });
   assert.match(logs[0].traceId, /^[0-9a-f-]{36}$/);
   assert.equal(logs[0].playInstanceId, undefined);
+  assert.equal(logs[0].version, undefined);
   assert.equal(logs[0].background, false);
   assert.doesNotMatch(JSON.stringify(logs), /private|netease/);
 });
@@ -217,18 +219,20 @@ test('download failure and cancellation keep safe stages even when diagnostics t
   assert.equal(media.entries.size, 0);
 });
 
-test('interleaved downloads retain distinct trace IDs through completion and cancellation', async t => {
+test('interleaved downloads for one instance keep their original versions when the old one finishes last', async t => {
   const s = await serverFor(t), logs = [];
   const media = new MediaDownloads({ onLog: entry => logs.push(entry) });
   t.after(() => media.close());
-  const controller = new AbortController();
-  const pending = media.stage(`${s.origin}/stall`, { timeoutMs: 4000, signal: controller.signal });
+  const controller = new AbortController(), playInstanceId = randomUUID();
+  const pending = media.stage(`${s.origin}/stall`, { playInstanceId, version: 3, timeoutMs: 4000, signal: controller.signal });
   const cancelled = assert.rejects(pending, { code: 'cancelled' });
   await until(() => logs.some(entry => entry.phase === 'headers'));
-  const completed = await media.stage(`${s.origin}/ok.mp3`, { timeoutMs: 4000 });
+  const completed = await media.stage(`${s.origin}/ok.mp3`, { playInstanceId, version: 4, timeoutMs: 4000 });
   await completed.release();
   controller.abort(); await cancelled;
   assert.deepEqual(logs.map(entry => entry.phase), ['headers', 'headers', 'complete', 'cancelled']);
+  assert.ok(logs.every(entry => entry.playInstanceId === playInstanceId));
+  assert.deepEqual(logs.map(entry => entry.version), [3, 4, 4, 3]);
   const [first, second, complete, cancellation] = logs;
   assert.match(first.traceId, /^[0-9a-f-]{36}$/);
   assert.match(second.traceId, /^[0-9a-f-]{36}$/);
@@ -251,7 +255,8 @@ function serviceFor(t, mediaDownloads = new MediaDownloads()) {
 }
 
 test('Playback retains local leases through preload swaps and cleans them on replacement/stop', async t => {
-  const s = await serverFor(t), h = serviceFor(t);
+  const s = await serverFor(t), downloads = [];
+  const h = serviceFor(t, new MediaDownloads({ onLog: entry => downloads.push(entry) }));
   const a = { handle: `${s.origin}/a.mp3` }, b = { handle: `${s.origin}/b.mp3` };
   await h.service.load({ resource: a, playInstanceId: 'a', version: 1 });
   const old = h.calls.find(c => c.type === 'load').resource;
@@ -262,6 +267,12 @@ test('Playback retains local leases through preload swaps and cleans them on rep
   assert.equal(h.calls.filter(c => c.type === 'load').at(-1).resource, standby);
   assert.equal(h.calls.filter(c => c.type === 'load').at(-1).usePreload, true);
   assert.equal(s.requests.length, 2, 'consuming a ready standby must not download again');
+  const [foreground, background] = downloads.filter(e => e.phase === 'complete');
+  const handoff = h.logs.find(e => e.type === 'media-handoff');
+  assert.equal(foreground.version, 1);
+  assert.equal(background.version, 1);
+  assert.equal(handoff.traceId, background.traceId);
+  assert.equal(handoff.version, 2);
   await absent(old); await access(standby);
   await h.service.stop({ version: 3 }); await absent(standby);
   assert.equal(JSON.stringify(h.logs).includes('http://'), false);

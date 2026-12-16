@@ -4,6 +4,7 @@
 // let late or stale host answers overwrite a newer user command.
 import { randomUUID } from 'node:crypto';
 import { MusicError } from '../contracts.mjs';
+import { isPlaybackVersion } from '../runtime/evidence.mjs';
 import { playbackError } from './protocol.mjs';
 import { MediaDownloads, isRemoteMedia } from './media-download.mjs';
 
@@ -215,7 +216,7 @@ export class PlaybackService {
           entry.deadline = began + budget;
           entry.traceId = randomUUID();
           entry.download = this.mediaDownloads.stage(resource.handle, {
-            traceId: entry.traceId, background: true,
+            traceId: entry.traceId, version, background: true,
             signal: entry.controller.signal, timeoutMs: budget, stallTimeoutMs: this.openTimeoutMs,
           });
           const media = await entry.download;
@@ -287,7 +288,7 @@ export class PlaybackService {
     if (this._preloadCancellation === cancellation) this._preloadCancellation = null;
   }
 
-  _takePreload(resource, mediaId, playInstanceId, startPositionMs, usePreload) {
+  _takePreload({ resource, mediaId, playInstanceId, version, startPositionMs, usePreload }) {
     const match = this._matchesPreload(resource, mediaId) ? this._preload : null;
     const canTake = match?.ready ? usePreload : match?.download && startPositionMs === 0;
     if (!canTake) {
@@ -304,6 +305,7 @@ export class PlaybackService {
     if (match.traceId) {
       try {
         this.onLog({ type: 'media-handoff', phase: match.ready ? 'ready' : media ? 'opening' : 'downloading',
+          ...(isPlaybackVersion(version) ? { version } : {}),
           playInstanceId, traceId: match.traceId, durationMs: Math.round(performance.now() - match.began) });
       } catch { /* Diagnostics never own the transfer. */ }
     }
@@ -318,7 +320,7 @@ export class PlaybackService {
     if (!resource || typeof resource.handle !== 'string' || !resource.handle) {
       throw playbackError('resource_missing', 'Playback needs a resolved resource handle');
     }
-    const transfer = this._takePreload(resource, mediaId, playInstanceId, startPositionMs, usePreload);
+    const transfer = this._takePreload({ resource, mediaId, playInstanceId, version, startPositionMs, usePreload });
     const pending = transfer?.pending;
     let media = transfer?.media ?? null;
     this._mediaLoad?.abort();
@@ -353,7 +355,7 @@ export class PlaybackService {
         if (!current()) throw new MusicError('cancelled', 'Playback load was superseded');
         const deadline = pending?.deadline ?? performance.now() + this.downloadTimeoutMs;
         media ??= await (pending?.download ?? this.mediaDownloads.stage(resource.handle, {
-          playInstanceId, signal: loadSignal, timeoutMs: this.downloadTimeoutMs, stallTimeoutMs: this.openTimeoutMs,
+          playInstanceId, version, signal: loadSignal, timeoutMs: this.downloadTimeoutMs, stallTimeoutMs: this.openTimeoutMs,
         }));
         remaining = Math.min(this.openTimeoutMs, deadline - performance.now());
         usePreload = false;

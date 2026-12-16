@@ -22,7 +22,7 @@ async function until(check, message) {
 
 // Hold B at an exact byte count. A second GET returns different bytes so a
 // restarted transfer cannot masquerade as a successful swap.
-async function preparingB(t, percent, { opening, downloadTimeoutMs } = {}) {
+async function preparingB(t, percent, { opening, downloadTimeoutMs, replaceReady = false } = {}) {
   const requests = [], loads = [], logs = [], bytes = Buffer.alloc(10000, 'B');
   const cut = bytes.length * percent / 100;
   let pending;
@@ -42,7 +42,7 @@ async function preparingB(t, percent, { opening, downloadTimeoutMs } = {}) {
   for (const track of [a, c]) provider.set(track, origin + '/' + track.title);
   provider.resources.set(trackId(b), { handle: origin + '/B', expiresAt: clock.now() + 90000 });
   const supervisor = {
-    connected: true, generation: 1, hello: { capabilities: { preload: true, reuseSwitch: true, autoplay: true } },
+    connected: true, generation: 1, hello: { capabilities: { preload: true, reuseSwitch: true, autoplay: true, seekInPlace: true } },
     async request(command) {
       if (opening && command.type === 'preload') return opening.promise;
       if (command.type === 'load') loads.push({ ...command, body: await readFile(command.resource) });
@@ -72,7 +72,16 @@ async function preparingB(t, percent, { opening, downloadTimeoutMs } = {}) {
   send('requestTrack', { track: a });
   await core.waitForIdle();
   event('started', loads[0]);
+  if (replaceReady) {
+    core.setQueue([c]);
+    await core._prefetchNext();
+    assert.equal(playback.state().preloadStatus, 'ready');
+  }
   core.setQueue([b]);
+  if (replaceReady) {
+    send('seek', { playInstanceId: loads[0].playInstanceId, positionMs: 3000 });
+    await core.waitForIdle();
+  }
   preparation = core._prefetchNext();
   if (opening) await until(() => playback._preload?.media, 'standby did not start opening');
   else if (percent === 100) await preparation;
@@ -101,13 +110,67 @@ for (const [percent, action] of [[30, 'next'], [80, 'next'], [80, 'ended'], [100
     assert.equal(handoff.phase, percent === 100 ? 'ready' : 'downloading');
     const completed = h.logs.filter(e => e.type === 'media-download' && e.phase === 'complete');
     assert.equal(completed[0].playInstanceId, h.loads[0].playInstanceId);
+    assert.equal(completed[0].version, h.loads[0].version);
     assert.equal(completed[1].traceId, handoff.traceId);
     assert.equal(completed[1].background, true);
+    assert.equal(completed[1].version, h.loads[0].version);
+    assert.equal(handoff.version, h.loads[1].version);
+    const stages = h.logs.filter(e => e.type === 'playback-stage' && e.playInstanceId === handoff.playInstanceId);
+    for (const phase of ['resolve', 'load']) {
+      const stage = stages.find(e => e.phase === phase);
+      assert.equal(stage?.version, h.loads[1].version);
+      assert.equal(stage.status, 'ok');
+    }
     assert.ok(h.logs.find(e => e.type === 'started' && e.playInstanceId === handoff.playInstanceId).durationMs >= 0);
     await access(h.loads[1].resource);
     h.core.resetAccountPlayback();
     await h.core.waitForIdle();
     await assert.rejects(access(h.loads[1].resource), { code: 'ENOENT' });
+  });
+}
+
+test('next claims the replacement download after a seek changes the standby target', async t => {
+  const h = await preparingB(t, 80, { replaceReady: true });
+  h.send('next');
+  h.finish();
+  await Promise.all([h.preparation, h.core.waitForIdle()]);
+  assert.deepEqual(h.requests, ['/A', '/C', '/B']);
+  assert.deepEqual(h.loads[1].body, h.bytes);
+  assert.ok(h.logs.some(e => e.type === 'media-handoff' && e.playInstanceId === h.loads[1].playInstanceId));
+});
+
+for (const [action, value] of [['setHumanPlayback', false], ['setMode', 'silent']]) {
+  test(`${action} before next keeps the background response alive`, async t => {
+    const h = await preparingB(t, 80);
+    h.send(action, { value });
+    await h.core.waitForIdle();
+    assert.equal(h.playback.muted, true);
+    h.send('next');
+    h.finish();
+    await Promise.all([h.preparation, h.core.waitForIdle()]);
+    assert.deepEqual(h.requests, ['/A', '/B']);
+    assert.deepEqual(h.loads[1].body, h.bytes);
+    assert.equal(h.loads[1].muted, true);
+  });
+}
+
+for (const [action, value, muted] of [['setHumanPlayback', false, true], ['setMode', 'silent', true], ['setMode', 'normal', false]]) {
+  test(`${action}(${value}) updates output without restarting a claimed download`, async t => {
+    const h = await preparingB(t, 80);
+    if (!muted) h.send('setVolume', { value: 0 });
+    const selected = h.send('next');
+    await until(() => h.logs.some(e => e.type === 'media-handoff' && e.phase === 'downloading'), 'B was not claimed');
+    assert.equal(h.playback.muted, !muted);
+    h.send(action, { value });
+    h.finish();
+    await Promise.all([h.preparation, h.core.waitForIdle()]);
+    assert.deepEqual(h.requests, ['/A', '/B']);
+    assert.equal(h.loads.length, 2);
+    assert.equal(h.loads[1].playInstanceId, selected.current.playInstanceId);
+    assert.equal(h.loads[1].version, selected.commandVersion);
+    assert.equal(h.loads[1].muted, muted);
+    h.event('started', h.loads[1]);
+    assert.equal(h.core.snapshot().status, 'playing');
   });
 }
 
@@ -168,9 +231,13 @@ test('foreground stop failure relinquishes the in-flight response without openin
     if (command.type === 'stop') throw new Error('stop failed');
     return request(command);
   };
-  h.send('next');
+  const selected = h.send('next');
   await Promise.all([h.preparation, h.core.waitForIdle()]);
   await until(() => h.pending.destroyed, 'failed stop left B downloading');
+  const failed = h.logs.find(e => e.type === 'playback-error');
+  assert.equal(failed.version, selected.commandVersion);
+  assert.ok(h.logs.some(e => e.type === 'playback-stage' && e.phase === 'load'
+    && e.version === failed.version && e.status === 'error'));
   assert.equal(h.loads.length, 1);
   assert.equal(h.media.entries.size, 1, 'only the original host file may remain');
 });
@@ -190,6 +257,10 @@ for (const action of ['pause', 'next', 'resetAccountPlayback']) {
     h.event('started', { playInstanceId: selected.current.playInstanceId, version: selected.commandVersion });
     assert.deepEqual(h.requests, action === 'next' ? ['/A', '/B', '/C'] : ['/A', '/B']);
     assert.equal(h.loads.some(load => load.playInstanceId === selected.current.playInstanceId), false);
+    const cancelled = h.logs.find(e => e.type === 'playback-stage' && e.phase === 'load'
+      && e.playInstanceId === selected.current.playInstanceId);
+    assert.equal(cancelled.version, selected.commandVersion);
+    assert.equal(cancelled.status, 'cancelled');
     assert.equal(h.core.snapshot().current?.track.title, action === 'next' ? 'C' : action === 'pause' ? 'B' : undefined);
     assert.equal(h.core.snapshot().paused, action !== 'next');
     assert.equal(h.media.entries.size, action === 'next' ? 1 : 0);
