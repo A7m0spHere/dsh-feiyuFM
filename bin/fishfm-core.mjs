@@ -37,6 +37,7 @@ if (!['environment', 'queue'].includes(selectionMode)) throw new Error('--select
 const evidence = createRuntimeEvidence({
   directory: dbPath === ':memory:' ? null : join(dirname(resolve(dbPath)), 'runtime'),
   mode: playbackMode === 'real' && providerMode === 'real' ? 'real' : 'synthetic',
+  metadata: { playbackPipeline: 'media-handoff-v1' },
   // The report cannot carry its own failures until a later write lands, so the
   // live process is told directly. Codes only: no paths, no secrets.
   onWriteFailure: health => process.stderr.write(`fishfm-core: runtime evidence write failed (code=${health.lastError}, failures=${health.failures})\n`),

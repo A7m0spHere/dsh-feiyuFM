@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { readFile, access } from 'node:fs/promises';
 import { MediaDownloads } from '../src/playback/media-download.mjs';
@@ -130,16 +131,25 @@ test('download diagnostics distinguish headers, completion and timeout without r
   assert.equal(logs[1].declaredBytes, fixture.length);
   assert.equal(logs[1].httpStatus, 200);
   assert.equal(logs[1].protocol, 'http');
-  assert.ok(logs[1].durationMs >= 0);
+  assert.equal(logs[1].background, false);
+  assert.ok(logs[0].firstResponseMs >= 0);
+  assert.equal(logs[0].firstByteMs, undefined);
+  assert.equal(logs[1].firstResponseMs, logs[0].firstResponseMs);
+  assert.ok(logs[1].firstByteMs >= logs[1].firstResponseMs);
+  assert.equal(logs[1].firstByteMs + logs[1].transferMs + logs[1].idleMs, logs[1].durationMs);
+  assert.equal(logs[1].timeoutReason, undefined);
 
   logs.length = 0;
-  await assert.rejects(media.stage(`${s.origin}/stall?token=private-token`, { timeoutMs: 100 }), error => {
+  await assert.rejects(media.stage(`${s.origin}/stall?token=private-token`, { timeoutMs: 1000, stallTimeoutMs: 150 }), error => {
     assert.equal(error.code, 'media_open_timeout');
     assert.deepEqual(error.details, { stage: 'download' });
     return true;
   });
   assert.deepEqual(logs.map(entry => entry.phase), ['headers', 'error']);
   assert.equal(logs[1].code, 'media_open_timeout');
+  assert.equal(logs[1].timeoutReason, 'stall');
+  assert.ok(logs[1].idleMs > 0);
+  assert.equal(logs[1].firstByteMs + logs[1].transferMs + logs[1].idleMs, logs[1].durationMs);
   assert.equal(logs[1].receivedBytes, fixture.length);
   assert.equal(logs[1].httpStatus, 200);
   assert.equal(logs[1].declaredBytes, undefined);
@@ -150,9 +160,37 @@ test('download diagnostics distinguish headers, completion and timeout without r
   await assert.rejects(media.stage(`${s.origin}/headers`, { timeoutMs: 100 }), { code: 'media_open_timeout' });
   assert.equal(logs.length, 1);
   assert.equal(logs[0].phase, 'error');
+  assert.equal(logs[0].timeoutReason, 'total');
+  assert.equal(logs[0].firstResponseMs, undefined);
+  assert.equal(logs[0].firstByteMs, undefined);
+  assert.equal(logs[0].transferMs, undefined);
   assert.equal(logs[0].receivedBytes, 0);
   assert.equal(logs[0].httpStatus, undefined);
   assert.equal(logs[0].declaredBytes, undefined);
+});
+
+test('media traces follow redirects and never copy untrusted caller IDs to the log', async t => {
+  const s = await serverFor(t), logs = [];
+  const media = new MediaDownloads({ onLog: entry => logs.push(entry) });
+  t.after(() => media.close());
+  const traceId = randomUUID(), playInstanceId = randomUUID();
+  const item = await media.stage(`${s.origin}/redirect`, { traceId, playInstanceId, background: true });
+  await item.release();
+  assert.deepEqual(logs.map(e => e.httpStatus), [302, 200, 200]);
+  for (const event of logs) {
+    assert.equal(event.traceId, traceId);
+    assert.equal(event.playInstanceId, playInstanceId);
+    assert.equal(event.background, true);
+    assert.equal(event.firstResponseMs, logs[0].firstResponseMs);
+  }
+  logs.length = 0;
+  await assert.rejects(media.stage(`${s.origin}/auth`, {
+    traceId: 'private-token', playInstanceId: 'preload:netease:123', background: 'private',
+  }), { code: 'media_download_failed' });
+  assert.match(logs[0].traceId, /^[0-9a-f-]{36}$/);
+  assert.equal(logs[0].playInstanceId, undefined);
+  assert.equal(logs[0].background, false);
+  assert.doesNotMatch(JSON.stringify(logs), /private|netease/);
 });
 
 test('download failure and cancellation keep safe stages even when diagnostics throw', async t => {
@@ -175,6 +213,7 @@ test('download failure and cancellation keep safe stages even when diagnostics t
   controller.abort(); await cancelled;
   assert.equal(logs.at(-1).phase, 'cancelled');
   assert.equal(logs.at(-1).code, 'cancelled');
+  assert.equal(logs.at(-1).timeoutReason, undefined);
   assert.equal(media.entries.size, 0);
 });
 

@@ -21,7 +21,7 @@
 | 网易云 | [P0-02 扫码探针](P0-02-netease.md)、[P2 平台适配](P2-netease.md)、[U6 授权修复](U6-qr-login-repair.md)、[P3 真实播放](P3-real-loop.md)、[N2 候选来源](N2-netease-discovery.md) |
 | QQ 音乐 | [P4/P5 早期离线适配](P4-P5-platforms.md)、[N8 SDK选型与双账号原型](N8-qq-provider-implementation.md) |
 | 音频宿主 | [P0-04 播放探针](P0-04-playback.md)、[P1 独立进程](P1-playback.md)、[macOS 移植](MACOS_PORT.md)、[N19 早期预热](N19-wpf-audio-warmup.md)、[N20 超时与预热复测](N20-review-fixes.md) |
-| 播放故障与延迟 | [N21 中断恢复](N21-playback-interruption-recovery.md)、[R3 导航与预取](R3-playback-navigation-prefetch.md)、[R4 事件延迟](R4-playback-delivery-and-reliability.md)、[#19 公网媒体暂存](ISSUE-19-wpf-public-media.md) |
+| 播放故障与延迟 | [N21 中断恢复](N21-playback-interruption-recovery.md)、[R3 导航与预取](R3-playback-navigation-prefetch.md)、[R4 事件延迟](R4-playback-delivery-and-reliability.md)、[#19 公网媒体暂存](ISSUE-19-wpf-public-media.md)、[R5 下载接管](R5-media-handoff.md) |
 
 ## 推荐与成长
 

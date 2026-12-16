@@ -201,6 +201,9 @@ export class MusicCore {
   _cancelPrefetch({ keepResourceKey = null } = {}) {
     if (this.prefetchTimer) { clearTimeout(this.prefetchTimer); this.prefetchTimer = null; }
     const preparation = this.prefetchAbort;
+    // Keep the media waiter cancellable until load() takes ownership. A new
+    // resolve (expiry or account change) retires it even for the same track.
+    if (preparation?.mediaId && preparation.trackKey === keepResourceKey) return;
     const entry = preparation && this.resolveInflight.get(preparation.trackKey);
     // Hand the selected track's request to the foreground before cancelling
     // the background waiter. A background signal never owns a shared request.
@@ -259,6 +262,9 @@ export class MusicCore {
   _rememberResource(track, resource) {
     const key = trackId(track);
     this.resourceCache.set(key, {
+      // Local identity for this resolution only. Two accounts can receive
+      // identical handles, and a refreshed URL can have the same spelling.
+      mediaId: randomUUID(),
       handle: resource.handle,
       expiresAt: Number.isSafeInteger(resource.expiresAt) ? resource.expiresAt : null,
       resolvedAt: this.clock.now(),
@@ -282,7 +288,10 @@ export class MusicCore {
     // request even when a cached one still looks fresh.
     if (force) { this.resourceCache.delete(key); this._discardResolve(key); }
     const cached = this.resourceCache.get(key);
-    if (this._resourceFresh(cached)) {
+    const fresh = this._resourceFresh(cached);
+    if (!background && this.prefetchAbort?.mediaId &&
+        (!fresh || this.prefetchAbort.mediaId !== cached.mediaId)) this._cancelPrefetch();
+    if (fresh) {
       this.onLog({ type: 'resource-source', source: 'cache', trackKey: key, version, background, at: this.clock.now(), playInstanceId: background ? null : this.state.current?.playInstanceId });
       return Promise.resolve({ handle: cached.handle, ...(cached.expiresAt ? { expiresAt: cached.expiresAt } : {}) });
     }
@@ -313,8 +322,8 @@ export class MusicCore {
    * Peek at the next autonomous decision without advancing the seeded random
    * stream, so the prefetched track is the one the real command will pick.
    */
-  _peekNextDecision({ history = true, manualFallback = true } = {}) {
-    const cursor = history ? this._activeNavigation() : null;
+  _peekNextDecision() {
+    const cursor = this._activeNavigation();
     if (cursor && cursor.index < cursor.keys.length - 1) {
       return this._historyCandidate(cursor, this.state.current ? trackId(this.state.current.track) : null, 1);
     }
@@ -333,7 +342,7 @@ export class MusicCore {
       // candidates already pre-checked as playable, when the approved pool is
       // exhausted. Prepare the same fallbacks without allowing auto playback to
       // choose them or consuming the selector's random stream.
-      if (decision?.track || !this.selector || !manualFallback) return decision;
+      if (decision?.track || !this.selector) return decision;
       const library = selector.decide({ ...options, libraryFallback: true });
       return library?.track ? library : selector.decide({ ...options, discoveryFallback: true });
     } finally {
@@ -366,9 +375,11 @@ export class MusicCore {
       const resource = await this._resolveResource(track, controller.signal, version, false, { background: true });
       // A host that can hold the next track in a standby player turns the
       // switch into a player swap; the load that the user waits for is gone.
-      const ready = this.playback.isPreloaded?.(resource) ?? this.preloadedTrackKey === key;
+      const mediaId = this.resourceCache.get(key)?.mediaId;
+      const ready = this.playback.isPreloaded?.(resource, mediaId) ?? this.preloadedTrackKey === key;
       if (this.playback.supportsPreload?.() === true && !ready && this._isCurrent(version, controller.signal)) {
-        const loaded = await this.playback.preload({ resource, playInstanceId: 'preload:' + key, version, signal: controller.signal });
+        controller.mediaId = mediaId;
+        const loaded = await this.playback.preload({ resource, mediaId, playInstanceId: randomUUID(), version, signal: controller.signal });
         // Cancellation belongs to the service token. An old completion must
         // never cancel or claim a newer standby stream.
         if (this._isCurrent(version, controller.signal) && loaded?.preloaded !== false) this.preloadedTrackKey = key;
@@ -751,7 +762,8 @@ export class MusicCore {
 
   async _resolveAndPlay(version, { forceResolve = false } = {}) {
     const current = this.state.current;
-    if (!current) return;
+    if (!current || version !== this.state.commandVersion) return;
+    this.startTiming = { version, began: performance.now() };
     const controller = new AbortController();
     this.abortController = controller;
     const stage = async (phase, work) => {
@@ -811,11 +823,12 @@ export class MusicCore {
     // by a pause between them.
     const autoplay = this.playback.supportsAutoplay?.() === true;
     const muted = !this.state.settings.humanPlayback;
-    const standbyReady = this.playback.isPreloaded?.(resource) ?? this.preloadedTrackKey === trackId(current.track);
+    const mediaId = this.resourceCache.get(trackId(current.track))?.mediaId;
+    const standbyReady = this.playback.isPreloaded?.(resource, mediaId) ?? this.preloadedTrackKey === trackId(current.track);
     const usePreload = standbyReady && this.playback.supportsPreload?.() === true;
     this.onLog({ type: 'load-start', version, playInstanceId: current.playInstanceId, at: this.clock.now(), standbyReady, usePreload });
     this.preloadedTrackKey = null;
-    const loaded = await stage('load', () => this.playback.load({ resource, playInstanceId: current.playInstanceId,
+    const loaded = await stage('load', () => this.playback.load({ resource, mediaId, playInstanceId: current.playInstanceId,
       startPositionMs: current.positionMs, version, signal: controller.signal, muted, volume: this.state.settings.volume, autoplay, usePreload }));
     if (!this._isCurrent(version, controller.signal)) return;
     // A platform handle is time limited. Remembering when it expires is what
@@ -1236,7 +1249,10 @@ export class MusicCore {
       // 播放真正开始即证明解析层错误已过时：过期句柄重解析成功后若保留
       // lastError，界面会在音乐正常播放时继续显示「播放未成功」。
       this.state.lastError = null;
-      this.onLog({ type: 'started', version: this.state.commandVersion, playInstanceId: current.playInstanceId, at: this.clock.now() });
+      const timing = this.startTiming;
+      this.startTiming = null;
+      this.onLog({ type: 'started', version: this.state.commandVersion, playInstanceId: current.playInstanceId, at: this.clock.now(),
+        ...(timing?.version === this.state.commandVersion ? { durationMs: Math.round(performance.now() - timing.began) } : {}) });
       this.store.transaction(()=>{recordPlaybackStart(this.store,current,current.startedAt);this._commit();});
       // The next track's URL is fetched while this one plays, so the next
       // command does not wait for the platform.
@@ -1315,15 +1331,18 @@ export class MusicCore {
           return true;
         }
       }
-      const expectedNext = event.type === 'ended' ? this._peekNextDecision({ history: false, manualFallback: false })?.track : null;
-      this._cancelPrefetch({ keepResourceKey: expectedNext ? trackId(expectedNext) : null });
+      if (event.type === 'error') this._cancelPrefetch();
       this._finishCurrent(event.type === 'ended' ? 'ended' : 'error');
       this.state.status = event.type === 'ended' ? 'idle' : 'error';
       if (event.type === 'error') this.state.lastError = { code: event.code ?? 'playback_error', message: event.message ?? 'Playback failed' };
       this.state.current = null;
       if (this.navigation?.playInstanceId === current.playInstanceId) this.navigation.playInstanceId = null;
       this._commit();
-      if (event.type === 'ended') this.selectAutonomously();
+      if (event.type === 'ended') {
+        // Let _select retain only the actual next track. Scoring a second
+        // preview before the history update could cancel the winning download.
+        if (!this.selectAutonomously()) this._cancelPrefetch();
+      }
       else if (current.selectedBy === 'agent' && ['media_unavailable','media_failed','media_open_timeout','media_stalled'].includes(event.code)) {
         const backoffMs = UNAVAILABLE_BACKOFF_MS[event.code] ?? 5 * 60_000;
         this.store.markUnavailable(current.track, event.code, this.clock.now() + backoffMs);

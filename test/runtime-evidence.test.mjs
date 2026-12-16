@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,18 +20,33 @@ test('playback stage timings retain duration without credentials or media URLs',
 test('download evidence retains bounded metadata and only the known protocol names', () => {
   const evidence = createRuntimeEvidence();
   try {
+    const traceId = randomUUID(), playInstanceId = randomUUID();
     evidence.event({ type: 'media-download', phase: 'error', protocol: 'https', httpStatus: 200,
-      receivedBytes: 1024, declaredBytes: 2048, durationMs: 12000, code: 'media_open_timeout',
+      traceId, background: true, receivedBytes: 1024, declaredBytes: 2048, durationMs: 12500, code: 'media_open_timeout',
+      firstResponseMs: 100, firstByteMs: 200, transferMs: 300, idleMs: 12000, timeoutReason: 'stall',
       url: 'https://private.example/?token=secret', path: 'private.mp3', message: 'secret' });
-    const event = evidence.report().events[0];
+    evidence.event({ type: 'media-handoff', phase: 'downloading', traceId, playInstanceId, durationMs: 250 });
+    const [event, handoff] = evidence.report().events;
+    assert.equal(handoff.traceId, event.traceId);
+    assert.equal(handoff.traceId, traceId);
+    assert.equal(handoff.playInstanceId, playInstanceId);
+    assert.equal(event.background, true);
+    assert.equal(event.firstResponseMs, 100);
+    assert.equal(event.firstByteMs, 200);
+    assert.equal(event.transferMs, 300);
+    assert.equal(event.idleMs, 12000);
+    assert.equal(event.timeoutReason, 'stall');
     assert.equal(event.protocol, 'https');
     assert.equal(event.httpStatus, 200);
     assert.equal(event.receivedBytes, 1024);
     assert.equal(event.declaredBytes, 2048);
     assert.equal(JSON.stringify(event).includes('secret'), false);
     assert.equal(JSON.stringify(event).includes('private'), false);
-    evidence.event({ type: 'media-download', protocol: 'private-token' });
-    assert.equal(evidence.report().events[1].protocol, undefined);
+    for (const type of ['media-download', 'media-handoff']) {
+      evidence.event({ type, protocol: 'private-token', traceId: 'private-token', playInstanceId: 'preload:qq:track',
+        trackKey: 'qq:track', timeoutReason: 'secret', firstByteMs: -1, transferMs: Infinity, idleMs: '100' });
+      assert.deepEqual(Object.keys(evidence.report().events.at(-1)).sort(), ['at', 'seq', 'type']);
+    }
   } finally { evidence.close(); }
 });
 test('high frequency progress retains exact counts without evicting the useful playback milestones', () => {

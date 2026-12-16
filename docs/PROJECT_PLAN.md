@@ -1,11 +1,12 @@
 # 肥鱼电台 FeiyuFM — 开发状态与下一步
 
-更新：2026-12-15。本文是源码、发布、日常 Desktop、验收缺口和接续任务的唯一状态入口。产品规则见 [MVP](MVP.md)，接口见 [控制契约](CORE_CONTRACT.md)，操作命令见 [贡献指南](../CONTRIBUTING.md) 和 [脚本索引](../scripts/README.md)。
+更新：2026-12-16。本文是源码、发布、日常 Desktop、验收缺口和接续任务的唯一状态入口。产品规则见 [MVP](MVP.md)，接口见 [控制契约](CORE_CONTRACT.md)，操作命令见 [贡献指南](../CONTRIBUTING.md) 和 [脚本索引](../scripts/README.md)。
 
 ## 当前基线
 
 | 状态面 | 已确认内容与边界 |
 |---|---|
+| 播放性能第一阶段 | 2026-12-16，分支 `perf/phase1-playback`。[R5](spikes/R5-media-handoff.md) 完成预下载接管、下载计时、慢网和提前取链对照。Windows／Node 24.22.1 全量 920 项，917 通过、3 项 macOS 原生测试跳过。214 模块检查、构建、debug smoke 和隔离生命周期 14/14 通过。未发布或替换日常 Desktop。 |
 | 客户端交互 | 2026-12-14（A1+M2）：设置页保留 5 张可拖拽卡片，合并「听歌方式与偏好」，展平「输入与连接」内「音乐平台」双层折叠，移除「固定宽」伪标签，顶部工具栏收敛为单个「全部展开／全部收起」与「布局」菜单（窄屏自动隐藏不生效的自动补齐空白）；首次打开去重纵向位移叠加，切回「正在听」时歌词视口即时对齐当前句。Windows／Node 24.22.1 客户端与运行时证据定向 118/118，211 模块检查、构建和 debug smoke 通过。2026-12-12：进度插值改为局部订阅，切页、歌词、反馈、设置排序和播放按钮动效已调整（客户端、播放状态与歌词定向 119/119）。 |
 | 浏览器预览 | Chrome 158、React 18、模拟 RPC。约 1 秒无请求窗口内，改前主面板、歌单和隐藏悬浮条各渲染 6 次，改后均为 0 次，进度条更新 5 次、歌词换行 1 次。实测浅深色、320–1050px 播放按钮内容边界、连续切页、键盘排序与焦点、全部展开／收起、三档动效与系统减少动态效果、悬浮条开合。仅计组件渲染和界面行为，实际起播延迟、日常 Desktop 手感未测。 |
 | 主线修复 | [#26](https://github.com/A7m0spHere/dsh-feiyuFM/pull/26) 阻止网易云旧会话回包写入新账号，并在“今天停止”拒绝无曲起播时保留暂停。2026-12-12 Core 与网易云定向 47/47。此前 [#25](https://github.com/A7m0spHere/dsh-feiyuFM/pull/25) 保留暂停／跳转时的画像缓存。 |
@@ -16,7 +17,7 @@
 
 ## 接续顺序与所需输入
 
-1. **真实宿主交互与播放。** 确认加载的源码版本，复验暂停、连续切歌、歌词跳转、窄窗口、设置排序和悬浮条。[R4](spikes/R4-playback-delivery-and-reliability.md) 已完成 [R3](spikes/R3-playback-navigation-prefetch.md) 留下的事件传播定位。冷启动仍需分开测平台取链、下载和本机起播，遇停滞查看 `playback-error` 的 `downloadProgress`。另补 [中断恢复](spikes/N21-playback-interruption-recovery.md) 的现场证据。
+1. **真实宿主交互与播放。** 确认加载的源码版本，复验暂停、连续切歌、歌词跳转、窄窗口、设置排序和悬浮条。按 [R5](spikes/R5-media-handoff.md) 在隔离 DSH 上分平台核对取链等待、下载、接管比例和本机起播。下载超时看 `media-download.timeoutReason`，原生打开错误另查 `playback-error`。另补 [中断恢复](spikes/N21-playback-interruption-recovery.md) 的现场证据。
 2. **双平台与真实供给。** 先补 A01 的 QQ 搜索和同平台换号隔离，再测免费账号可播率，以及默认 `filtered` 下的[持续补歌](spikes/N27-continuous-recommendation-supply.md)、[最近 50 次防重复](spikes/N26-hard-repeat-window.md)、按批模型请求和成长归因。沿用 [N24](spikes/N24-dsh-background-acceptance.md) 已完成的隔离对照。[两小时播放反馈](spikes/R2-two-hour-playback-20261030.md) 已收到，不重复计时，该次请求／资源计数为 `unknown`。
 3. **推荐质量。** [#7 基线](research/ISSUE_7_BASELINE_20261101.md) 保留原策略。[单用户盲测](research/ABLATION_V2_20261111.md) 的 30 个配对块、141 首有效歌曲中，FULL 相对 NO_LLM 均差 +0.200，未达预设 +0.30。按 [#10 探索对照](research/EXPLORATION.md) 用同批真实候选比较新发现、命中、多样性和成本。[#11 连续试用](research/TRIAL.md) 按用户安排后置，单独计人数、时长和评价。
 4. **其他条件。** [背景频谱](spikes/U22-ascii-spectrum-backdrop.md) 仍用模拟频段，真实 FFT 先验证原生播放链路。Last.fm 未开工，需用户 key。macOS、干净系统、多显示器／DPI 与跨设备按实际环境补验。下一次发行按[脚本索引](../scripts/README.md) 重打包并验证安装与摘要。

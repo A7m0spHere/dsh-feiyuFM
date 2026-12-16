@@ -61,8 +61,10 @@ const EVIDENCE = [
   {
     id: 'A04', claim: '用户点歌/下一首优先；禁播、暂停不会被自动事件覆盖',
     status: 'offline-passed',
-    files: ['test/core.test.mjs', 'test/selection.test.mjs', 'docs/spikes/T2-selection.md', 'test/faults.test.mjs', 'docs/spikes/N21-playback-interruption-recovery.md', 'test/playability-filter.test.mjs'],
+    files: ['test/core.test.mjs', 'test/selection.test.mjs', 'docs/spikes/T2-selection.md', 'test/faults.test.mjs', 'docs/spikes/N21-playback-interruption-recovery.md', 'test/playability-filter.test.mjs',
+      'test/playback-handoff.test.mjs', 'docs/spikes/R5-media-handoff.md'],
     tests: [
+      { file: 'test/playback-handoff.test.mjs', name: 'pause during the old host stop releases both the old file and the claimed download' },
       { file: 'test/core.test.mjs', name: 'late resolve cannot replace a newer user track or undo pause' },
       { file: 'test/faults.test.mjs', name: 'pause cancels an interruption recovery and a late resolve cannot resume audio' },
       { file: 'test/faults.test.mjs', name: 'a new user track supersedes an interruption recovery' },

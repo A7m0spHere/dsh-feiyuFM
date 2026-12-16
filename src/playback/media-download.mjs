@@ -5,6 +5,7 @@ import { extname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { MusicError } from '../contracts.mjs';
 import { createNetworkClient } from '../network.mjs';
+import { isMediaTraceId } from '../runtime/evidence.mjs';
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const EXTENSIONS = new Set(['.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.wma', '.mp4']);
@@ -19,21 +20,24 @@ export class MediaDownloads {
     this.closed = false;
   }
 
-  async stage(handle, { signal, timeoutMs = 25000, stallTimeoutMs = timeoutMs } = {}) {
+  async stage(handle, { signal, timeoutMs = 25000, stallTimeoutMs = timeoutMs, traceId, playInstanceId, background = false } = {}) {
     if (this.closed || signal?.aborted) throw new MusicError('cancelled', 'Media staging was cancelled', { details: { stage: 'download' } });
     const entry = { controller: new AbortController(), created: false, completed: false, released: false,
-      traceId: randomUUID(), started: performance.now(), receivedBytes: 0, protocol: null, httpStatus: null, declaredBytes: null };
+      traceId: isMediaTraceId(traceId) ? traceId : randomUUID(), background: background === true,
+      playInstanceId: isMediaTraceId(playInstanceId) ? playInstanceId : null,
+      started: performance.now(), progressMs: 0, receivedBytes: 0, protocol: null, httpStatus: null, declaredBytes: null };
     this.entries.add(entry);
-    let expired = false;
     const abort = () => entry.controller.abort();
+    const expire = reason => { entry.timeoutReason ??= reason; abort(); };
     signal?.addEventListener('abort', abort, { once: true });
     const totalMs = Math.max(1, timeoutMs);
     const stallMs = Math.max(1, Math.min(totalMs, stallTimeoutMs ?? totalMs));
-    const timer = setTimeout(() => { expired = true; abort(); }, totalMs);
+    const timer = setTimeout(expire, totalMs, 'total');
     let stallTimer = null;
     const touch = () => {
       if (stallTimer) clearTimeout(stallTimer);
-      stallTimer = setTimeout(() => { expired = true; abort(); }, stallMs);
+      stallTimer = setTimeout(expire, stallMs, 'stall');
+      entry.progressMs = Math.round(performance.now() - entry.started);
     };
     touch();
     entry.done = this._download(entry, handle, touch).then(() => {
@@ -44,10 +48,10 @@ export class MediaDownloads {
         this._log(entry, 'cancelled', 'cancelled');
         throw new MusicError('cancelled', 'Media staging was cancelled', { details: { stage: 'download' } });
       }
-      const code = expired ? 'media_open_timeout' : 'media_download_failed';
+      const code = entry.timeoutReason ? 'media_open_timeout' : 'media_download_failed';
       this._log(entry, 'error', code);
       throw new MusicError(code,
-        expired ? 'Media preparation timed out' : 'Anonymous media download failed', { retryable: true, details: { stage: 'download' } });
+        entry.timeoutReason ? 'Media preparation timed out' : 'Anonymous media download failed', { retryable: true, details: { stage: 'download' } });
     }).finally(async () => {
       clearTimeout(timer); if (stallTimer) clearTimeout(stallTimer); signal?.removeEventListener('abort', abort);
       entry.completed = true;
@@ -61,11 +65,17 @@ export class MediaDownloads {
     // Only fixed phases and bounded metadata leave Playback. Diagnostics cannot
     // make a completed download fail or prevent cancellation and file cleanup.
     try {
-      this.onLog({ type: 'media-download', phase, traceId: entry.traceId,
+      const durationMs = Math.round(performance.now() - entry.started);
+      this.onLog({ type: 'media-download', phase, traceId: entry.traceId, background: entry.background,
+        ...(entry.playInstanceId ? { playInstanceId: entry.playInstanceId } : {}),
         ...(entry.protocol ? { protocol: entry.protocol } : {}),
         ...(entry.httpStatus !== null ? { httpStatus: entry.httpStatus } : {}),
         ...(entry.declaredBytes !== null ? { declaredBytes: entry.declaredBytes } : {}),
-        receivedBytes: entry.receivedBytes, durationMs: Math.round(performance.now() - entry.started),
+        receivedBytes: entry.receivedBytes, durationMs,
+        ...(entry.firstResponseMs !== undefined ? { firstResponseMs: entry.firstResponseMs } : {}),
+        ...(entry.firstByteMs !== undefined ? { firstByteMs: entry.firstByteMs, transferMs: entry.progressMs - entry.firstByteMs } : {}),
+        ...(phase !== 'headers' ? { idleMs: durationMs - entry.progressMs } : {}),
+        ...(code === 'media_open_timeout' ? { timeoutReason: entry.timeoutReason } : {}),
         ...(code ? { code } : {}),
       });
     } catch { /* evidence collection is advisory */ }
@@ -88,6 +98,7 @@ export class MediaDownloads {
       let file;
       try {
         touch();
+        entry.firstResponseMs ??= entry.progressMs; // Includes an initial redirect.
         entry.httpStatus = Number.isInteger(response.statusCode) && response.statusCode >= 100 && response.statusCode <= 599 ? response.statusCode : null;
         const header = response.headers['content-length'];
         const declared = header === undefined ? null : Number(header);
@@ -110,7 +121,10 @@ export class MediaDownloads {
         file = await open(entry.path, 'wx', 0o600); entry.created = true;
         for await (const chunk of response) {
           signal.throwIfAborted();
-          if (chunk.length > 0) touch();
+          if (chunk.length > 0) {
+            touch();
+            entry.firstByteMs ??= entry.progressMs;
+          }
           entry.receivedBytes += chunk.length;
           if (entry.receivedBytes > MAX_BYTES) throw new Error('size-limit');
           await file.writeFile(chunk);

@@ -2,6 +2,7 @@
 // Core keeps deciding what to play; this module only turns host facts into the
 // started/progress/ended/error events Core already understands, and refuses to
 // let late or stale host answers overwrite a newer user command.
+import { randomUUID } from 'node:crypto';
 import { MusicError } from '../contracts.mjs';
 import { playbackError } from './protocol.mjs';
 import { MediaDownloads, isRemoteMedia } from './media-download.mjs';
@@ -179,7 +180,7 @@ export class PlaybackService {
    * Opens the next track in the standby player. Advisory: a failure only means
    * the real load opens normally.
    */
-  async preload({ resource, playInstanceId, version, signal, timeoutMs = this.downloadTimeoutMs + this.commandTimeoutMs }) {
+  async preload({ resource, mediaId, playInstanceId, version, signal, timeoutMs = this.downloadTimeoutMs + this.commandTimeoutMs }) {
     if (this.closing) throw playbackError('playback_closed', 'Playback service is closing');
     if (!resource || typeof resource.handle !== 'string' || !resource.handle) {
       throw playbackError('resource_missing', 'Preload needs a resolved resource handle');
@@ -189,11 +190,11 @@ export class PlaybackService {
       throw playbackError('stale_version', 'Ignored a preload for an older command version');
     }
     const previous = this._preload;
-    if (previous?.handle === resource.handle && (!previous.ready || previous.generation === this.supervisor.generation)) {
+    if (this._matchesPreload(resource, mediaId)) {
       return raceAbort(previous.promise, signal);
     }
     if (previous) void this.cancelPreload();
-    const entry = { handle: resource.handle, ready: false, controller: new AbortController(), generation: this.supervisor.generation };
+    const entry = { handle: resource.handle, mediaId, ready: false, controller: new AbortController(), generation: this.supervisor.generation };
     this._preload = entry;
     const onAbort = () => { if (this._preload === entry) void this.cancelPreload(); };
     signal?.addEventListener('abort', onAbort, { once: true });
@@ -210,9 +211,18 @@ export class PlaybackService {
         const remote = this.mediaDownloads && isRemoteMedia(resource.handle);
         const budget = Math.min(remote ? this.downloadTimeoutMs : this.openTimeoutMs, timeoutMs);
         if (remote) {
-          entry.media = await this.mediaDownloads.stage(resource.handle, {
+          entry.began = began;
+          entry.deadline = began + budget;
+          entry.traceId = randomUUID();
+          entry.download = this.mediaDownloads.stage(resource.handle, {
+            traceId: entry.traceId, background: true,
             signal: entry.controller.signal, timeoutMs: budget, stallTimeoutMs: this.openTimeoutMs,
           });
+          const media = await entry.download;
+          // A claimed download has exactly one owner, including on failure or
+          // cancellation. Never open or release it from the standby path.
+          if (entry.claimed) return { preloaded: false };
+          entry.media = media;
         }
         if (this._preload !== entry || entry.controller.signal.aborted) throw new MusicError('cancelled', 'Preload was superseded');
         const elapsed = performance.now() - began;
@@ -220,14 +230,19 @@ export class PlaybackService {
         if (remaining <= 0) throw playbackError('media_open_timeout', 'Media preparation timed out');
         const answer = await raceAbort(this._send('preload', {
           resource: entry.media?.handle ?? resource.handle, playInstanceId, version, openTimeoutMs: Math.ceil(remaining),
-        }, { timeoutMs: Math.min(timeoutMs - elapsed, remaining + this.commandTimeoutMs) }), entry.controller.signal);
+        }, {
+          timeoutMs: Math.min(timeoutMs - elapsed, remaining + this.commandTimeoutMs),
+          // A transferred open can still have an outstanding pipe request.
+          // Its missing acknowledgement must not disconnect foreground audio.
+          invalidateOnTimeout: false, traceId: entry.traceId,
+        }), entry.controller.signal);
         if (this._preload !== entry || entry.controller.signal.aborted) {
           throw new MusicError('cancelled', 'Preload was superseded');
         }
         entry.generation = this.supervisor.generation;
         entry.ready = answer.preloaded === true;
         if (!entry.ready) this._preload = null;
-        this.onLog({ type: 'preload-ready', at: Date.now(), playInstanceId, version, ready: entry.ready });
+        this.onLog({ type: 'preload-ready', at: Date.now(), playInstanceId, version, ready: entry.ready, traceId: entry.traceId });
         return answer;
       } catch (error) {
         if (this._preload === entry) this._preload = null;
@@ -241,11 +256,14 @@ export class PlaybackService {
     return entry.promise;
   }
 
-  /** Exact resource identity matters: refreshed URLs cannot reuse stale media. */
-  isPreloaded(resource) {
+  _matchesPreload(resource, mediaId) {
     const entry = this._preload;
-    return Boolean(entry?.ready && entry.handle === resource?.handle
+    return Boolean(entry && entry.handle === resource?.handle && entry.mediaId === mediaId
       && entry.generation === this.supervisor.generation && this.supervisor.connected !== false);
+  }
+
+  isPreloaded(resource, mediaId) {
+    return Boolean(this._preload?.ready && this._matchesPreload(resource, mediaId));
   }
 
   _forgetPreload() {
@@ -269,7 +287,30 @@ export class PlaybackService {
     if (this._preloadCancellation === cancellation) this._preloadCancellation = null;
   }
 
-  async load({ resource, playInstanceId, startPositionMs = 0, version, signal, muted = null, volume = null, autoplay = false, usePreload = false }) {
+  _takePreload(resource, mediaId, playInstanceId, startPositionMs, usePreload) {
+    const match = this._matchesPreload(resource, mediaId) ? this._preload : null;
+    const canTake = match?.ready ? usePreload : match?.download && startPositionMs === 0;
+    if (!canTake) {
+      this._forgetPreload();
+      return null;
+    }
+    const media = match.media;
+    match.claimed = true;
+    match.media = null;
+    // Detach before aborting the old standby open. While downloading the
+    // original controller must stay alive and follow the foreground signal.
+    this._preload = null;
+    if (media) match.controller.abort();
+    if (match.traceId) {
+      try {
+        this.onLog({ type: 'media-handoff', phase: match.ready ? 'ready' : media ? 'opening' : 'downloading',
+          playInstanceId, traceId: match.traceId, durationMs: Math.round(performance.now() - match.began) });
+      } catch { /* Diagnostics never own the transfer. */ }
+    }
+    return { media, ready: match.ready, pending: match.ready ? null : match };
+  }
+
+  async load({ resource, mediaId, playInstanceId, startPositionMs = 0, version, signal, muted = null, volume = null, autoplay = false, usePreload = false }) {
     if (this.closing) throw playbackError('playback_closed', 'Playback service is closing');
     if (!this._acceptVersion(version)) {
       throw playbackError('stale_version', 'Ignored a load for an older command version');
@@ -277,10 +318,9 @@ export class PlaybackService {
     if (!resource || typeof resource.handle !== 'string' || !resource.handle) {
       throw playbackError('resource_missing', 'Playback needs a resolved resource handle');
     }
-    const standby = usePreload && this.isPreloaded(resource) ? this._preload : null;
-    let media = standby?.media ?? null;
-    if (media) standby.media = null; // Transfer the lease before invalidating standby state.
-    this._forgetPreload();
+    const transfer = this._takePreload(resource, mediaId, playInstanceId, startPositionMs, usePreload);
+    const pending = transfer?.pending;
+    let media = transfer?.media ?? null;
     this._mediaLoad?.abort();
     const controller = this.mediaDownloads ? new AbortController() : null;
     this._mediaLoad = controller;
@@ -288,24 +328,34 @@ export class PlaybackService {
     if (volume !== null) this.volume = volume;
     const outputRevision = this.outputRevision;
     const loadSignal = controller ? (signal ? AbortSignal.any([signal, controller.signal]) : controller.signal) : signal;
+    const cancelTransfer = () => pending.controller.abort();
+    if (pending && !media) {
+      if (loadSignal.aborted) cancelTransfer();
+      else loadSignal.addEventListener('abort', cancelTransfer, { once: true });
+    }
     const current = () => !loadSignal?.aborted && !this.closing
       && (!Number.isFinite(version) || version >= this.acceptedVersion) && (!controller || this._mediaLoad === controller);
     const startMs = Number.isFinite(startPositionMs) && startPositionMs > 0 ? Math.round(startPositionMs) : 0;
     let committed = false;
     try {
       let remaining = this.openTimeoutMs;
-      if (this.mediaDownloads && isRemoteMedia(resource.handle) && !media) {
+      if (this.mediaDownloads && isRemoteMedia(resource.handle) && !transfer?.ready) {
         // Stop the old source before asynchronous preparation; controls remain independent.
+        const previous = this._mediaActive;
+        const previousPlayer = this.active;
         await this._send('stop', { version });
-        if (!current()) throw new MusicError('cancelled', 'Playback load was superseded');
-        await this._mediaActive?.release(); this._mediaActive = null;
+        if (this.active === previousPlayer) this.active = null;
+        if (previous && this._mediaActive === previous) {
+          this._mediaActive = null;
+          await previous.release();
+        }
         await this.mediaDownloads.cleanup();
-        const began = performance.now();
-        const totalBudget = this.downloadTimeoutMs;
-        media = await this.mediaDownloads.stage(resource.handle, {
-          signal: loadSignal, timeoutMs: totalBudget, stallTimeoutMs: this.openTimeoutMs,
-        });
-        remaining = Math.min(this.openTimeoutMs, totalBudget - (performance.now() - began));
+        if (!current()) throw new MusicError('cancelled', 'Playback load was superseded');
+        const deadline = pending?.deadline ?? performance.now() + this.downloadTimeoutMs;
+        media ??= await (pending?.download ?? this.mediaDownloads.stage(resource.handle, {
+          playInstanceId, signal: loadSignal, timeoutMs: this.downloadTimeoutMs, stallTimeoutMs: this.openTimeoutMs,
+        }));
+        remaining = Math.min(this.openTimeoutMs, deadline - performance.now());
         usePreload = false;
       }
       if (!current()) throw new MusicError('cancelled', 'Playback load was superseded');
@@ -345,6 +395,14 @@ export class PlaybackService {
       this.onLog({ type: 'loaded', at: Date.now(), playInstanceId, version, positionMs: loadedPosition, seek: answer.seek !== false, playing, preloaded });
       return { positionMs: loadedPosition, playing, preloaded };
     } finally {
+      if (pending) {
+        loadSignal.removeEventListener('abort', cancelTransfer);
+        // stop() can fail or be superseded before we even await the download.
+        if (!media) {
+          cancelTransfer();
+          media = await pending.download.catch(() => null);
+        }
+      }
       if (!committed) await media?.release();
       if (this._mediaLoad === controller) this._mediaLoad = null;
       await this.mediaDownloads?.cleanup();
@@ -447,7 +505,7 @@ export class PlaybackService {
     }
   }
 
-  async _send(type, payload = {}, { timeoutMs = this.commandTimeoutMs, invalidateOnTimeout = true } = {}) {
+  async _send(type, payload = {}, { timeoutMs = this.commandTimeoutMs, invalidateOnTimeout = true, traceId } = {}) {
     const started = performance.now();
     let answer;
     try {
@@ -465,6 +523,7 @@ export class PlaybackService {
       // audio host is slow" and "the command waited"; diagnostics only.
       try {
         this.onLog({ type: 'host-command', name: type, at: Date.now(), version: payload.version, playInstanceId: payload.playInstanceId,
+          ...(traceId ? { traceId } : {}),
           durationMs: Math.round(performance.now() - started),
           ...(type === 'load' ? { preloaded: answer?.preloaded === true } : {}),
           ...(Number.isFinite(answer?.hostStartedAt) ? { hostStartedAt: answer.hostStartedAt } : {}),

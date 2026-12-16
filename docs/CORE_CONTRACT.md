@@ -1,6 +1,6 @@
 # 内部控制契约
 
-更新：2026-12-12。本文只维护内部字段、命令与边界，DSH 外部接口经 Adapter 映射；职责见 [架构](ARCHITECTURE.md)，用户行为见 [MVP](MVP.md)，实现／部署／验收状态只看 [开发状态](PROJECT_PLAN.md)。历史理由查 [决策摘要](DECISIONS.md) 与 [实验记录](spikes/README.md)。
+更新：2026-12-16。本文只维护内部字段、命令与边界，DSH 外部接口经 Adapter 映射；职责见 [架构](ARCHITECTURE.md)，用户行为见 [MVP](MVP.md)，实现／部署／验收状态只看 [开发状态](PROJECT_PLAN.md)。历史理由查 [决策摘要](DECISIONS.md) 与 [实验记录](spikes/README.md)。
 
 ## 1. 曲目、账号与资源
 
@@ -88,7 +88,9 @@ Host 协议 v1 使用 JSON-lines：启动发 `ready`，请求返回带 `id` 的 
 
 播放链路（2026-11-03 优化）：切歌时先并行启动平台解析与（旧宿主上的）停止，解析结果命中资源缓存或后台预取时不再请求平台；宿主声明 `autoplay/reuseSwitch` 能力时，`load` 一次完成打开、静音与起播，且用 `Open()` 替换旧源而不先 `Stop()+Close()`，避免把网络流拆除耗时放进用户等待路径；旧宿主仍走 `stop→resolve→load→mute→play` 兼容路径。宿主声明 `preload` 能力时，下一首的媒体在后台用备用播放器打开（`preload`），切歌时暂停旧播放器并交换引用（`load{usePreload:true}`），用户等待从一次冷打开变成一次换源；备用流在暂停/选中其它曲目时取消。恢复（宿主丢失/媒体过期/卡顿）强制重新解析，不复用刚失败的 handle。预取/预加载只是建议：失败或选曲变化只意味着回退到按需解析。额外静音预热与下一首预加载独立，配置见第 6 节。
 
-URL 解析与媒体预加载分为两个阶段：有效缓存或共享解析命中只省略平台请求，仍检查备用播放器；只复用同一 handle、同一宿主代次的 ready 状态。`PlaybackService.preload({resource,playInstanceId,version,signal?})` 复用相同资源的 pending/ready，`isPreloaded(resource)` 查询真实准备状态，`state().preloadStatus` 为 `idle/loading/ready`；`load()` 的 `preloaded` 返回宿主实际命中。旧任务的取消/迟到结果不能改写新备用资源，宿主必须为取消的 preload 返回一次 `cancelled`，不能遗留 IPC 请求直至超时断开管道。
+URL 解析与媒体预加载分为两个阶段。Core 每次写入解析缓存时分配独立的 `mediaId`，只在进程内传给 `PlaybackService.preload`、`isPreloaded(resource, mediaId)` 和 `load`。复用要求解析身份、handle、已连接的宿主代次一致。换号或过期重新取链即使得到相同 URL 也不能复用旧媒体。`state().preloadStatus` 为 `idle/loading/ready`，仅 `ready` 才可请求原生播放器交换，`load()` 的 `preloaded` 表示实际交换结果。
+
+从头播放且命中未完成的预加载时，前台接管同一次下载或正在打开的本地文件，沿用预取开始计算的截止时间。旧的预取等待者不得再打开或释放该文件。暂停、换曲、重置账号和关闭服务都可取消前台任务。旧原生打开请求的超时只结束该请求，不断开前台管道。接管不改变选歌或计入收听，仍以播放宿主的实际开始和进度为准。
 
 后台 `preloadCancel` 使用正常 `commandTimeoutMs`，其 advisory 超时只从 IPC pending 中移除并拒绝该请求，迟到应答忽略，不能关闭正在服务前台 load 的连接。其他播放命令沿用超时关闭整条连接的默认保护。该例外只针对后台取消，不把真实宿主无响应当作前台成功。
 
@@ -102,7 +104,9 @@ CoreHost 周期发布先检查 Core revision，未变化时不计算完整快照
 
 网易云 `resolve()` 在资源进入 Core 缓存前，将 `http://m<数字>.music.126.net`（默认端口或显式 `:80`）升级为 HTTPS 默认端口，原始路径、查询与 fragment 逐字节保留，`expiresAt/version` 沿用解析结果。规则限于该编号域名结构；凭据形式、非标准端口及其他来源使用原解析结果。前台、恢复和预加载共用 Provider 结果。
 
-Node 暂存器通过既有 `onLog` 输出 `type='media-download'`，`phase` 为 `headers/complete/error/cancelled`，字段为单次下载共用的随机 `traceId`、`protocol`（仅 `http/https`）、可用时的 `httpStatus/declaredBytes`、`receivedBytes/durationMs` 和失败安全 `code`。前台与预加载交错时按 `traceId` 配对，日志回调异常不能中断下载或清理。下载阶段错误使用原错误码并附 `details:{stage:'download'}`，Core 仅复制这一个已知阶段到 `lastError`，旧记录没有该字段时显示通用音频准备超时。既有 `media_open_timeout` 退避与 12 秒下载／本机打开共同预算继续适用。实测和修订关系见 [#19 报告](spikes/ISSUE-19-wpf-public-media.md)。
+Core 运行记录用 `metadata.playbackPipeline=media-handoff-v1` 标识本版计时口径。`media-download` 的 `phase` 为 `headers/complete/error/cancelled`，保留单次下载随机 `traceId`、发起时的 `background`、`protocol`（仅 `http/https`）、可用时的 `httpStatus/declaredBytes`、`receivedBytes/durationMs` 和失败安全 `code`。前台下载带播放实例 UUID。预取转前台时，`media-handoff` 用同一下载 UUID 关联新的 `playInstanceId`，`phase` 区分 `downloading/opening/ready`，`durationMs` 从预下载开始算到接管。预取的宿主命令和就绪记录也保留下载标识。下载与接管事件不含歌曲键、地址或账号。
+
+从下载起点到首个响应头（含重定向）和首个音频块分别记为 `firstResponseMs`、`firstByteMs`。`transferMs` 从首个到最后一个非空音频块，`idleMs` 从最近进展到结束，含文件收尾。未观测到的阶段省略。超时附 `timeoutReason=stall|total`，下载错误仍用 `details:{stage:'download'}`。按播放实例和命令版本核对 `playback-stage.resolve`（前台取链等待）、`host-command.load`（本机打开含 IPC）及 `started.durationMs`（Core 开始解析到收到起播事件）。这些区间可重叠，不能相加推算用户听到声音的时间。时限见第 6 节，验证见 [R5](spikes/R5-media-handoff.md)。
 
 应用层代理设置通过认证 `fishfm/network-proxy` RPC 读取／保存。空 payload 只读取；写入需 `{mode:'direct'|'proxy',url,expectedRevision}`，返回 `{networkProxy:{version:1,revision,mode,url}}`。`network_proxy_v1` 保存在既有 settings 表，缺失或损坏记录采用 `{version:1,revision:0,mode:'direct',url:''}`。URL 校验接受 HTTP／HTTPS 主机与有效端口，拒绝认证信息、非根路径、查询、fragment 和控制字符；代理模式要求有效地址。保存事务核对 `expectedRevision`，冲突为 `network_proxy_conflict`，无效输入为 `invalid_network_proxy`，错误消息为固定文本。同值保存保持 revision，实际变化推进 revision。
 
