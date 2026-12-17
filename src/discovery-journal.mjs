@@ -3,6 +3,7 @@ import {isRecommendationSource} from './playback-source.mjs';
 import {trackId} from './contracts.mjs';
 import {qualifiesAsListen} from './growth.mjs';
 import {describeCandidateEvidence} from './discovery-facts.mjs';
+import {readDiscoveryFilter} from './approved-pool.mjs';
 
 const safeLabel = value => {
   const text = String(value ?? '').trim().slice(0, 160);
@@ -15,7 +16,7 @@ export function describeDiscoveryJournal({store, pipeline, snapshot = null, now 
     recommendedAt: null, items: [], retained: false, historyLimit: 200};
   if (!pipeline || pipeline.pipeline !== 'platform-filter') return {...base, status: 'unavailable'};
   if (!pipeline.referenceCount) return {...base, reason: 'no-input'};
-  const filter = store.getSetting('discovery_filter_v1', null);
+  const filter = readDiscoveryFilter(store);
   if (filter?.source !== 'llm-discovery-filter' || !filter.callId || filter.callId !== pipeline.filterCallId) return base;
   if (!filter.candidateOwner || filter.candidateOwner !== pipeline.candidateOwner) return {...base, reason: 'account-changed'};
   const since = filter.generatedAt;

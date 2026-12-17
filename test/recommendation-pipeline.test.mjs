@@ -213,6 +213,69 @@ test('whole-pool refill survives 120 rapid local skips and more than twelve auto
  }finally{scheduler.stop();await f.close();}
 });
 
+test('reaching the refill target before idle autoplay consumes a song stops further model requests', async () => {
+  const f = fixture({ output: { summary: 'one more', picks: [{ i: 0, why: 'selected' }] } });
+  const scheduler = createPersonaScheduler(f);
+  try {
+    f.candidates(Array.from({ length: 40 }, (_, i) => i + 200));
+    await f.bridge.start();
+    await f.facade.refreshDiscovery();
+    const owner = f.facade.discoveryStatus().candidateOwner;
+    const entries = Array.from({ length: SUPPLY_POLICY.target - 1 }, (_, i) => ({
+      approvedAt: 1000, track: { ...track(100 + i), discovery: {
+        source: 'netease_similar', llmRank: 1, modelCallId: 'earlier', expiresAt: 21_601_000,
+      } },
+    }));
+    f.store.setSetting(APPROVED_POOL_KEY, { version: 1, owner, entries });
+    for (const entry of entries) f.store.markUnavailable(entry.track, 'media_open_timeout', 60_000);
+    await f.bridge.command({ type: 'requestTrack', track: track(1), commandId: 'play-reference' });
+    await f.host.core.waitForIdle();
+    f.host.playback.emit({ type: 'ended', playInstanceId: f.host.snapshot().current.playInstanceId });
+    await f.host.core.waitForIdle();
+    assert.equal(f.host.snapshot().current, null);
+    assert.equal(f.host.snapshot().paused, false);
+
+    f.time(60_000); // 23 prior approvals can play again, still one short.
+    const status = async () => (await f.bridge.request({ type: 'discovery-filter-status' })).filter;
+    const before = await status();
+    assert.equal(before.playbackPool.available, 23);
+    assert.equal(before.due, true);
+    assert.equal((await scheduler.checkDiscoveryFilter()).filterRan, true);
+    await f.host.core.waitForIdle();
+    const after = await status();
+    assert.equal(f.calls(), 1, 'do not pay for another batch when the 24th approval starts playback');
+    assert.equal(f.host.snapshot().status, 'playing');
+    assert.equal(after.playbackPool.total, 24);
+    assert.equal(after.playbackPool.available, 23);
+    assert.ok(after.count > 0, 'unreviewed candidates remain');
+    assert.equal(after.playbackPool.replenishing, false);
+    assert.equal(after.due, false);
+  } finally { scheduler.stop(); await f.close(); }
+});
+
+test('a damaged filter can be replaced through the scheduler without losing the manual pause', async () => {
+  const f = fixture();
+  const scheduler = createPersonaScheduler(f);
+  try {
+    await f.bridge.start();
+    await f.facade.refreshDiscovery();
+    f.store.setSetting('discovery_filter_v1', {});
+    f.store.db.exec("UPDATE settings SET value_json='bad json' WHERE key='discovery_filter_v1'");
+    f.store.removeSetting(APPROVED_POOL_KEY);
+    const before = (await f.bridge.request({ type: 'discovery-filter-status' })).filter;
+    assert.ok(before.due && !before.hasFilter);
+    assert.equal(before.playbackPool.available, 0);
+    const result = await scheduler.checkDiscoveryFilter();
+    assert.deepEqual(result, { filterRan: true });
+    assert.equal(f.calls(), 1);
+    const persona = (await f.bridge.request({ type: 'persona' })).persona;
+    assert.equal(persona.discoveryJournal.items.length, 2);
+    assert.equal(persona.recommendationPipeline.playbackPool.available, 2);
+    assert.equal(f.store.getSetting('discovery_filter_v1').source, 'llm-discovery-filter');
+    assert.equal(f.host.snapshot().paused, true);
+  } finally { scheduler.stop(); await f.close(); }
+});
+
 test('a small latest batch does not trigger automatic calls when the whole reserve is full',async()=>{
  const f=fixture();const scheduler=createPersonaScheduler(f);
  try{

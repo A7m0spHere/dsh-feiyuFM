@@ -7,7 +7,9 @@ import { describeEnvironmentProfile, importSeedTracks } from '../src/environment
 import { selectRecommendationSeeds } from '../src/recommendation.mjs';
 import { setTrackFeedback } from '../src/feedback.mjs';
 import { createProviderFacade, ProviderRegistry } from '../src/core-host.mjs';
-import { mergeApprovedFilter } from '../src/approved-pool.mjs';
+import { APPROVED_POOL_KEY, mergeApprovedFilter } from '../src/approved-pool.mjs';
+import { describeDiscoveryJournal } from '../src/discovery-journal.mjs';
+import { reserveSummary, finishSummary } from '../src/persona.mjs';
 import { trackId } from '../src/contracts.mjs';
 
 const song = id => ({ provider: 'qq', providerTrackId: String(id), title: `Song ${id}`, durationMs: 180000 });
@@ -81,12 +83,52 @@ test('filtered snapshots and refill checks do not read the active account once p
 test('a malformed historical filter does not break platform status or invent approved tracks', async t => {
   const { store, facade } = await fixture(t, 4, 2);
   store.db.exec("UPDATE settings SET value_json='bad json' WHERE key='discovery_filter_v1'");
-  store.removeSetting('filtered_playback_pool_v1');
+  store.removeSetting(APPROVED_POOL_KEY);
   store.setSetting('recommendation_mode_v1', 'platform');
   assert.equal(facade.discoveryStatus().picked, 0);
   store.setSetting('recommendation_mode_v1', 'filtered');
   assert.equal(facade.discoveryStatus().playbackPool.available, 0);
   assert.equal(facade.discoveryStatus().count, 4);
+  assert.equal(describeDiscoveryJournal({ store, pipeline: facade.discoveryStatus() }).reason, 'no-current-batch');
+});
+
+test('a new verified batch replaces malformed filter JSON and keeps valid earlier approvals', async t => {
+  const { store, facade } = await fixture(t, 4, 2);
+  store.db.exec("UPDATE settings SET value_json='bad json' WHERE key='discovery_filter_v1'");
+  const { status, pending } = facade.filterInputs();
+  assert.deepEqual(pending.map(trackId), ['qq:3', 'qq:4']);
+  const batch = { store, candidateOwner: status.candidateOwner, candidateRevision: status.candidateRevision };
+  const { callId } = reserveSummary({ ...batch, snapshot: store.getCoreState(), purpose: 'discovery-filter',
+    provider: 'fixture', model: 'picker', candidates: pending, now: 1001 });
+  assert.throws(() => store.getSetting('discovery_filter_v1'), SyntaxError, 'reading must not mutate the old record');
+  const result = finishSummary({ ...batch, callId, status: 'completed', text: '{"picks":[{"i":0}]}', now: 1002 });
+  assert.equal(result.success, true);
+  assert.equal(store.getSetting('discovery_filter_v1').callId, callId);
+  assert.deepEqual(facade.discoveryTracks().map(trackId), ['qq:1', 'qq:2', 'qq:3']);
+});
+
+test('an old database with an unreadable filter bootstraps solely from the new picks', async t => {
+  const { store, facade, tracks } = await fixture(t, 4, 2);
+  const previous = store.getSetting('discovery_filter_v1');
+  store.db.exec("UPDATE settings SET value_json='bad json' WHERE key='discovery_filter_v1'");
+  store.removeSetting(APPROVED_POOL_KEY);
+  mergeApprovedFilter(store, { ...previous, callId: 'new', picks: [{ trackKey: trackId(tracks[2]), rank: 1 }] }, 1001);
+  assert.deepEqual(facade.discoveryTracks().map(trackId), ['qq:3']);
+});
+
+test('a storage failure reading the last batch must interrupt a merge into an old database', async t => {
+  const { store, facade } = await fixture(t, 4, 2);
+  const filter = store.getSetting('discovery_filter_v1');
+  store.removeSetting(APPROVED_POOL_KEY);
+  const read = store.getSetting.bind(store);
+  const failure = new Error('simulated database error');
+  t.mock.method(store, 'getSetting', (key, fallback) => {
+    if (key === 'discovery_filter_v1') throw failure;
+    return read(key, fallback);
+  });
+  assert.throws(() => facade.discoveryStatus(), failure);
+  assert.throws(() => mergeApprovedFilter(store, filter, 1001), failure);
+  assert.equal(store.getSetting(APPROVED_POOL_KEY), null);
 });
 
 test('the refill heartbeat skips candidate scoring and review scans until a request is eligible', async t => {

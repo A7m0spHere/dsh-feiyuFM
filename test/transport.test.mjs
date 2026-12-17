@@ -293,6 +293,27 @@ test('a failing provider import is an error with its attempt trail, never an emp
   }
 });
 
+test('a host-owned store supports filter status when the provider facade has no store', async t => {
+  const registry = buildProviderRegistry({ adapters: {} });
+  const messages = [];
+  const host = createCoreHost({
+    playbackMode: 'fake', platformsFacade: createProviderFacade({ registry }),
+    output: { write: line => messages.push(JSON.parse(line)) },
+  });
+  t.after(() => host.close());
+  await host.start();
+  await host.handle({ id: 'route', type: 'recommendation-route', provider: 'configured', model: 'picker' });
+  assert.equal(messages.find(m => m.id === 'route').ok, true);
+  await host.handle({ id: 'status', type: 'discovery-filter-status' });
+  const status = messages.find(m => m.id === 'status');
+  assert.equal(status.ok, true, status.error?.message);
+  assert.equal(status.filter.due, false);
+  await host.handle({ id: 'reserve', type: 'persona-reserve', purpose: 'discovery-filter',
+    provider: 'configured', model: 'picker' });
+  assert.equal(messages.find(m => m.id === 'reserve').error?.code, 'no_facts');
+  assert.equal(host.store.db.prepare('SELECT COUNT(*) AS n FROM music_model_calls').get().n, 0);
+});
+
 test('the facade resolves only on the track\'s own platform and gates on sign-in', async () => {
   const registry = buildProviderRegistry({ adapters: {} });
   const fake = new FakeProvider('netease');

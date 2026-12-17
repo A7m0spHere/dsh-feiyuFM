@@ -5,7 +5,7 @@ import { trackId, normalizeTrack, UNAVAILABLE_BACKOFF_MS } from './contracts.mjs
 import { collectDiscovery } from './providers/coordinator.mjs';
 import {selectRecommendationSeeds} from './recommendation.mjs';
 import { randomUUID, createHash } from 'node:crypto';
-import {APPROVED_POOL_KEY,approvedPlaybackTracks} from './approved-pool.mjs';
+import {APPROVED_POOL_KEY,approvedPlaybackTracks,readDiscoveryFilter} from './approved-pool.mjs';
 import {SUPPLY_POLICY,REVIEW_KEY} from './recommendation-supply.mjs';
 export const DISCOVERY_PARAMETERS = Object.freeze({ limit: 40, capacity: 200, ttlMs: 6 * 60 * 60_000,
   lowWater: 10, intervalMs: 30 * 60_000, manualIntervalMs: 60_000, retryMs: 5 * 60_000,
@@ -80,15 +80,8 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
     const familiar = store.familiarKeys(tracks, { requireStoredLike: false });
     return tracks.filter(track => !familiar.has(trackId(track)));
   };
-  const readFilter = () => {
-    try { return store?.getSetting('discovery_filter_v1', null) ?? null; }
-    catch (error) {
-      if (error instanceof SyntaxError) return null; // Unreadable metadata cannot approve a track.
-      throw error;
-    }
-  };
   /** LLM 筛选结果按 trackKey 戳到候选上；结果随缓存清理一并失效。 */
-  const stamped = (tracks, filter = readFilter()) => {
+  const stamped = (tracks, filter = readDiscoveryFilter(store)) => {
     const picks = filter?.picks;
     if (!Array.isArray(picks) || !picks.length) return tracks;
     const ranked = new Map(picks.filter(p => p && typeof p.trackKey === 'string').map(p => [p.trackKey, p]));
@@ -134,7 +127,7 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
       filtering: () => filtering ??= Boolean(store?.db.prepare(
         "SELECT 1 FROM music_model_calls WHERE status IN ('reserved','running') AND purpose='discovery-filter'").get()),
       filter: () => {
-        if (filter === undefined) filter = readFilter();
+        if (filter === undefined) filter = readDiscoveryFilter(store);
         return filter;
       },
       unavailable: () => unavailable ??= store?.unavailableKeys(at) ?? new Set(),

@@ -3,6 +3,17 @@ import {normalizeTrack,trackId} from './contracts.mjs';
 
 export const APPROVED_POOL_KEY='filtered_playback_pool_v1';
 export const APPROVED_POOL_LIMIT=100;
+
+// Only a successful replacement may overwrite the old batch. A broken JSON
+// record cannot approve a song; database errors must still abort the operation.
+export function readDiscoveryFilter(store) {
+  try { return store?.getSetting('discovery_filter_v1', null) ?? null; }
+  catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
 function sanitize(record,now){
  try{
   const track=normalizeTrack(record.track),origin=record.track.discovery;
@@ -20,7 +31,7 @@ function fromFilter(filter,owner,now){
  }catch{return null;}
  }).filter(Boolean);
 }
-function records(store,owner,now,readFilter=()=>store.getSetting('discovery_filter_v1',null)){
+function records(store,owner,now,readFilter=()=>readDiscoveryFilter(store)){
  const saved=store?.getSetting(APPROVED_POOL_KEY,null);
  if(saved?.version===1&&saved.owner===owner&&Array.isArray(saved.entries))return saved.entries.map(e=>sanitize(e,now)).filter(Boolean);
  // Only the current verifiable approved batch can bootstrap an old database.

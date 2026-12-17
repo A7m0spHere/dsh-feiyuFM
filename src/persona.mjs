@@ -6,7 +6,7 @@ import {describeMusicInsights} from './insights.mjs';
 import {qualifiesAsListen} from './growth.mjs';
 import {STRATEGY_KEY,STRATEGY_PURPOSE,parseModelRecommendations,modelRecommendations,recommendationMode} from './model-recommendations.mjs';
 import {trackId} from './contracts.mjs';
-import {mergeApprovedFilter} from './approved-pool.mjs';
+import {mergeApprovedFilter,readDiscoveryFilter} from './approved-pool.mjs';
 import {SUPPLY_POLICY,reviewContext,recordCandidateReviews} from './recommendation-supply.mjs';
 
 // A summary may only start when the profile is newer than the last one, there is
@@ -212,7 +212,9 @@ export function reserveSummary({store,snapshot,provider,model,now=Date.now(),aut
  return store.transaction(()=>{
   if(automatic&&purpose===DISCOVERY_FILTER_PURPOSE&&recommendationMode(store)==='filtered'
     &&(!snapshot.settings.listening||snapshot.blockUntil>now))throw Object.assign(new Error('自主听歌已关闭；仍可手动找歌。'),{code:'autonomy_blocked'});
-  const bundle=factBundle(store,snapshot,purpose,candidates,graph),cached=purpose===STRATEGY_PURPOSE?modelRecommendations(store):purpose===DISCOVERY_FILTER_PURPOSE?store.getSetting('discovery_filter_v1',null):store.getSetting('persona_summary_v1',null),policy=readPolicy(store);
+  const bundle=factBundle(store,snapshot,purpose,candidates,graph),policy=readPolicy(store);
+  const cached=purpose===STRATEGY_PURPOSE ? modelRecommendations(store)
+    : purpose===DISCOVERY_FILTER_PURPOSE ? readDiscoveryFilter(store) : store.getSetting('persona_summary_v1',null);
   const account = publicMusicAccount(store);
   if(purpose===DISCOVERY_FILTER_PURPOSE&&candidateRevision){
    const charged=aggregate(store.db.prepare('SELECT usage_json,reserved_tokens FROM music_model_calls WHERE day=?').all(dayOf(now))).chargedTokens;

@@ -17,6 +17,7 @@ import { FakePlayback } from './fakes.mjs';
 import { createSelector } from './selection.mjs';
 import {initializeRecentPlayback,recentPlayback,repeatContext} from './recent-playback.mjs';
 import { SUPPLY_POLICY, reviewContext, reviewedKeys } from './recommendation-supply.mjs';
+import { readDiscoveryFilter } from './approved-pool.mjs';
 import { createRng, readAgentSeed, initializeAgentPreferences, describeTaste } from './taste.mjs';
 import { importSeedTracks, describeEnvironment, describeEnvironmentProfile } from './environment.mjs';
 import { applyListenGrowth, decayPreferences, describeGrowth } from './growth.mjs';
@@ -429,7 +430,7 @@ export function createProviderFacade({ registry, store = null, now = () => Date.
         return true;
       }
     }
-    return { status, pending, tick, filter: view.filter };
+    return { status, pending, tick, available, filter: view.filter };
   };
 
   const discoveryStatus = () => {
@@ -466,9 +467,14 @@ export function createProviderFacade({ registry, store = null, now = () => Date.
       const { provider } = playbackSourceView(store);
       return discovery.fallbackTracks().filter(t => t.provider === provider);
     },
-    recommendationCandidates: () => supplyRead().pending(),
+    recommendationCandidates: () => store ? supplyRead().pending() : [],
+    syncPlaybackSupply() {
+      if (store) supplyRead().available();
+    },
     discoveryStatus,
     filterInputs: ({ tick = false } = {}) => {
+      // A transport-only facade has no account-scoped pool or review ledger.
+      if (!store) return null;
       let read = supplyRead();
       // Refresh writes its attempt time and publishes a change synchronously.
       // A caller asking for status must see that new in-flight request.
@@ -1023,11 +1029,23 @@ export function createCoreHost({
           return;
         }
         case 'persona-start':{const started=startSummary(store,message.callId);profileCache.valid=false;send({type:'result',id,ok:true,started});return;}
-        case 'persona-finish':{const status=platformsFacade?.discoveryStatus?.();const result=finishSummary({store,...message,now:now(),candidateRevision:status?.candidateRevision??null,candidateOwner:status?.candidateOwner});invalidateProfile();
-          if(result.success)store.removeSetting('recommendation_error_v1');
+        case 'persona-finish': {
+          const status = platformsFacade?.discoveryStatus?.();
+          const result = finishSummary({ store, ...message, now: now(),
+            candidateRevision: status?.candidateRevision ?? null, candidateOwner: status?.candidateOwner });
+          invalidateProfile();
+          if (result.success) store.removeSetting('recommendation_error_v1');
           platformsFacade?.setDiscoveryEnabled(core.state.settings.discovery && core.state.settings.discoveryRate > 0);
-          if(message.status==='completed'&&result.success&&recommendationMode(store)==='filtered')core.selectAutonomously();
-          send({type:'result',id,ok:true,result});platformsFacade?.verifyModelRecommendations();return;}
+          if (result.success && recommendationMode(store) === 'filtered') {
+            // Observe the committed pool before autoplay removes one candidate.
+            // Crossing 24 then returning to 23 must end this refill cycle.
+            platformsFacade?.syncPlaybackSupply?.();
+            core.selectAutonomously();
+          }
+          send({ type: 'result', id, ok: true, result });
+          platformsFacade?.verifyModelRecommendations();
+          return;
+        }
         case 'platforms': {
           if (!platformsFacade) {
             send({ type: 'result', id, ok: true, platforms: { platforms: {}, usable: [], reason: 'no platform adapters are configured in this build' } });
@@ -1166,7 +1184,7 @@ export function createCoreHost({
           const inputs = mode === 'filtered' ? platformsFacade?.filterInputs?.({ tick: true }) : null;
           if (!inputs) platformsFacade?.tickDiscovery();
           const status = inputs?.status ?? platformsFacade?.discoveryStatus?.() ?? null;
-          const filter = inputs ? inputs.filter : store.getSetting('discovery_filter_v1', null);
+          const filter = inputs ? inputs.filter : readDiscoveryFilter(store);
           const pendingCandidates = status?.pipeline === 'platform-filter'
             ? inputs?.pending ?? platformsFacade.recommendationCandidates() : null;
           // Filtered batches follow the whole pool; only legacy mode uses the
