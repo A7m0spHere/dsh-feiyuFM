@@ -67,7 +67,8 @@ function libraryRequest(options = {}) {
   return { type: 'library', query: options?.query ?? '', offset: options?.offset ?? 0, limit: options?.limit ?? 12 };
 }
 
-async function readSettingsState(bridge, signal, libraryOptions, { profile = true } = {}) {
+async function readSettingsState(bridge, signal, libraryOptions, { profile = true, knownLibrary, libraryInFlight = false } = {}) {
+  const checkLibrary = typeof knownLibrary === 'string' && knownLibrary.length > 0 && knownLibrary.length <= 160;
   const libraryController = new AbortController();
   const librarySignal = signal ? AbortSignal.any([signal, libraryController.signal]) : libraryController.signal;
   const read = (phase, message, key, requestSignal = signal) => initializationStage(bridge, phase, async () => {
@@ -76,14 +77,14 @@ async function readSettingsState(bridge, signal, libraryOptions, { profile = tru
     return value;
   });
   const requests = [
-    read('snapshot', { type: 'snapshot' }, 'snapshot'),
+    read('snapshot', checkLibrary || libraryInFlight ? { type: 'snapshot', includeLibraryRevision: true } : { type: 'snapshot' }, 'snapshot'),
     read('platforms', { type: 'platforms' }, 'platforms'),
   ];
   let library;
   // Observe an already-ready library, but never wait for it to expose login.
   // A deferred read is cancelled locally; the client uses fishfm/library with
   // its own lifetime so state polling cannot cancel or restart that query.
-  void read('library', libraryRequest(libraryOptions), 'library', librarySignal).then(
+  if (!checkLibrary && !libraryInFlight) void read('library', libraryRequest(libraryOptions), 'library', librarySignal).then(
     value => { library = { status: 'fulfilled', value }; },
     reason => { library = { status: 'rejected', reason }; });
   // The first console frame only needs playback data. The profile (insights and
@@ -101,9 +102,15 @@ async function readSettingsState(bridge, signal, libraryOptions, { profile = tru
       : { [key === 'platforms' ? 'platformError' : 'libraryError']: `${label}读取失败，请重试。 (${initializationCode(result.reason)})` };
     const accountRevision = state.value.snapshot?.musicAccount?.revision;
     const currentProfile = profile && [insights, persona].every(result => result.value?.accountRevision === accountRevision);
+    // Never block playback on a changed page. Request it independently, as
+    // for a deferred first read. Missing support after a restart is a miss.
+    const needsLibrary = !libraryInFlight && (!checkLibrary || state.value.libraryRevision !== knownLibrary);
     // Publish only the UI projection, never credentials or media handles.
     return { snapshot: state.value.snapshot, ...partial(platforms, 'platforms', '平台连接状态'),
-      ...(library ? partial(library, 'library', '曲库') : { libraryPending: true }),
+      // Check the version even during a search. The client can reject an
+      // older in-flight page without starting a second query on every poll.
+      ...(libraryInFlight || (checkLibrary && needsLibrary) ? { libraryRevision: state.value.libraryRevision ?? null } : {}),
+      ...(library ? partial(library, 'library', '曲库') : needsLibrary ? { libraryPending: true } : {}),
       ...(currentProfile ? { insights:insights.value?.insights,persona:persona.value?.persona } : {}),
       features: { discoveryRefresh: true,importSources:true,insights:true, artwork: artworkCapabilities } };
   } finally { libraryController.abort(); }
@@ -144,7 +151,9 @@ export function createSettingsHandler(bridge,summaryService={current:null}) {
         // Console first frame: snapshot/platforms/library only. No insights or
         // persona build, no model warm-up; those arrive through fishfm/profile.
         await initializationStage(bridge, 'core-start', () => bridge.start());
-        const value = await readSettingsState(bridge, signal, payload?.library, { profile: false });
+        const value = await readSettingsState(bridge, signal, payload?.library, {
+          profile: false, knownLibrary: payload.knownLibrary, libraryInFlight: payload.libraryInFlight === true,
+        });
         value.features.personaSummary = Boolean(summaryService.current);
         return { ok: true, value };
       }

@@ -1,5 +1,5 @@
 import { sourceNames, EXPRESSION_LABELS } from './shared.mjs';
-import { recommendationFeedback } from './presentation.mjs';
+import { playbackControls, recommendationFeedback } from './presentation.mjs';
 import { GUIDE_KEY, storedGuideStatus, firstUseDecision } from './guide.mjs';
 const WIDGET_VISIBLE_KEY = 'fishfm.widget.visible.v1';
 const WIDGET_POSITION_KEY = 'fishfm.widget.position.v1';
@@ -39,6 +39,17 @@ const readPreference = (key, fallback) => {
 const writePreference = (key, value) => {
   try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage can be disabled */ }
 };
+
+// RPC returns new objects even for a paused, unchanged player. Compare only
+// polled JSON values: platform authorization and expiring picks can change
+// independently of the playback revision.
+function sameProjection(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length
+    && keys.every(key => Object.hasOwn(b, key) && sameProjection(a[key], b[key]));
+}
 
 export function createController(connection, { onPlaybackTrace = null } = {}) {
   // Bounded, in-memory timings contain identifiers only, never titles or media
@@ -85,6 +96,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
   const platformWrites = new Map();
   const transportCommands = new Set(['pause', 'resume', 'next', 'previous', 'seek', 'requestTrack', 'stopForToday']);
   let libraryOptions = { query: '', offset: 0, limit: 12 };
+  let librarySuspended = false, searchRevision;
   let feedbackOptions = { query: '', filter: 'all', offset: 0, limit: 12 };
   let feedbackOpen = false, feedbackEpoch = 0, feedbackRead, feedbackWrite, feedbackRetry;
   let feedbackRevision = -1, feedbackRequestedRevision = -1, feedbackRefreshQueued = false;
@@ -93,6 +105,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
   // playback or taste invalidates it, never on the 2.2s light poll.
   let profileWanted = false, profileRead = null, profileEpoch = 0, profileRefreshQueued = false, profileDirty = false, profileTimer;
   const listeners = new Set();
+  const visibilityListeners = new Set();
   const emit = (patch) => { if (!disposed) {
     const account = patch.snapshot?.musicAccount ?? state.snapshot?.musicAccount;
     const accountChanged = patch.snapshot?.musicAccount && state.snapshot?.musicAccount
@@ -101,15 +114,23 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
       ++libraryEpoch; libraryRead?.abort(); libraryRead = null;
       ++profileEpoch; profileRead?.abort(); profileRead = null;
       ++feedbackEpoch; feedbackRead?.abort(); feedbackRead = null;
+      feedbackWrite?.abort(); feedbackWrite = null;
+      feedbackOpen = false;
+      feedbackOptions = { query: '', filter: 'all', offset: 0, limit: 12 };
       feedbackRetry = null; feedbackRevision = -1; feedbackRequestedRevision = -1;
       libraryOptions = { query: '', offset: 0, limit: 12 };
       patch = { ...patch, platforms: patch.platforms ?? {}, platformStates: {}, login: null, imported: null, playlists: null, importAttempts: [],
         libraryQuery: '', libraryBusy: false, libraryError: '', libraryReady: false,
         insights: null, persona: null, profileState: 'idle', profileError: '', feedbackPage: null, feedbackListBusy: false,
-        feedbackError: '', feedbackNotice: '', summaryNotice: '', summaryError: '' };
+        feedbackClearBusy: false, feedbackError: '', feedbackNotice: '', summaryNotice: '', summaryError: '' };
     }
-    if (account && patch.library && patch.library.accountRevision !== account.revision) {
+    if (patch.library && ((account && patch.library.accountRevision !== account.revision)
+      || (accountChanged && (patch.library.query || patch.library.offset)))) {
       patch = { ...patch }; delete patch.library;
+    }
+    if (patch.library && Number.isSafeInteger(patch.library.total) && patch.library.total >= 0) {
+      patch.libraryReady = !librarySuspended;
+      if (patch.library.offset !== undefined) libraryOptions = { ...libraryOptions, offset: patch.library.offset };
     }
     if (accountChanged && !patch.library) patch.library = { total: 0, tracks: [], accountRevision: account.revision };
     if (patch.insights?.feedback) {
@@ -133,9 +154,11 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
         &&(!state.expression||value.revision>=state.expression.revision))patch.expression=value;
     }
     if(patch.persona?.generatedAt<state.persona?.generatedAt){patch={...patch};delete patch.persona;}
+    if (patch.persona && patch.persona !== state.persona) patch.personaReceivedAt = Date.now();
     if(patch.error==='')patch={...patch,errorCode:null};
     const previous = state.snapshot;
-    if (patch.library && patch.library !== state.library && Number.isSafeInteger(patch.library.total) && patch.library.total >= 0) patch.libraryReady = true;
+    // Midnight can change the stop-for-today banner without a new Core revision.
+    if (patch.snapshot) patch.blockedToday = patch.snapshot.blockUntil > Date.now();
     const candidate = { ...state, ...patch };
     if (candidate.guideStatus === 'pending') {
       const decision = firstUseDecision(candidate);
@@ -145,12 +168,18 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
         patch = { ...patch, guideStatus: status, guideVisible: decision === 'new' };
       }
     }
-    state = { ...state, ...patch }; listeners.forEach(fn => fn());
+    if (Object.keys(patch).some(key => patch[key] !== state[key])) {
+      const next = { ...state, ...patch };
+      const visibilityChanged = next.widgetVisible !== state.widgetVisible || next.spectrumVisible !== state.spectrumVisible;
+      state = next;
+      listeners.forEach(fn => fn());
+      if (visibilityChanged) visibilityListeners.forEach(fn => fn());
+    }
     if (accountChanged) {
       const revision = account.revision;
       Promise.resolve().then(() => {
         if (disposed || state.snapshot?.musicAccount?.revision !== revision) return;
-        if (account.provider && !libraryRead) void controllerApi.queryLibrary();
+        if (account.provider && !libraryRead && !state.libraryReady) void controllerApi.queryLibrary();
         if (profileWanted && !profileRead) void loadProfile();
       });
     }
@@ -188,7 +217,18 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
     emit({ settingsLayout: normalizeSettingsLayout(readPreference(SETTINGS_LAYOUT_KEY, null)) });
   };
   window.addEventListener?.('storage', syncSettingsLayout);
-  const syncVisibility = () => { if (document.hidden) clearTimeout(playbackTimer); else followPlayback(); };
+  function suspendPolling() {
+    clearTimeout(playbackTimer);
+    ++epoch; read?.abort(); read = null;
+    // Retain the page for validation, but neither manual start nor a row
+    // may play it until the next visible poll confirms the library.
+    librarySuspended = true;
+    if (state.libraryReady) emit({ libraryReady: false });
+  }
+  const syncVisibility = () => {
+    if (document.hidden) suspendPolling();
+    else if (listeners.size) void refresh();
+  };
   document.addEventListener?.('visibilitychange', syncVisibility);
   const failure = error => `${error?.message || '音乐服务连接失败，请刷新重试。'}${error?.code ? ` (${error.code})` : ''}`;
   const unreachable = error => !error?.code || ['core_unavailable', 'core_exited', 'core_start_failed',
@@ -196,17 +236,15 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
   const project = (value, libraryVersion, playbackVersion = null, platformVersion = platformEpoch) => {
     const patch = { ...value };
     delete patch.libraryPending;
+    delete patch.libraryRevision;
     if (platformVersion !== platformEpoch) { delete patch.platforms; delete patch.platformError; }
     else if (patch.platformError) patch.platforms = {};
     else if (Object.hasOwn(patch, 'platforms')) patch.platformError = '';
     if (libraryVersion !== libraryEpoch) { delete patch.library; delete patch.libraryError; }
-    else if (Object.hasOwn(patch, 'library')) {
-      patch.libraryError ??= '';
-      if (patch.library?.offset !== undefined) libraryOptions = { ...libraryOptions, offset: patch.library.offset };
-    }
+    else if (Object.hasOwn(patch, 'library')) patch.libraryError ??= '';
     const incoming = patch.snapshot, current = state.snapshot;
     if (incoming?.musicAccount && current?.musicAccount && incoming.musicAccount.revision < current.musicAccount.revision) {
-      for (const key of ['snapshot', 'platforms', 'platformError', 'library', 'libraryError', 'insights', 'persona']) delete patch[key];
+      for (const key of ['snapshot', 'platforms', 'platformError', 'library', 'libraryError', 'libraryReady', 'insights', 'persona']) delete patch[key];
       return patch;
     }
     // Startup retains revision but advances commandVersion and restores pause.
@@ -237,10 +275,11 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
     // write's old page cannot replace it; re-read that selected view instead.
     if (!sameView) { delete reply.library; delete reply.libraryError; }
     if (!Object.hasOwn(reply, 'library') && !Object.hasOwn(reply, 'libraryError')) reply.libraryPending = true;
+    if (!reply.library) reply.libraryReady = false;
     return reply;
   }
-  function followLibrary(value, requestedVersion) {
-    if (value.libraryPending && requestedVersion === libraryEpoch && !libraryRead && !state.libraryError) {
+  function followLibrary(pending, requestedVersion) {
+    if (pending && requestedVersion === libraryEpoch && !libraryRead && !state.libraryError) {
       void controllerApi.queryLibrary(libraryOptions.query, libraryOptions.offset);
     }
   }
@@ -352,14 +391,44 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
     });
     try {
       const playbackOnly = Boolean(state.transportPending || state.snapshot?.seekPending || ['resolving', 'selecting'].includes(state.snapshot?.status));
-      // Every poll stays light: snapshot/platforms/library only. Profile data is
-      // loaded on demand by ensureProfile and refreshed by invalidation events.
+      const page = state.library;
+      const known = state.connected && !state.libraryError && !libraryRead
+        && page?.revision && page.query === libraryOptions.query.trim()
+        && page.offset === libraryOptions.offset && page.limit === libraryOptions.limit
+        && page.accountRevision === state.snapshot?.musicAccount?.revision;
+      // Explicit searches always read the selected page. A steady poll only
+      // validates the page that was actually accepted for this account.
+      const payload = playbackOnly ? { playbackOnly: true } : { minimal: true, library: libraryOptions,
+        ...(known ? { knownLibrary: page.revision } : {}),
+        ...(libraryRead ? { libraryInFlight: true } : {}) };
       const result = await Promise.race([connection.rpc.call('/api', 'fishfm/state',
-        playbackOnly ? { playbackOnly: true } : { minimal: true, library: libraryOptions }, controller.signal), interrupted]);
+        payload, controller.signal), interrupted]);
       if (version !== epoch) return;
       if (!result.ok) throw result.error;
       if (!result.value?.snapshot || typeof result.value.snapshot !== 'object') throw { code: 'invalid_state', message: '音乐服务状态应答不完整，请重试。' };
       const projected = project(result.value, libraryVersion, playbackVersion, platformVersion);
+      let pending = result.value.libraryPending;
+      // Typing may start a new search while validation is returning. The
+      // result still describes the cached page, never the new selection.
+      const checked = (payload.libraryInFlight || (known && pending)) && Object.hasOwn(result.value, 'libraryRevision');
+      if (!playbackOnly && (libraryVersion === libraryEpoch || (checked && libraryRead && state.library === page))) {
+        librarySuspended = false;
+        if (checked) {
+          const revision = result.value.libraryRevision;
+          if (libraryRead) searchRevision = revision;
+          // The search may have finished while the poll was in flight.
+          // Compare the page we have now, not the one we started with.
+          projected.libraryReady = Boolean(revision && revision === state.library.revision);
+          if (!libraryRead && !projected.libraryReady) pending = true;
+        } else if (pending || projected.libraryError) {
+          projected.libraryReady = false;
+        } else if (known && state.library === page) {
+          projected.libraryReady = true;
+        }
+      }
+      for (const key of ['snapshot', 'platforms', 'features', 'library']) {
+        if (Object.hasOwn(projected, key) && sameProjection(state[key], projected[key])) projected[key] = state[key];
+      }
       const discovery = projected.snapshot?.discovery;
       const finishedDiscovery = state.notice === '正在找新歌…' && discovery && !discovery.refreshing;
       const wasConnected = state.connected;
@@ -367,7 +436,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
         notice: discovery.state === 'disabled' ? '探索已关闭。' : discovery.reason && discovery.reason !== 'no-unfamiliar-candidates'
           ? '新歌没找成功，请查看状态。' : '新歌列表已更新。',
       } : {}) });
-      followLibrary(result.value, libraryVersion);
+      followLibrary(pending, libraryVersion);
       if (profileWanted && state.profileState === 'idle' && !profileRead) void loadProfile();
       // A reconnect can leave the cached profile stale; refresh it once.
       else if (profileWanted && !wasConnected && state.profileState === 'ready') scheduleProfileRefresh();
@@ -481,18 +550,28 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
     },
     async playOrPause() {
       if (state.snapshot?.current) return this.command(state.snapshot.paused ? 'resume' : 'pause');
+      if (playbackControls(state).playDisabled) return;
       // Manual mode stays manual: start one library song without enabling autonomy.
       const provider = state.snapshot?.playbackSource?.provider ?? 'netease';
       const firstTrack = [state.library?.firstTrack, ...(state.library?.tracks ?? [])].find(track => track?.provider === provider);
-      if (!state.snapshot?.settings?.listening && firstTrack) {
+      if (state.libraryReady && !state.snapshot?.settings?.listening && firstTrack) {
         return this.command('requestTrack', firstTrack);
       }
       return this.command('resume');
     },
+    // Hidden shell overlays only need local visibility changes. They must not
+    // keep the state poll alive when the main panel has also unmounted.
+    subscribeVisibility(fn) {
+      visibilityListeners.add(fn);
+      return () => visibilityListeners.delete(fn);
+    },
     subscribe(fn) {
       listeners.add(fn);
-      if (listeners.size === 1) { refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 2200); }
-      return () => { listeners.delete(fn); if (!listeners.size) { clearInterval(timer); clearTimeout(playbackTimer); ++epoch; read?.abort(); read = null; } };
+      if (listeners.size === 1) {
+        if (!document.hidden) void refresh();
+        timer = setInterval(() => { if (!document.hidden) refresh(); }, 2200);
+      }
+      return () => { listeners.delete(fn); if (!listeners.size) { clearInterval(timer); suspendPolling(); } };
     },
     refresh,
     // Called by the panel when a tab that shows insights/persona becomes visible.
@@ -534,15 +613,16 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
         applyFeedbackPage(result.value?.feedbackPage, version);
         emit({ feedbackNotice: '已撤销这首歌的推荐反馈。' });
       } catch (error) {
+        if (version !== feedbackEpoch) return;
         if (error?.code) feedbackRetry = null;
         emit({ feedbackError: error?.message || '撤销结果未确认，请刷新核对或重试。' });
         if (error?.code === 'feedback_conflict') {
           await queryFeedback();
-          emit({ feedbackNotice: '反馈已更新，请核对最新列表后重新操作。' });
+          if (feedbackWrite === request) emit({ feedbackNotice: '反馈已更新，请核对最新列表后重新操作。' });
         }
       } finally {
-        clearTimeout(timeout); feedbackWrite = null;
-        emit({ feedbackClearBusy: false });
+        clearTimeout(timeout);
+        if (feedbackWrite === request) { feedbackWrite = null; emit({ feedbackClearBusy: false }); }
       }
     },
     async queryLibrary(query = libraryOptions.query, offset = 0) {
@@ -560,10 +640,19 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
       });
       emit({ libraryQuery: query, libraryBusy: true, libraryError: '' });
       try {
-        const result = await Promise.race([connection.rpc.call('/api', 'fishfm/library', libraryOptions, controller.signal), interrupted]);
-        if (version !== libraryEpoch) return;
-        if (!result.ok) throw result.error;
-        emit(project(result.value, version));
+        // Finish the outstanding request before repeating the selected query.
+        // A retry shares the original timeout and can be superseded by typing.
+        let retryMissingStamp = true;
+        for (;;) {
+          searchRevision = undefined;
+          const result = await Promise.race([connection.rpc.call('/api', 'fishfm/library', libraryOptions, controller.signal), interrupted]);
+          if (version !== libraryEpoch) return;
+          if (!result.ok) throw result.error;
+          const changed = searchRevision && result.value.library?.revision !== searchRevision;
+          const lostStamp = searchRevision === null && retryMissingStamp;
+          if (!changed && !lostStamp) return emit(project(result.value, version));
+          retryMissingStamp = false;
+        }
       } catch (error) {
         if (version === libraryEpoch) emit({ libraryError: failure(error) });
       } finally {
@@ -670,7 +759,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
         const projected = project(stateValue, libraryVersion, playbackVersion);
         emit({ ...projected, ...(changesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}),
           ...(['resetTaste','resetLibrary','undoTasteReset','setRecommendationMode'].includes(type)?{summaryNotice:'',summaryError:''}:{}),...(type==='resetLibrary'?{imported:null,importAttempts:[]}:{}), notice: feedbackNotice || (transport ? '' : '已保存到本机') });
-        if (changesLibrary) followLibrary(stateValue, libraryVersion);
+        if (changesLibrary) followLibrary(stateValue.libraryPending, libraryVersion);
       } catch (error) {
         if (transport && transportWrite !== request) return;
         const actionError = ['no_candidates', 'autonomy_blocked', 'constraint_conflict', 'invalid_command', 'media_unavailable','stale_track','summary_busy','no_reset_backup','invalid_track'].includes(error?.code);
@@ -750,14 +839,15 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
         update({ login, playlists: value.playlists ?? previous.playlists,
           imported: action === 'logout' ? null : value.imported ?? previous.imported,
           importAttempts: action === 'import' ? value.attempts ?? [] : previous.importAttempts ?? [], notice, error: '' });
-        followLibrary(value, libraryVersion);
+        followLibrary(value.libraryPending, libraryVersion);
       } catch (error) {
         if (disposed || platformWrites.get(provider) !== request) return;
         ++platformEpoch;
         let latest = {}, recoveryError = null;
         try {
+          const recoveryLibraryEpoch = libraryEpoch;
           const refreshed = await connection.rpc.call('/api', 'fishfm/state', { library: libraryOptions }, request.signal);
-          if (refreshed?.ok) latest = project(refreshed.value, libraryEpoch, playbackVersion);
+          if (refreshed?.ok) latest = project(refreshed.value, recoveryLibraryEpoch, playbackVersion);
           else recoveryError = refreshed?.error;
         } catch (failure) { recoveryError = failure; }
         const previous = state.platformStates[provider] ?? (provider === 'netease' ? { login: state.login } : {});
@@ -839,6 +929,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
       finally{clearTimeout(timeout);summaryWrite=null;emit({summaryBusy:false});}
     },
     dispose() { disposed = true; ++epoch; ++libraryEpoch; ++feedbackEpoch; ++profileEpoch; ++networkProxyEpoch; networkProxyRead?.abort(); networkProxyWrite?.abort(); profileRead?.abort(); profileRead = null; clearTimeout(profileTimer); profileTimer = null; profileRefreshQueued = false; profileDirty = false; feedbackRead?.abort(); feedbackWrite?.abort(); clearInterval(timer); clearTimeout(playbackTimer); read?.abort(); writes.forEach(request => request.abort()); libraryRead?.abort();summaryWrite?.abort();expressionWrite?.abort(); listeners.clear();
+      visibilityListeners.clear();
       window.removeEventListener?.('storage', syncPlaybackEffects);
       window.removeEventListener?.('storage', syncGuidePreference);
       window.removeEventListener?.('storage', syncSettingsLayout);

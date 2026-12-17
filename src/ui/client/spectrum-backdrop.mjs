@@ -1,5 +1,5 @@
 import React from 'react';
-import { h, progressPercent } from './shared.mjs';
+import { h, progressPercent, useOverlayState } from './shared.mjs';
 import { playbackPresentation } from './presentation.mjs';
 import { createSpectrumEngine, createSpectrumDriver, renderSpectrumScene, spectrumWhaleLine, spectrumEnergy, hashSeed, STRIP_BANDS, ROW_HEIGHT } from './spectrum-bars.mjs';
 import { createWhaleDirector, stampWhale } from './spectrum-whale.mjs';
@@ -93,8 +93,8 @@ function composeField(painter, frame, whale, columns, rows, phase, fluid = true)
 // whaleEager 只给预览 harness 与回归用：生产注册不传，彩蛋保持默认的低频
 // 节奏。用布尔 props 而不是 window 开关，避免页面脚本能改写彩蛋频率。
 export function SpectrumBackdrop({ controller, usePanelInfo, whaleEager = false, spectrumFluid = true }) {
-  const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const activePanelId = typeof usePanelInfo === 'function' ? usePanelInfo(info => info.activePanelId) : null;
+  const state = useOverlayState(controller, activePanelId, 'spectrumVisible');
   const rootRef = React.useRef(null);
   const canvasRef = React.useRef(null);
   const painterRef = React.useRef(null);

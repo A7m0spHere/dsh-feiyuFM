@@ -1,6 +1,13 @@
-// 播放进度平滑显示：状态每 ~2.2 秒轮询一次，直接渲染会在界面上"跳格"。
-// 以最近一次服务端进度为锚点，播放中按本地时钟插值推进；暂停、切歌或
-// 收到新快照时重新锚定。首次渲染与无锚点时返回服务端原值。
+// A retained tab may first render this profile long after the controller received it.
+export function recommendationTiming(view, receivedAt, localNow) {
+  const gate = view?.recommendationAvailability;
+  const serverAtReceipt = gate?.serverNow ?? view?.generatedAt ?? receivedAt;
+  const serverNow = serverAtReceipt + Math.max(0, localNow - receivedAt);
+  const deadline = gate?.reason === 'summary_retry_limit' ? gate.resetAt
+    : gate?.reason === 'summary_cooldown' ? gate.retryAt : null;
+  return { serverNow, wakeAt: deadline > serverNow ? receivedAt + (deadline - serverAtReceipt) : null };
+}
+
 export function recommendationActionState(availability,now){
  let reason=availability?.reason;
  const seconds=Math.max(0,Math.ceil(((availability?.retryAt??now)-now)/1000));
@@ -23,6 +30,9 @@ export function recommendationFeedback(error){
  return{expected:Boolean(messages[error?.code]),message:messages[error?.code]||error?.message||'这次挑歌没有完成，请稍后重试。',code:error?.code||'model_failed'};
 }
 
+// 播放进度平滑显示：状态每 ~2.2 秒轮询一次，直接渲染会在界面上"跳格"。
+// 以最近一次服务端进度为锚点，播放中按本地时钟插值推进；暂停、切歌或
+// 收到新快照时重新锚定。首次渲染与无锚点时返回服务端原值。
 export function interpolatedPosition({ anchor, playInstanceId, positionMs, durationMs, now, active }) {
   if (!active || !anchor || anchor.id !== playInstanceId) return positionMs;
   const advanced = anchor.ms + Math.max(0, now - anchor.at);
@@ -54,7 +64,7 @@ export function playbackControls(state) {
   const preparing = !snapshot?.paused && ['resolving', 'selecting'].includes(snapshot?.status);
   const canPause = (pending && !['pause', 'stopForToday'].includes(pending) && !(pending === 'seek' && snapshot?.paused))
     || (current && !snapshot.paused) || preparing;
-  const hasMusic = current || state.library?.total || snapshot?.queue?.length
+  const hasMusic = current || (state.libraryReady !== false && state.library?.total) || snapshot?.queue?.length
     || state.persona?.recommendationPipeline?.playbackPool?.available
     || state.persona?.recommendationPipeline?.tracks?.length || state.persona?.recommendations?.verified?.length;
   return {

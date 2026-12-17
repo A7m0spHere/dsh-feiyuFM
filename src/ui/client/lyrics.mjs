@@ -2,6 +2,8 @@ import React from 'react';
 import { h, minutes } from './shared.mjs';
 import { canSeekPlayback } from './presentation.mjs';
 
+const skipLyricClock = () => () => {};
+
 export function lyricLineIndex(lines, positionMs) {
   let low = 0, high = lines.length;
   while (low < high) { const mid = (low + high) >>> 1; if (lines[mid].startMs <= positionMs) low = mid + 1; else high = mid; }
@@ -42,7 +44,7 @@ export function Lyrics({ controller, snapshot, connected, visible, progress, mot
   const value = loaded?.key === key ? loaded : null;
   const data = value?.data;
   const lines = data?.lines ?? [];
-  const index = React.useSyncExternalStore(progress.subscribe,
+  const index = React.useSyncExternalStore(visible && pageVisible ? progress.subscribe : skipLyricClock,
     () => visible && pageVisible ? lyricLineIndex(lines, progress.read()) : -1);
   React.useLayoutEffect(() => {
     const shown = Boolean(visible && pageVisible);

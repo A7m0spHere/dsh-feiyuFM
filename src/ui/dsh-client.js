@@ -923,6 +923,15 @@ window.__ModuleLoader__.load({
 
     // src/ui/client/shared.mjs
     const h = React.createElement;
+    // An invisible overlay listens for its switch, not the playback clock.
+    const noOverlaySubscription = () => () => {};
+    function useOverlayState(controller, activePanelId, preference) {
+      const enabled = React.useSyncExternalStore(controller.subscribeVisibility, () => controller.getSnapshot()[preference]);
+      const visible = enabled && activePanelId !== 'fishfm';
+      const shown = React.useSyncExternalStore(visible ? controller.subscribe : noOverlaySubscription,
+        () => visible ? controller.getSnapshot() : null);
+      return shown ?? controller.getSnapshot();
+    }
     const EXPRESSION_LABELS = {current:'保持当前',concise:'更简洁',lively:'更活泼'};
     const minutes = ms => { const seconds = Math.floor(Math.max(0, ms || 0) / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
     const progressPercent = current => {
@@ -935,9 +944,16 @@ window.__ModuleLoader__.load({
     const stageNames = { login_status: '读取登录状态', user_record: '请求近期记录', likelist: '读取喜欢列表', user_playlist: '读取用户歌单', playlist_detail: '读取歌单详情', song_detail: '读取歌曲详情', accountInfo: '读取登录状态', recentTracks: '请求近期记录', likedTracks: '读取喜欢列表', playlists: '读取用户歌单', playlistTracks: '读取歌单详情', songDetails: '读取歌曲详情' };
 
     // src/ui/client/presentation.mjs
-    // 播放进度平滑显示：状态每 ~2.2 秒轮询一次，直接渲染会在界面上"跳格"。
-    // 以最近一次服务端进度为锚点，播放中按本地时钟插值推进；暂停、切歌或
-    // 收到新快照时重新锚定。首次渲染与无锚点时返回服务端原值。
+    // A retained tab may first render this profile long after the controller received it.
+    function recommendationTiming(view, receivedAt, localNow) {
+      const gate = view?.recommendationAvailability;
+      const serverAtReceipt = gate?.serverNow ?? view?.generatedAt ?? receivedAt;
+      const serverNow = serverAtReceipt + Math.max(0, localNow - receivedAt);
+      const deadline = gate?.reason === 'summary_retry_limit' ? gate.resetAt
+        : gate?.reason === 'summary_cooldown' ? gate.retryAt : null;
+      return { serverNow, wakeAt: deadline > serverNow ? receivedAt + (deadline - serverAtReceipt) : null };
+    }
+
     function recommendationActionState(availability,now){
      let reason=availability?.reason;
      const seconds=Math.max(0,Math.ceil(((availability?.retryAt??now)-now)/1000));
@@ -960,6 +976,9 @@ window.__ModuleLoader__.load({
      return{expected:Boolean(messages[error?.code]),message:messages[error?.code]||error?.message||'这次挑歌没有完成，请稍后重试。',code:error?.code||'model_failed'};
     }
 
+    // 播放进度平滑显示：状态每 ~2.2 秒轮询一次，直接渲染会在界面上"跳格"。
+    // 以最近一次服务端进度为锚点，播放中按本地时钟插值推进；暂停、切歌或
+    // 收到新快照时重新锚定。首次渲染与无锚点时返回服务端原值。
     function interpolatedPosition({ anchor, playInstanceId, positionMs, durationMs, now, active }) {
       if (!active || !anchor || anchor.id !== playInstanceId) return positionMs;
       const advanced = anchor.ms + Math.max(0, now - anchor.at);
@@ -991,7 +1010,7 @@ window.__ModuleLoader__.load({
       const preparing = !snapshot?.paused && ['resolving', 'selecting'].includes(snapshot?.status);
       const canPause = (pending && !['pause', 'stopForToday'].includes(pending) && !(pending === 'seek' && snapshot?.paused))
         || (current && !snapshot.paused) || preparing;
-      const hasMusic = current || state.library?.total || snapshot?.queue?.length
+      const hasMusic = current || (state.libraryReady !== false && state.library?.total) || snapshot?.queue?.length
         || state.persona?.recommendationPipeline?.playbackPool?.available
         || state.persona?.recommendationPipeline?.tracks?.length || state.persona?.recommendations?.verified?.length;
       return {
@@ -1164,6 +1183,17 @@ window.__ModuleLoader__.load({
       try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage can be disabled */ }
     };
 
+    // RPC returns new objects even for a paused, unchanged player. Compare only
+    // polled JSON values: platform authorization and expiring picks can change
+    // independently of the playback revision.
+    function sameProjection(a, b) {
+      if (a === b) return true;
+      if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+      const keys = Object.keys(a);
+      return keys.length === Object.keys(b).length
+        && keys.every(key => Object.hasOwn(b, key) && sameProjection(a[key], b[key]));
+    }
+
     function createController(connection, { onPlaybackTrace = null } = {}) {
       // Bounded, in-memory timings contain identifiers only, never titles or media
       // handles. A diagnostic reader can correlate RPC and host stages without
@@ -1209,6 +1239,7 @@ window.__ModuleLoader__.load({
       const platformWrites = new Map();
       const transportCommands = new Set(['pause', 'resume', 'next', 'previous', 'seek', 'requestTrack', 'stopForToday']);
       let libraryOptions = { query: '', offset: 0, limit: 12 };
+      let librarySuspended = false, searchRevision;
       let feedbackOptions = { query: '', filter: 'all', offset: 0, limit: 12 };
       let feedbackOpen = false, feedbackEpoch = 0, feedbackRead, feedbackWrite, feedbackRetry;
       let feedbackRevision = -1, feedbackRequestedRevision = -1, feedbackRefreshQueued = false;
@@ -1217,6 +1248,7 @@ window.__ModuleLoader__.load({
       // playback or taste invalidates it, never on the 2.2s light poll.
       let profileWanted = false, profileRead = null, profileEpoch = 0, profileRefreshQueued = false, profileDirty = false, profileTimer;
       const listeners = new Set();
+      const visibilityListeners = new Set();
       const emit = (patch) => { if (!disposed) {
         const account = patch.snapshot?.musicAccount ?? state.snapshot?.musicAccount;
         const accountChanged = patch.snapshot?.musicAccount && state.snapshot?.musicAccount
@@ -1225,15 +1257,23 @@ window.__ModuleLoader__.load({
           ++libraryEpoch; libraryRead?.abort(); libraryRead = null;
           ++profileEpoch; profileRead?.abort(); profileRead = null;
           ++feedbackEpoch; feedbackRead?.abort(); feedbackRead = null;
+          feedbackWrite?.abort(); feedbackWrite = null;
+          feedbackOpen = false;
+          feedbackOptions = { query: '', filter: 'all', offset: 0, limit: 12 };
           feedbackRetry = null; feedbackRevision = -1; feedbackRequestedRevision = -1;
           libraryOptions = { query: '', offset: 0, limit: 12 };
           patch = { ...patch, platforms: patch.platforms ?? {}, platformStates: {}, login: null, imported: null, playlists: null, importAttempts: [],
             libraryQuery: '', libraryBusy: false, libraryError: '', libraryReady: false,
             insights: null, persona: null, profileState: 'idle', profileError: '', feedbackPage: null, feedbackListBusy: false,
-            feedbackError: '', feedbackNotice: '', summaryNotice: '', summaryError: '' };
+            feedbackClearBusy: false, feedbackError: '', feedbackNotice: '', summaryNotice: '', summaryError: '' };
         }
-        if (account && patch.library && patch.library.accountRevision !== account.revision) {
+        if (patch.library && ((account && patch.library.accountRevision !== account.revision)
+          || (accountChanged && (patch.library.query || patch.library.offset)))) {
           patch = { ...patch }; delete patch.library;
+        }
+        if (patch.library && Number.isSafeInteger(patch.library.total) && patch.library.total >= 0) {
+          patch.libraryReady = !librarySuspended;
+          if (patch.library.offset !== undefined) libraryOptions = { ...libraryOptions, offset: patch.library.offset };
         }
         if (accountChanged && !patch.library) patch.library = { total: 0, tracks: [], accountRevision: account.revision };
         if (patch.insights?.feedback) {
@@ -1257,9 +1297,11 @@ window.__ModuleLoader__.load({
             &&(!state.expression||value.revision>=state.expression.revision))patch.expression=value;
         }
         if(patch.persona?.generatedAt<state.persona?.generatedAt){patch={...patch};delete patch.persona;}
+        if (patch.persona && patch.persona !== state.persona) patch.personaReceivedAt = Date.now();
         if(patch.error==='')patch={...patch,errorCode:null};
         const previous = state.snapshot;
-        if (patch.library && patch.library !== state.library && Number.isSafeInteger(patch.library.total) && patch.library.total >= 0) patch.libraryReady = true;
+        // Midnight can change the stop-for-today banner without a new Core revision.
+        if (patch.snapshot) patch.blockedToday = patch.snapshot.blockUntil > Date.now();
         const candidate = { ...state, ...patch };
         if (candidate.guideStatus === 'pending') {
           const decision = firstUseDecision(candidate);
@@ -1269,12 +1311,18 @@ window.__ModuleLoader__.load({
             patch = { ...patch, guideStatus: status, guideVisible: decision === 'new' };
           }
         }
-        state = { ...state, ...patch }; listeners.forEach(fn => fn());
+        if (Object.keys(patch).some(key => patch[key] !== state[key])) {
+          const next = { ...state, ...patch };
+          const visibilityChanged = next.widgetVisible !== state.widgetVisible || next.spectrumVisible !== state.spectrumVisible;
+          state = next;
+          listeners.forEach(fn => fn());
+          if (visibilityChanged) visibilityListeners.forEach(fn => fn());
+        }
         if (accountChanged) {
           const revision = account.revision;
           Promise.resolve().then(() => {
             if (disposed || state.snapshot?.musicAccount?.revision !== revision) return;
-            if (account.provider && !libraryRead) void controllerApi.queryLibrary();
+            if (account.provider && !libraryRead && !state.libraryReady) void controllerApi.queryLibrary();
             if (profileWanted && !profileRead) void loadProfile();
           });
         }
@@ -1312,7 +1360,18 @@ window.__ModuleLoader__.load({
         emit({ settingsLayout: normalizeSettingsLayout(readPreference(SETTINGS_LAYOUT_KEY, null)) });
       };
       window.addEventListener?.('storage', syncSettingsLayout);
-      const syncVisibility = () => { if (document.hidden) clearTimeout(playbackTimer); else followPlayback(); };
+      function suspendPolling() {
+        clearTimeout(playbackTimer);
+        ++epoch; read?.abort(); read = null;
+        // Retain the page for validation, but neither manual start nor a row
+        // may play it until the next visible poll confirms the library.
+        librarySuspended = true;
+        if (state.libraryReady) emit({ libraryReady: false });
+      }
+      const syncVisibility = () => {
+        if (document.hidden) suspendPolling();
+        else if (listeners.size) void refresh();
+      };
       document.addEventListener?.('visibilitychange', syncVisibility);
       const failure = error => `${error?.message || '音乐服务连接失败，请刷新重试。'}${error?.code ? ` (${error.code})` : ''}`;
       const unreachable = error => !error?.code || ['core_unavailable', 'core_exited', 'core_start_failed',
@@ -1320,17 +1379,15 @@ window.__ModuleLoader__.load({
       const project = (value, libraryVersion, playbackVersion = null, platformVersion = platformEpoch) => {
         const patch = { ...value };
         delete patch.libraryPending;
+        delete patch.libraryRevision;
         if (platformVersion !== platformEpoch) { delete patch.platforms; delete patch.platformError; }
         else if (patch.platformError) patch.platforms = {};
         else if (Object.hasOwn(patch, 'platforms')) patch.platformError = '';
         if (libraryVersion !== libraryEpoch) { delete patch.library; delete patch.libraryError; }
-        else if (Object.hasOwn(patch, 'library')) {
-          patch.libraryError ??= '';
-          if (patch.library?.offset !== undefined) libraryOptions = { ...libraryOptions, offset: patch.library.offset };
-        }
+        else if (Object.hasOwn(patch, 'library')) patch.libraryError ??= '';
         const incoming = patch.snapshot, current = state.snapshot;
         if (incoming?.musicAccount && current?.musicAccount && incoming.musicAccount.revision < current.musicAccount.revision) {
-          for (const key of ['snapshot', 'platforms', 'platformError', 'library', 'libraryError', 'insights', 'persona']) delete patch[key];
+          for (const key of ['snapshot', 'platforms', 'platformError', 'library', 'libraryError', 'libraryReady', 'insights', 'persona']) delete patch[key];
           return patch;
         }
         // Startup retains revision but advances commandVersion and restores pause.
@@ -1361,10 +1418,11 @@ window.__ModuleLoader__.load({
         // write's old page cannot replace it; re-read that selected view instead.
         if (!sameView) { delete reply.library; delete reply.libraryError; }
         if (!Object.hasOwn(reply, 'library') && !Object.hasOwn(reply, 'libraryError')) reply.libraryPending = true;
+        if (!reply.library) reply.libraryReady = false;
         return reply;
       }
-      function followLibrary(value, requestedVersion) {
-        if (value.libraryPending && requestedVersion === libraryEpoch && !libraryRead && !state.libraryError) {
+      function followLibrary(pending, requestedVersion) {
+        if (pending && requestedVersion === libraryEpoch && !libraryRead && !state.libraryError) {
           void controllerApi.queryLibrary(libraryOptions.query, libraryOptions.offset);
         }
       }
@@ -1476,14 +1534,44 @@ window.__ModuleLoader__.load({
         });
         try {
           const playbackOnly = Boolean(state.transportPending || state.snapshot?.seekPending || ['resolving', 'selecting'].includes(state.snapshot?.status));
-          // Every poll stays light: snapshot/platforms/library only. Profile data is
-          // loaded on demand by ensureProfile and refreshed by invalidation events.
+          const page = state.library;
+          const known = state.connected && !state.libraryError && !libraryRead
+            && page?.revision && page.query === libraryOptions.query.trim()
+            && page.offset === libraryOptions.offset && page.limit === libraryOptions.limit
+            && page.accountRevision === state.snapshot?.musicAccount?.revision;
+          // Explicit searches always read the selected page. A steady poll only
+          // validates the page that was actually accepted for this account.
+          const payload = playbackOnly ? { playbackOnly: true } : { minimal: true, library: libraryOptions,
+            ...(known ? { knownLibrary: page.revision } : {}),
+            ...(libraryRead ? { libraryInFlight: true } : {}) };
           const result = await Promise.race([connection.rpc.call('/api', 'fishfm/state',
-            playbackOnly ? { playbackOnly: true } : { minimal: true, library: libraryOptions }, controller.signal), interrupted]);
+            payload, controller.signal), interrupted]);
           if (version !== epoch) return;
           if (!result.ok) throw result.error;
           if (!result.value?.snapshot || typeof result.value.snapshot !== 'object') throw { code: 'invalid_state', message: '音乐服务状态应答不完整，请重试。' };
           const projected = project(result.value, libraryVersion, playbackVersion, platformVersion);
+          let pending = result.value.libraryPending;
+          // Typing may start a new search while validation is returning. The
+          // result still describes the cached page, never the new selection.
+          const checked = (payload.libraryInFlight || (known && pending)) && Object.hasOwn(result.value, 'libraryRevision');
+          if (!playbackOnly && (libraryVersion === libraryEpoch || (checked && libraryRead && state.library === page))) {
+            librarySuspended = false;
+            if (checked) {
+              const revision = result.value.libraryRevision;
+              if (libraryRead) searchRevision = revision;
+              // The search may have finished while the poll was in flight.
+              // Compare the page we have now, not the one we started with.
+              projected.libraryReady = Boolean(revision && revision === state.library.revision);
+              if (!libraryRead && !projected.libraryReady) pending = true;
+            } else if (pending || projected.libraryError) {
+              projected.libraryReady = false;
+            } else if (known && state.library === page) {
+              projected.libraryReady = true;
+            }
+          }
+          for (const key of ['snapshot', 'platforms', 'features', 'library']) {
+            if (Object.hasOwn(projected, key) && sameProjection(state[key], projected[key])) projected[key] = state[key];
+          }
           const discovery = projected.snapshot?.discovery;
           const finishedDiscovery = state.notice === '正在找新歌…' && discovery && !discovery.refreshing;
           const wasConnected = state.connected;
@@ -1491,7 +1579,7 @@ window.__ModuleLoader__.load({
             notice: discovery.state === 'disabled' ? '探索已关闭。' : discovery.reason && discovery.reason !== 'no-unfamiliar-candidates'
               ? '新歌没找成功，请查看状态。' : '新歌列表已更新。',
           } : {}) });
-          followLibrary(result.value, libraryVersion);
+          followLibrary(pending, libraryVersion);
           if (profileWanted && state.profileState === 'idle' && !profileRead) void loadProfile();
           // A reconnect can leave the cached profile stale; refresh it once.
           else if (profileWanted && !wasConnected && state.profileState === 'ready') scheduleProfileRefresh();
@@ -1605,18 +1693,28 @@ window.__ModuleLoader__.load({
         },
         async playOrPause() {
           if (state.snapshot?.current) return this.command(state.snapshot.paused ? 'resume' : 'pause');
+          if (playbackControls(state).playDisabled) return;
           // Manual mode stays manual: start one library song without enabling autonomy.
           const provider = state.snapshot?.playbackSource?.provider ?? 'netease';
           const firstTrack = [state.library?.firstTrack, ...(state.library?.tracks ?? [])].find(track => track?.provider === provider);
-          if (!state.snapshot?.settings?.listening && firstTrack) {
+          if (state.libraryReady && !state.snapshot?.settings?.listening && firstTrack) {
             return this.command('requestTrack', firstTrack);
           }
           return this.command('resume');
         },
+        // Hidden shell overlays only need local visibility changes. They must not
+        // keep the state poll alive when the main panel has also unmounted.
+        subscribeVisibility(fn) {
+          visibilityListeners.add(fn);
+          return () => visibilityListeners.delete(fn);
+        },
         subscribe(fn) {
           listeners.add(fn);
-          if (listeners.size === 1) { refresh(); timer = setInterval(() => { if (!document.hidden) refresh(); }, 2200); }
-          return () => { listeners.delete(fn); if (!listeners.size) { clearInterval(timer); clearTimeout(playbackTimer); ++epoch; read?.abort(); read = null; } };
+          if (listeners.size === 1) {
+            if (!document.hidden) void refresh();
+            timer = setInterval(() => { if (!document.hidden) refresh(); }, 2200);
+          }
+          return () => { listeners.delete(fn); if (!listeners.size) { clearInterval(timer); suspendPolling(); } };
         },
         refresh,
         // Called by the panel when a tab that shows insights/persona becomes visible.
@@ -1658,15 +1756,16 @@ window.__ModuleLoader__.load({
             applyFeedbackPage(result.value?.feedbackPage, version);
             emit({ feedbackNotice: '已撤销这首歌的推荐反馈。' });
           } catch (error) {
+            if (version !== feedbackEpoch) return;
             if (error?.code) feedbackRetry = null;
             emit({ feedbackError: error?.message || '撤销结果未确认，请刷新核对或重试。' });
             if (error?.code === 'feedback_conflict') {
               await queryFeedback();
-              emit({ feedbackNotice: '反馈已更新，请核对最新列表后重新操作。' });
+              if (feedbackWrite === request) emit({ feedbackNotice: '反馈已更新，请核对最新列表后重新操作。' });
             }
           } finally {
-            clearTimeout(timeout); feedbackWrite = null;
-            emit({ feedbackClearBusy: false });
+            clearTimeout(timeout);
+            if (feedbackWrite === request) { feedbackWrite = null; emit({ feedbackClearBusy: false }); }
           }
         },
         async queryLibrary(query = libraryOptions.query, offset = 0) {
@@ -1684,10 +1783,19 @@ window.__ModuleLoader__.load({
           });
           emit({ libraryQuery: query, libraryBusy: true, libraryError: '' });
           try {
-            const result = await Promise.race([connection.rpc.call('/api', 'fishfm/library', libraryOptions, controller.signal), interrupted]);
-            if (version !== libraryEpoch) return;
-            if (!result.ok) throw result.error;
-            emit(project(result.value, version));
+            // Finish the outstanding request before repeating the selected query.
+            // A retry shares the original timeout and can be superseded by typing.
+            let retryMissingStamp = true;
+            for (;;) {
+              searchRevision = undefined;
+              const result = await Promise.race([connection.rpc.call('/api', 'fishfm/library', libraryOptions, controller.signal), interrupted]);
+              if (version !== libraryEpoch) return;
+              if (!result.ok) throw result.error;
+              const changed = searchRevision && result.value.library?.revision !== searchRevision;
+              const lostStamp = searchRevision === null && retryMissingStamp;
+              if (!changed && !lostStamp) return emit(project(result.value, version));
+              retryMissingStamp = false;
+            }
           } catch (error) {
             if (version === libraryEpoch) emit({ libraryError: failure(error) });
           } finally {
@@ -1794,7 +1902,7 @@ window.__ModuleLoader__.load({
             const projected = project(stateValue, libraryVersion, playbackVersion);
             emit({ ...projected, ...(changesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}),
               ...(['resetTaste','resetLibrary','undoTasteReset','setRecommendationMode'].includes(type)?{summaryNotice:'',summaryError:''}:{}),...(type==='resetLibrary'?{imported:null,importAttempts:[]}:{}), notice: feedbackNotice || (transport ? '' : '已保存到本机') });
-            if (changesLibrary) followLibrary(stateValue, libraryVersion);
+            if (changesLibrary) followLibrary(stateValue.libraryPending, libraryVersion);
           } catch (error) {
             if (transport && transportWrite !== request) return;
             const actionError = ['no_candidates', 'autonomy_blocked', 'constraint_conflict', 'invalid_command', 'media_unavailable','stale_track','summary_busy','no_reset_backup','invalid_track'].includes(error?.code);
@@ -1874,14 +1982,15 @@ window.__ModuleLoader__.load({
             update({ login, playlists: value.playlists ?? previous.playlists,
               imported: action === 'logout' ? null : value.imported ?? previous.imported,
               importAttempts: action === 'import' ? value.attempts ?? [] : previous.importAttempts ?? [], notice, error: '' });
-            followLibrary(value, libraryVersion);
+            followLibrary(value.libraryPending, libraryVersion);
           } catch (error) {
             if (disposed || platformWrites.get(provider) !== request) return;
             ++platformEpoch;
             let latest = {}, recoveryError = null;
             try {
+              const recoveryLibraryEpoch = libraryEpoch;
               const refreshed = await connection.rpc.call('/api', 'fishfm/state', { library: libraryOptions }, request.signal);
-              if (refreshed?.ok) latest = project(refreshed.value, libraryEpoch, playbackVersion);
+              if (refreshed?.ok) latest = project(refreshed.value, recoveryLibraryEpoch, playbackVersion);
               else recoveryError = refreshed?.error;
             } catch (failure) { recoveryError = failure; }
             const previous = state.platformStates[provider] ?? (provider === 'netease' ? { login: state.login } : {});
@@ -1963,6 +2072,7 @@ window.__ModuleLoader__.load({
           finally{clearTimeout(timeout);summaryWrite=null;emit({summaryBusy:false});}
         },
         dispose() { disposed = true; ++epoch; ++libraryEpoch; ++feedbackEpoch; ++profileEpoch; ++networkProxyEpoch; networkProxyRead?.abort(); networkProxyWrite?.abort(); profileRead?.abort(); profileRead = null; clearTimeout(profileTimer); profileTimer = null; profileRefreshQueued = false; profileDirty = false; feedbackRead?.abort(); feedbackWrite?.abort(); clearInterval(timer); clearTimeout(playbackTimer); read?.abort(); writes.forEach(request => request.abort()); libraryRead?.abort();summaryWrite?.abort();expressionWrite?.abort(); listeners.clear();
+          visibilityListeners.clear();
           window.removeEventListener?.('storage', syncPlaybackEffects);
           window.removeEventListener?.('storage', syncGuidePreference);
           window.removeEventListener?.('storage', syncSettingsLayout);
@@ -2249,6 +2359,8 @@ window.__ModuleLoader__.load({
     }
 
     // src/ui/client/lyrics.mjs
+    const skipLyricClock = () => () => {};
+
     function lyricLineIndex(lines, positionMs) {
       let low = 0, high = lines.length;
       while (low < high) { const mid = (low + high) >>> 1; if (lines[mid].startMs <= positionMs) low = mid + 1; else high = mid; }
@@ -2289,7 +2401,7 @@ window.__ModuleLoader__.load({
       const value = loaded?.key === key ? loaded : null;
       const data = value?.data;
       const lines = data?.lines ?? [];
-      const index = React.useSyncExternalStore(progress.subscribe,
+      const index = React.useSyncExternalStore(visible && pageVisible ? progress.subscribe : skipLyricClock,
         () => visible && pageVisible ? lyricLineIndex(lines, progress.read()) : -1);
       React.useLayoutEffect(() => {
         const shown = Boolean(visible && pageVisible);
@@ -2528,7 +2640,8 @@ window.__ModuleLoader__.load({
       const matched = paged ? library.matched : tracks.length;
       const pages = Math.max(1, Math.ceil(matched / 12));
       const currentPage = paged ? Math.floor(library.offset / 12) : Math.min(page, pages - 1);
-      const waiting = state.libraryBusy || (paged && library.query !== query.trim());
+      const waiting = state.libraryBusy || (state.libraryReady === false && library.total > 0)
+        || (paged && library.query !== query.trim());
       const visible = waiting || state.libraryError ? [] : paged ? tracks : tracks.slice(currentPage * 12, (currentPage + 1) * 12);
       const changePage = next => paged ? controller.queryLibrary(query, next * 12) : setPage(next);
       const current = state.snapshot?.current;
@@ -2561,18 +2674,30 @@ window.__ModuleLoader__.load({
     }
 
     // src/ui/client/persona.mjs
+    const PICK_PREVIEW_COUNT = 3;
+
+    function RemainingPicks({ tracks, song }) {
+      const [expanded, setExpanded] = React.useState(false);
+      // Let the browser handle the disclosure and keyboard focus. Mount rows only
+      // after the native details opens, and forget them on close or unmount.
+      return h('details', { className: 'fm-disclosure fm-all-picks',
+        onToggle: event => setExpanded(event.currentTarget.open) },
+        h('summary', null, `查看其余 ${tracks.length - PICK_PREVIEW_COUNT} 首`),
+        expanded && h('div', { className: 'fm-picks' },
+          tracks.slice(PICK_PREVIEW_COUNT).map((track, index) => song(track, index + PICK_PREVIEW_COUNT))));
+    }
+
     function Persona({state,controller,settingsOnly=false,selectedModel='',onSelectModel}) {
       const view=state.persona;
       const [budget,setBudget]=React.useState(100000),[output,setOutput]=React.useState(256);
-      const [localNow,setLocalNow]=React.useState(()=>Date.now());
-      const clock=React.useRef({view,receivedAt:Date.now()});
-      if(clock.current.view!==view)clock.current={view,receivedAt:Date.now()};
-      React.useEffect(()=>{
-        const gate=view?.recommendationAvailability,deadline=gate?.reason==='summary_retry_limit'?gate.resetAt:gate?.retryAt;
-        if(!deadline)return undefined;
-        const timer=setTimeout(()=>setLocalNow(Date.now()),Math.max(0,deadline-(gate.serverNow??Date.now())));
-        return()=>clearTimeout(timer);
-      },[view?.recommendationAvailability]);
+      const receivedAt = React.useMemo(() => state.personaReceivedAt ?? Date.now(), [view, state.personaReceivedAt]);
+      const { serverNow, wakeAt } = recommendationTiming(view, receivedAt, Date.now());
+      const [tick, setTick] = React.useState(0);
+      React.useEffect(() => {
+        if (settingsOnly || wakeAt === null) return undefined;
+        const timer = setTimeout(() => setTick(n => n + 1), Math.max(0, wakeAt - Date.now()));
+        return () => clearTimeout(timer);
+      }, [settingsOnly, wakeAt, tick]);
       React.useEffect(()=>{if(view){setBudget(view.policy.dailyTokens);setOutput(view.policy.maxOutputTokens);}},[view?.policy?.dailyTokens,view?.policy?.maxOutputTokens]);
       if(!view)return null;
       const {ledger,policy}=view;
@@ -2584,7 +2709,6 @@ window.__ModuleLoader__.load({
       const previous=saved&&routes.find(route=>route.provider===saved.provider&&route.model===saved.model);
       const chosen=routes.some(item=>key(item)===selectedModel)?selectedModel:(previous?key(previous):routes[0]?key(routes[0]):'');
       const route=routes.find(item=>key(item)===chosen),referenceCount=pipeline.referenceCount??state.library?.total??0;
-      const serverNow=(view.generatedAt??localNow)+Math.max(0,localNow-clock.current.receivedAt);
       const autonomous=state.snapshot?.settings?.listening===true&&!(state.snapshot?.blockUntil>serverNow);
       const availability=view.recommendationAvailability,limit=state.summaryLimit;
       const budgetBlocked=limit?.code==='budget_exhausted'&&limit.remainingTokens===ledger.remainingTokens;
@@ -2621,8 +2745,9 @@ window.__ModuleLoader__.load({
       return h('section',{className:'fm-pool-section','aria-label':'大肥鱼可选的歌'},h('div',{className:'fm-card fm-persona-card','aria-busy':Boolean(busy)},
         h('div',{className:'fm-pool-heading'},h('h2',null,'大肥鱼可选的歌'),state.connected&&h('span',{className:'fm-pool-count'},poolAvailable?`${playbackPool.available} 首可选`:`${tracks.length} 首 · 当前批次`)),
         h('p',{className:'fm-pool-status',role:'status','aria-live':'polite'},status),
-        tracks.length>0&&h('div',{className:'fm-picks'},tracks.slice(0,3).map(song)),
-        tracks.length>3&&h('details',{className:'fm-disclosure fm-all-picks'},h('summary',null,`查看其余 ${tracks.length-3} 首`),h('div',{className:'fm-picks'},tracks.slice(3).map((track,index)=>song(track,index+3)))),
+        tracks.length>0&&h('div',{className:'fm-picks'},tracks.slice(0,PICK_PREVIEW_COUNT).map(song)),
+        tracks.length > PICK_PREVIEW_COUNT && h(RemainingPicks, {
+          key: state.snapshot?.musicAccount?.revision ?? state.snapshot?.playbackSource?.revision, tracks, song }),
         action.message&&h('p',{className:'fm-recommendation-status',role:'status'},action.message),
         state.summaryError&&h('div',{className:'fm-notice','data-error':true,role:'alert'},state.summaryError,h('p',null,tracks.length?'已有入选歌曲保留，可以继续点播。':'可先点播输入曲库，或稍后重试。'),
           state.summaryErrorCode&&h('details',{className:'fm-error-details'},h('summary',null,'技术详情'),h('code',null,state.summaryErrorCode))),
@@ -2913,6 +3038,16 @@ window.__ModuleLoader__.load({
       return (motion ?? 'full') === 'full' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     }
 
+    // Delay element construction until the page renders. Run once on hide so
+    // effects such as lyric following can stop, then retain the mounted subtree
+    // and its drafts. Login polling and network reconnect still need transitions.
+    function PanelPageBody({ render }) { return render(); }
+    const RetainedPanelPage = React.memo?.(PanelPageBody, (before, after) =>
+      !before.visible && !after.visible && before.controller === after.controller
+      && before.accountRevision === after.accountRevision && before.connected === after.connected
+      && before.platformStates === after.platformStates && before.pendingProvider === after.pendingProvider
+      && before.networkProxyBusy === after.networkProxyBusy) ?? PanelPageBody;
+
     function Panel({ controller, back }) {
       const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
       const snapshot = state.snapshot;
@@ -3057,7 +3192,7 @@ window.__ModuleLoader__.load({
       }, [guideFocus, view, state.guideVisible]);
       const selectedModel = state.recommendationChoice || '';
       const setSelectedModel = value => controller.chooseRecommendationModel(value);
-      React.useEffect(() => { if (snapshot) setRate(Math.round(settings.discoveryRate * 100)); }, [settings.discoveryRate]);
+      React.useEffect(() => { if (snapshot) setRate(Math.round(settings.discoveryRate * 100)); }, [settings.discoveryRate, account?.revision]);
       // Insights/persona are not part of the first frame; load them once this panel
       // is actually visible, then let invalidation events refresh them.
       React.useEffect(() => { controller.ensureProfile(); }, [controller]);
@@ -3078,7 +3213,7 @@ window.__ModuleLoader__.load({
             onClick: () => controller.command(command, !settings[field]) }, h('span')));
       }
       const button = (label, type, blocked = false, extra = {}) => h('button', { type: 'button', className: 'fm-button', disabled: disabled || blocked, onClick: () => controller.command(type), ...extra }, label);
-      const platformSection = h('section', null,
+      const platformSection = () => h('section', null,
         h('h2', null, '音乐平台', h('small', null, 'ACCOUNTS')),
         h('div', { className: 'fm-card' },
           ...[['netease', '网易云音乐'], ['qq', 'QQ 音乐']].filter(([id]) => !visiblePlatform || id === visiblePlatform).map(([id, title]) =>
@@ -3090,8 +3225,8 @@ window.__ModuleLoader__.load({
               ? '选择曲库来源并导入参考歌曲。' : '任选一个音乐平台扫码，登录后导入参考歌曲。'),
           h('p', { className: 'fm-platform-note' }, '网易云可导入近期记录、喜欢或歌单。QQ 可导入喜欢或歌单，使用手机 QQ 扫码。登录材料保存在本机加密存储中。')));
 
-      const preferencesColumn = h('div', {className:'fm-main-column'},
-            h(FeedbackSettings,{state,controller}),
+      const preferencesColumn = () => h('div', {className:'fm-main-column'},
+            h(FeedbackSettings,{key:account?.revision,state,controller}),
             insights&&h('section',null,h('h2',null,'听歌记录'),h('details',{className:'fm-card fm-profile-details',open:true},h('summary',null,'查看偏好与听歌记录'),
               h('p',{className:'fm-note'},'本地画像 · 来自已保存的独立偏好'),
               ...(insights.profile?.artists?.length?insights.profile.artists.slice(0,5).map(a=>h('div',{className:'fm-affinity-row',key:a.key},
@@ -3137,7 +3272,7 @@ window.__ModuleLoader__.load({
         focusGripRef.current = id;
         updateSettingsLayout({ ...settingsLayout, order: next });
       };
-      const settingsTileDefs = {
+      const settingsTileDefs = () => ({
         modes: {
           title: '听歌方式与偏好',
           pill: `${modeMeta[1]} · 探索 ${settings.discovery ? `${rate}%` : '关'}`,
@@ -3182,9 +3317,9 @@ window.__ModuleLoader__.load({
           sub: '管理音乐平台账号、导入参考歌单与搜索输入曲库',
           canWide: true,
           body: h('div', { className: 'fm-tile-wide-grid' },
-            h('div', { className: 'fm-tile-platform-pane' }, platformSection),
+            h('div', { className: 'fm-tile-platform-pane' }, platformSection()),
             h('details', { className: 'fm-input-library' },
-              h('summary', null, `输入曲库 · ${state.library?.total ?? 0} 首（展开查看）`), h(Library, { state, controller }))),
+              h('summary', null, `输入曲库 · ${state.library?.total ?? 0} 首（展开查看）`), h(Library, { key: account?.revision, state, controller }))),
         },
         model: {
           title: '模型与推荐',
@@ -3232,9 +3367,9 @@ window.__ModuleLoader__.load({
                   'aria-pressed': state.widgetVisible, 'aria-label': '显示或隐藏悬浮条',
                   onClick: () => controller.setWidgetVisible(!state.widgetVisible) }, state.widgetVisible ? '隐藏' : '显示')))),
         },
-      };
+      });
       const allExpanded = settingsLayout.order.every(id => (settingsLayout.sizes?.[id] || 'compact') !== 'compact');
-      const settingsBody = h('div', { className: 'fm-settings-body fm-settings-modular', 'aria-label': '电台设置' },
+      const settingsBody = tiles => h('div', { className: 'fm-settings-body fm-settings-modular', 'aria-label': '电台设置' },
         h('div', { className: 'fm-settings-toolbar' },
           h('div', { className: 'fm-settings-toolbar-actions' },
             h('button', { type: 'button', className: 'fm-button',
@@ -3253,7 +3388,7 @@ window.__ModuleLoader__.load({
                 h('p', { className: 'fm-layout-menu-hint' }, '拖动卡片手柄或按方向键可调整顺序'))))),
         h('div', { className: 'fm-settings-board', ref: boardRef, 'data-auto-fill': autoFill },
           settingsLayout.order.map(id => {
-            const def = settingsTileDefs[id];
+            const def = tiles[id];
             const size = settingsLayout.sizes?.[id] || 'compact';
             const expanded = size !== 'compact';
             return h('section', {
@@ -3359,7 +3494,7 @@ window.__ModuleLoader__.load({
         h(VolumeControl, { controller, state }));
 
 
-      const hero = h('section', { className: 'fm-hero fm-companion-hero', 'aria-label': '当前播放' },
+      const hero = () => h('section', { className: 'fm-hero fm-companion-hero', 'aria-label': '当前播放' },
         h('div', { className: 'fm-art' }, h('span', { className: 'fm-character-halo', 'aria-hidden': true }),
           h(PlaybackArtwork, { art, active: presentation.active, motion: state.motion, effects: state.playbackEffects, available: state.features?.artwork?.gif, alt: '鲸鱼娘音乐状态' }),
           h('button', { type: 'button', className: 'fm-toggle fm-effects-toggle', role: 'switch', 'aria-label': '小开关',
@@ -3391,10 +3526,14 @@ window.__ModuleLoader__.load({
               h('p', null, `来源：${({ llm_recommendation: '大肥鱼推荐歌单', netease_similar: '与你常听的歌相似', netease_daily: '网易云每日推荐', netease_personal_fm: '网易云私人 FM', qq_similar: '与你常听的歌相似', qq_daily: 'QQ 每日推荐', qq_personal_fm: 'QQ 私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source] ?? (current.selectedBy === 'user' ? '你点播' : '常听歌曲')}`),
               current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('p', null, `排序得分 ${snapshot.lastSelection.score?.toFixed(3)}；近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次。`),
               h('p', null, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')))));
-      const heroWithLyrics = h('div', { className: 'fm-now-layout' }, hero,
+      const heroWithLyrics = () => h('div', { className: 'fm-now-layout' }, hero(),
         h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,
           motion: state.motion, transportPending: state.transportPending,
-          accountContext: `${state.platforms?.[current?.track?.provider]?.account?.status ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.accountId ?? ''}` }));
+          accountContext: `${account?.revision ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.status ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.accountId ?? ''}` }));
+      const page = (id, render) => h(RetainedPanelPage, {
+        key: id, visible: view === id, render, controller, accountRevision: account?.revision, connected: state.connected,
+        ...(id === 'settings' ? { platformStates: state.platformStates, pendingProvider, networkProxyBusy: state.networkProxyBusy } : {}),
+      });
       return h('div', { className: 'fishfm', 'data-view': 'main', 'data-motion': state.motion || 'full' },
         h(DollLayer, { active: presentation.active && state.playbackEffects && state.features?.artwork?.gif, motion: state.motion, names: state.features?.artwork?.dolls }),
         h('div', { className: 'fm-wrap' },
@@ -3411,14 +3550,18 @@ window.__ModuleLoader__.load({
             h('button', { className: 'fm-button', type: 'button', disabled: state.busy,
               onClick: errorAction.onClick }, errorAction.label)),
           snapshot?.lastError && h('div', { className: 'fm-notice', role: 'status' }, playbackNotice(snapshot)),
-          snapshot?.blockUntil > Date.now() && h('div', { className: 'fm-notice' }, '今天已停止自主听歌。到期后保持暂停，直到你主动恢复。',
+          state.blockedToday && h('div', { className: 'fm-notice' }, '今天已停止自主听歌。到期后保持暂停，直到你主动恢复。',
             h('button', { className: 'fm-button', type: 'button', disabled: state.busy || !state.connected, onClick: () => controller.command('chooseSelf') }, '恢复自主听歌')),
           mountedViews.has('listen') && h('div', { className: 'fm-listen-page', id: `${rateId}-listen`, 'data-fm-page': true, hidden: view !== 'listen' },
-            h(UsageGuide, { state, onStep: guideStep, onClose: controller.closeGuide, rootRef: guideRef, titleId: `${rateId}-guide` }), heroWithLyrics,
-            h(Persona, { key: 'pool', state, controller, selectedModel, onSelectModel: setSelectedModel })),
-          mountedViews.has('discover') && h('div', { className: 'fm-discover-page', id: `${rateId}-discover`, 'data-fm-page': true, hidden: view !== 'discover' }, h(Discoveries, { state, expanded: true })),
-          mountedViews.has('taste') && h('div', { ref: feedbackRef, className: 'fm-taste-page', id: `${rateId}-taste`, 'data-fm-page': true, hidden: view !== 'taste' }, preferencesColumn),
-          mountedViews.has('settings') && h('div', { className: 'fm-settings-page', id: `${rateId}-settings`, 'data-fm-page': true, hidden: view !== 'settings' }, settingsBody),
+            page('listen', () => h(React.Fragment, null,
+              h(UsageGuide, { state, onStep: guideStep, onClose: controller.closeGuide, rootRef: guideRef, titleId: `${rateId}-guide` }), heroWithLyrics(),
+              h(Persona, { key: 'pool', state, controller, selectedModel, onSelectModel: setSelectedModel })))),
+          mountedViews.has('discover') && h('div', { className: 'fm-discover-page', id: `${rateId}-discover`, 'data-fm-page': true, hidden: view !== 'discover' },
+            page('discover', () => h(Discoveries, { state, expanded: true }))),
+          mountedViews.has('taste') && h('div', { ref: feedbackRef, className: 'fm-taste-page', id: `${rateId}-taste`, 'data-fm-page': true, hidden: view !== 'taste' },
+            page('taste', preferencesColumn)),
+          mountedViews.has('settings') && h('div', { className: 'fm-settings-page', id: `${rateId}-settings`, 'data-fm-page': true, hidden: view !== 'settings' },
+            page('settings', () => settingsBody(settingsTileDefs()))),
           dock()));
     }
 
@@ -3431,8 +3574,8 @@ window.__ModuleLoader__.load({
     }
 
     function FloatingPlayer({ controller, layout, usePanelInfo }) {
-      const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
       const activePanelId = typeof usePanelInfo === 'function' ? usePanelInfo(info => info.activePanelId) : null;
+      const state = useOverlayState(controller, activePanelId, 'widgetVisible');
       const [expanded, setExpanded] = React.useState(false);
       const [menuOpen, setMenuOpen] = React.useState(false);
       const [dragPosition, setDragPosition] = React.useState(null);
@@ -3465,6 +3608,11 @@ window.__ModuleLoader__.load({
       function openMenu() { priorFocus.current = document.activeElement; setExpanded(false); setMenuOpen(true); }
       function closeOverlay() { setExpanded(false); setMenuOpen(false); }
       React.useEffect(() => {
+        if (!visible) {
+          priorFocus.current = null;
+          if (expanded || menuOpen) closeOverlay();
+          return undefined;
+        }
         if (!expanded && !menuOpen) { priorFocus.current?.focus?.(); return undefined; }
         const onKeyDown = event => {
           if (event.key === 'Escape') { event.preventDefault(); closeOverlay(); }
@@ -3484,9 +3632,9 @@ window.__ModuleLoader__.load({
         const focusTarget = rootRef.current?.querySelector(expanded ? '.fm-drawer-close' : '.fm-float-menu button');
         focusTarget?.focus?.();
         return () => { document.removeEventListener('keydown', onKeyDown); document.removeEventListener('pointerdown', onOutside, true); };
-      }, [expanded, menuOpen]);
+      }, [visible, expanded, menuOpen]);
       React.useEffect(() => {
-        if (!expanded && !menuOpen) return undefined;
+        if (!visible || (!expanded && !menuOpen)) return undefined;
         const reposition = () => {
           const frame = frameRect(), rect = rootRef.current?.getBoundingClientRect();
           if (frame && rect) setPopup(popupPlacement(frame, rect, menuOpen ? 440 : 320));
@@ -3494,8 +3642,9 @@ window.__ModuleLoader__.load({
         reposition();
         window.addEventListener('resize', reposition);
         return () => window.removeEventListener('resize', reposition);
-      }, [expanded, menuOpen, state.widgetPosition]);
+      }, [visible, expanded, menuOpen, state.widgetPosition]);
       React.useEffect(() => {
+        if (!visible) return undefined;
         const keepInFrame = () => {
           const root = rootRef.current;
           const position = controller.getSnapshot().widgetPosition;
@@ -3505,9 +3654,10 @@ window.__ModuleLoader__.load({
           const top = Math.max(4, Math.min(position.top, frame.height - rect.height - 4));
           if (top !== position.top) controller.setWidgetPosition({ edge: position.edge, top });
         };
+        keepInFrame();
         window.addEventListener('resize', keepInFrame);
         return () => window.removeEventListener('resize', keepInFrame);
-      }, [controller, state.widgetPosition]);
+      }, [controller, visible]);
       function dragStart(event) {
         if (event.button !== undefined && event.button !== 0) return;
         const root = rootRef.current;
@@ -4386,8 +4536,8 @@ window.__ModuleLoader__.load({
     // whaleEager 只给预览 harness 与回归用：生产注册不传，彩蛋保持默认的低频
     // 节奏。用布尔 props 而不是 window 开关，避免页面脚本能改写彩蛋频率。
     function SpectrumBackdrop({ controller, usePanelInfo, whaleEager = false, spectrumFluid = true }) {
-      const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
       const activePanelId = typeof usePanelInfo === 'function' ? usePanelInfo(info => info.activePanelId) : null;
+      const state = useOverlayState(controller, activePanelId, 'spectrumVisible');
       const rootRef = React.useRef(null);
       const canvasRef = React.useRef(null);
       const painterRef = React.useRef(null);

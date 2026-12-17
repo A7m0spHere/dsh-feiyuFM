@@ -1,5 +1,14 @@
 import React from 'react';
 export const h = React.createElement;
+// An invisible overlay listens for its switch, not the playback clock.
+const noOverlaySubscription = () => () => {};
+export function useOverlayState(controller, activePanelId, preference) {
+  const enabled = React.useSyncExternalStore(controller.subscribeVisibility, () => controller.getSnapshot()[preference]);
+  const visible = enabled && activePanelId !== 'fishfm';
+  const shown = React.useSyncExternalStore(visible ? controller.subscribe : noOverlaySubscription,
+    () => visible ? controller.getSnapshot() : null);
+  return shown ?? controller.getSnapshot();
+}
 export const EXPRESSION_LABELS = {current:'保持当前',concise:'更简洁',lively:'更活泼'};
 export const minutes = ms => { const seconds = Math.floor(Math.max(0, ms || 0) / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; };
 export const progressPercent = current => {

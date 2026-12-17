@@ -636,6 +636,58 @@ test('persona and insights polls reuse cached profile facts until invalidation',
 });
 
 
+test('library validation distinguishes Core instances, playback platforms and metadata from recommendation keys', async () => {
+  const store = new MusicStore();
+  const out = collector();
+  let host;
+  const start = async () => {
+    host = createCoreHost({ store, playbackMode: 'fake', output: out.stream });
+    await host.start();
+  };
+  const request = async message => {
+    await host.handle({ ...message, id: 'page-revision' });
+    const reply = out.messages.findLast(row => row.id === 'page-revision');
+    assert.ok(reply.ok, reply.error?.message);
+    return reply;
+  };
+  const stamp = async () => (await request({ type: 'snapshot', includeLibraryRevision: true })).libraryRevision;
+  try {
+    await start();
+    const old = { provider: 'netease', providerTrackId: 'legacy', title: 'Old' };
+    const qq = { provider: 'qq', providerTrackId: '12', title: 'QQ' };
+    store.addEnvironmentEntry({ track: old, source: 'liked' }, 0);
+    store.upsertTrack(qq, 1);
+    store.addEnvironmentEntry({ track: qq, source: 'liked' }, 1);
+    const partial = (await request({ type: 'library' })).library;
+    assert.equal(partial.total, 2);
+    assert.equal(partial.matched, 1, 'orphaned import keys are not searchable');
+    const references = store.referenceRevision();
+    store.upsertTrack(old, 2);
+    const updated = await stamp();
+    assert.notEqual(updated, partial.revision);
+    assert.equal(store.referenceRevision(), references);
+    store.upsertTrack({ ...old, title: 'Renamed' }, 3);
+    assert.notEqual(await stamp(), updated);
+    const previous = await stamp();
+    store.setSetting('playback_source_v1', { version: 1, provider: 'qq', revision: 1 });
+    const page = (await request({ type: 'library', query: 'Renamed' })).library;
+    assert.equal(page.tracks[0].provider, 'netease');
+    assert.equal(page.firstTrack.provider, 'qq', 'manual play must use the right platform despite search');
+    assert.equal(page.revision, await stamp());
+    assert.notEqual(page.revision, previous);
+    await host.close();
+    await start();
+    assert.notEqual(await stamp(), page.revision);
+    const original = store.libraryRevision;
+    store.libraryRevision = () => { throw new Error('failed optional read'); };
+    assert.equal(await stamp(), undefined);
+    const fallback = (await request({ type: 'library', query: 'Renamed' })).library;
+    assert.equal(fallback.matched, 1);
+    assert.equal(fallback.revision, undefined);
+    store.libraryRevision = original;
+  } finally { await host?.close(); store.close(); }
+});
+
 test('library pages and literal searches cover every imported track and clamp after clearing', async () => {
   const out = collector();
   const host = createCoreHost({ output: out.stream, playbackMode: 'fake' });

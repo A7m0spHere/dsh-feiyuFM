@@ -14,7 +14,25 @@ test('download timeouts and legacy preparation timeouts have accurate notices', 
   assert.equal(playbackNotice({ lastError: { code: 'media_open_timeout' } }),
     '音频准备超时，可以重新点播或换一首。');
 });
-import {interpolatedPosition,recommendationActionState,recommendationFeedback} from '../src/ui/client/presentation.mjs';
+import {interpolatedPosition,recommendationActionState,recommendationFeedback,recommendationTiming} from '../src/ui/client/presentation.mjs';
+
+test('a hidden tab counts time since profile receipt toward legacy picking limits despite clock skew', () => {
+  const receivedAt = 10_000;
+  const gate = { reason: 'summary_cooldown', serverNow: 310_000, retryAt: 310_850 };
+  const view = { recommendationAvailability: gate };
+  const pending = recommendationTiming(view, receivedAt, 10_600);
+  assert.equal(pending.wakeAt, 10_850, 'only 250ms remain when the tab returns');
+  assert.equal(recommendationActionState(gate, pending.serverNow).disabled, true);
+  const expired = recommendationTiming(view, receivedAt, 11_450);
+  assert.equal(expired.wakeAt, null);
+  assert.equal(recommendationActionState(gate, expired.serverNow).disabled, false);
+
+  const limit = { reason: 'summary_retry_limit', resetAt: 2_000 };
+  const older = { generatedAt: 1_000, recommendationAvailability: limit };
+  assert.equal(recommendationTiming(older, receivedAt, 10_600).wakeAt, 11_000);
+  assert.equal(recommendationActionState(limit, recommendationTiming(older, receivedAt, 11_000).serverNow).disabled, false);
+  assert.deepEqual(recommendationTiming({}, receivedAt, 10_600), { serverNow: 10_600, wakeAt: null });
+});
 
 test('a model gate expires at the server deadline while constraints remain separate from actual failures',()=>{
  const gate={reason:'summary_cooldown',retryAt:901000};
