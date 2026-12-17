@@ -1,6 +1,6 @@
 import React from 'react';
 import { h } from './shared.mjs';
-import { recommendationActionState } from './presentation.mjs';
+import { recommendationActionState, recommendationTiming } from './presentation.mjs';
 
 const PICK_PREVIEW_COUNT = 3;
 
@@ -18,15 +18,14 @@ function RemainingPicks({ tracks, song }) {
 export function Persona({state,controller,settingsOnly=false,selectedModel='',onSelectModel}) {
   const view=state.persona;
   const [budget,setBudget]=React.useState(100000),[output,setOutput]=React.useState(256);
-  const [localNow,setLocalNow]=React.useState(()=>Date.now());
-  const clock=React.useRef({view,receivedAt:Date.now()});
-  if(clock.current.view!==view)clock.current={view,receivedAt:Date.now()};
-  React.useEffect(()=>{
-    const gate=view?.recommendationAvailability,deadline=gate?.reason==='summary_retry_limit'?gate.resetAt:gate?.retryAt;
-    if(!deadline)return undefined;
-    const timer=setTimeout(()=>setLocalNow(Date.now()),Math.max(0,deadline-(gate.serverNow??Date.now())));
-    return()=>clearTimeout(timer);
-  },[view?.recommendationAvailability]);
+  const receivedAt = React.useMemo(() => state.personaReceivedAt ?? Date.now(), [view, state.personaReceivedAt]);
+  const { serverNow, wakeAt } = recommendationTiming(view, receivedAt, Date.now());
+  const [tick, setTick] = React.useState(0);
+  React.useEffect(() => {
+    if (settingsOnly || wakeAt === null) return undefined;
+    const timer = setTimeout(() => setTick(n => n + 1), Math.max(0, wakeAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [settingsOnly, wakeAt, tick]);
   React.useEffect(()=>{if(view){setBudget(view.policy.dailyTokens);setOutput(view.policy.maxOutputTokens);}},[view?.policy?.dailyTokens,view?.policy?.maxOutputTokens]);
   if(!view)return null;
   const {ledger,policy}=view;
@@ -38,7 +37,6 @@ export function Persona({state,controller,settingsOnly=false,selectedModel='',on
   const previous=saved&&routes.find(route=>route.provider===saved.provider&&route.model===saved.model);
   const chosen=routes.some(item=>key(item)===selectedModel)?selectedModel:(previous?key(previous):routes[0]?key(routes[0]):'');
   const route=routes.find(item=>key(item)===chosen),referenceCount=pipeline.referenceCount??state.library?.total??0;
-  const serverNow=(view.generatedAt??localNow)+Math.max(0,localNow-clock.current.receivedAt);
   const autonomous=state.snapshot?.settings?.listening===true&&!(state.snapshot?.blockUntil>serverNow);
   const availability=view.recommendationAvailability,limit=state.summaryLimit;
   const budgetBlocked=limit?.code==='budget_exhausted'&&limit.remainingTokens===ledger.remainingTokens;

@@ -1658,18 +1658,40 @@ const reviewLibrary = (total, query = '', offset = 0) => ({ total, matched: tota
 const reviewState = (revision, total) => ({ ok: true, value: { snapshot: snapshot(revision),
   platforms: { netease: { installed: true, account: { status: 'authorized' } } }, library: reviewLibrary(total), features: { importSources: true } } });
 
-test('steady polls keep the accepted page until another writer changes metadata or library membership', async t => {
-  const replies = new Map(), calls = [];
+async function libraryFixture(t) {
+  const replies = new Map(), calls = [], commands = [];
   const host = createCoreHost({ playbackMode: 'fake', stateIntervalMs: 60_000, provider: new FakeProvider(),
     output: { write(raw) { const answer = JSON.parse(raw); replies.set(answer.id, answer); } } });
   await host.start();
   t.after(() => host.close());
-  const api = createSettingsHandler({ async start() {}, async request(message) {
+  async function request(message) {
     const id = String(calls.push(message.type));
     await host.handle({ ...message, id });
-    return replies.get(id);
+    const reply = replies.get(id);
+    assert.equal(reply.ok, true);
+    return reply;
+  }
+  const api = createSettingsHandler({ async start() {}, request, command(command) {
+    commands.push(command.type);
+    return request({ type: 'command', command });
   } });
-  const f = fixture((_channel, ...args) => api(...args));
+  // Delay delivery only, after Core has already read the requested page.
+  let held;
+  const holdNext = endpoint => {
+    const gate = Promise.withResolvers(), captured = Promise.withResolvers();
+    held = { endpoint, gate, captured };
+    t.after(gate.resolve);
+    return { ready: captured.promise, release: gate.resolve };
+  };
+  const f = fixture(async (_channel, endpoint, ...args) => {
+    const delay = held?.endpoint === endpoint ? held : null;
+    if (delay) held = null;
+    const result = await api(endpoint, ...args);
+    if (delay) { delay.captured.resolve(result); await delay.gate.promise; }
+    return result;
+  });
+  t.after(() => f.dispose());
+  const otherWindow = (type, value) => request({ type: 'command', command: { type, value } });
   const reads = () => calls.filter(type => type === 'library').length;
   const current = f.controller.getSnapshot;
   const add = id => {
@@ -1678,10 +1700,15 @@ test('steady polls keep the accepted page until another writer changes metadata 
     host.store.addEnvironmentEntry({ track, source: 'liked' }, 1);
     return track;
   };
+  return { f, host, commands, holdNext, otherWindow, reads, current, add };
+}
+
+test('steady polls keep the accepted page until another writer changes metadata or library membership', async t => {
+  const { f, host, reads, current, add } = await libraryFixture(t);
   for (let i = 1; i <= 15; i++) add(i);
   let renders = 0;
   const off = f.controller.subscribe(() => renders++);
-  t.after(() => { off(); f.dispose(); });
+  t.after(off);
   await tick();
   const original = reads(), before = renders;
   assert.equal(current().library.total, 15);
@@ -1719,6 +1746,136 @@ test('steady polls keep the accepted page until another writer changes metadata 
   assert.equal(current().library.tracks[0].title, 'Search 90');
   assert.equal(reads(), original + 4);
   assert.equal(host.core.state.revision, revision, 'library changes need not move the playback revision');
+});
+
+async function manualLibrary(t, { unstamped = false } = {}) {
+  const client = await libraryFixture(t);
+  if (unstamped) client.host.store.libraryRevision = () => { throw new Error('no library stamp'); };
+  const { f, commands, otherWindow } = client;
+  client.add(1);
+  await otherWindow('setListening', false);
+  const subscribe = () => f.controller.subscribe(() => {});
+  const off = subscribe();
+  await tick();
+  const button = label => all(f.render()).find(n => n.type === 'button' && n.children.includes(label)).props;
+  assert.equal(button('开始听歌').disabled, false);
+  const cannotStart = async () => {
+    const disabled = button('开始听歌').disabled;
+    await f.controller.playOrPause();
+    assert.deepEqual({ disabled, commands }, { disabled: true, commands: [] });
+  };
+  return { ...client, subscribe, off, button, cannotStart };
+}
+
+test('resubscribing waits for validation before starting from a library cleared while hidden', async t => {
+  const { off, subscribe, otherWindow, holdNext, cannotStart, current } = await manualLibrary(t);
+  off();
+  await otherWindow('resetLibrary', { clearFeedback: false });
+  const validation = holdNext('fishfm/state');
+  subscribe();
+  await validation.ready;
+  await cannotStart();
+  validation.release(); await tick();
+  assert.equal(current().library.total, 0);
+  await cannotStart();
+});
+
+test('resubscribing reuses a stable page and never blocks pause during validation', async t => {
+  const { f, host, off, subscribe, reads, button, commands, holdNext } = await manualLibrary(t);
+  const before = reads();
+  off();
+  const hide = subscribe();
+  await tick();
+  assert.equal(reads(), before);
+  assert.equal(button('开始听歌').disabled, false);
+  await button('开始听歌').onClick();
+  await host.core.waitForIdle(); await f.controller.refresh();
+  hide();
+  const validation = holdNext('fishfm/state');
+  subscribe();
+  await validation.ready;
+  const pause = button('暂停');
+  assert.equal(pause.disabled, false);
+  await pause.onClick();
+  validation.release(); await tick();
+  assert.deepEqual(commands, ['requestTrack', 'pause']);
+  assert.equal(host.core.snapshot().paused, true);
+});
+
+test('a poll during a slow search invalidates a cleared library before the old page arrives', async t => {
+  const { f, otherWindow, holdNext, cannotStart, current, reads } = await manualLibrary(t);
+  const slow = holdNext('fishfm/library');
+  const search = f.controller.queryLibrary('Search');
+  assert.equal((await slow.ready).value.library.total, 1);
+  const before = reads();
+  await otherWindow('resetLibrary', { clearFeedback: false });
+  await f.controller.refresh();
+  await f.controller.refresh();
+  assert.equal(reads(), before, 'validation must not duplicate or cancel the slow search');
+  await cannotStart();
+  const fresh = holdNext('fishfm/library');
+  slow.release(); await tick();
+  assert.equal(reads(), before + 1);
+  await cannotStart();
+  fresh.release(); await search;
+  await f.controller.refresh(); await tick();
+  assert.equal(reads(), before + 1);
+  assert.equal(current().library.query, 'Search');
+  assert.equal(current().library.total, 0);
+});
+
+test('a delayed poll rechecks the search result that arrived while it was waiting', async t => {
+  const { f, otherWindow, holdNext, cannotStart, current } = await manualLibrary(t);
+  const slow = holdNext('fishfm/library');
+  const search = f.controller.queryLibrary('Search');
+  await slow.ready;
+  await otherWindow('resetLibrary', { clearFeedback: false });
+  const validation = holdNext('fishfm/state');
+  const poll = f.controller.refresh();
+  await validation.ready;
+  slow.release(); await search;
+  validation.release(); await poll; await tick();
+  await cannotStart();
+  assert.equal(current().library.total, 0);
+  assert.equal(current().library.query, 'Search');
+});
+
+test('a search started while a cache miss is on its way cannot keep the old first song playable', async t => {
+  const { f, otherWindow, holdNext, cannotStart, current, reads } = await manualLibrary(t);
+  await otherWindow('resetLibrary', { clearFeedback: false });
+  const validation = holdNext('fishfm/state');
+  const poll = f.controller.refresh();
+  await validation.ready;
+  const before = reads();
+  const slow = holdNext('fishfm/library');
+  const search = f.controller.queryLibrary('Search');
+  await slow.ready;
+  validation.release(); await poll;
+  await cannotStart();
+  slow.release(); await search;
+  assert.equal(current().library.total, 0);
+  assert.equal(reads(), before + 1, 'accept a matching new page without another read');
+});
+
+for (const unstamped of [false, true]) test(`a missing validation stamp triggers one fresh search without looping (unstamped from start: ${unstamped})`, async t => {
+  const { f, host, otherWindow, holdNext, cannotStart, reads, current } = await manualLibrary(t, { unstamped });
+  const slow = holdNext('fishfm/library');
+  const search = f.controller.queryLibrary('Search');
+  await slow.ready;
+  const before = reads();
+  await f.controller.refresh();
+  host.store.libraryRevision = () => { throw new Error('optional stamp unavailable'); };
+  await otherWindow('resetLibrary', { clearFeedback: false });
+  await f.controller.refresh();
+  await cannotStart();
+  const fresh = holdNext('fishfm/library');
+  slow.release(); await tick();
+  assert.equal(reads(), before + 1);
+  await f.controller.refresh();
+  fresh.release(); await search;
+  assert.equal(reads(), before + 1);
+  assert.equal(current().library.total, 0);
+  await cannotStart();
 });
 
 test('an invalidated library cannot start a removed song while reloading or after failure', async () => {
@@ -2052,7 +2209,10 @@ test('the console first frame polls playback only and loads the profile when a p
     assert.equal(profileReads, 1, 'a visible profile tab loads the profile once');
     assert.equal(f.controller.getSnapshot().profileState, 'ready');
     assert.equal(f.controller.getSnapshot().persona.policy.dailyTokens, 1000);
+    const receivedAt = f.controller.getSnapshot().personaReceivedAt;
+    assert.ok(Number.isFinite(receivedAt));
     await f.controller.refresh();
+    assert.equal(f.controller.getSnapshot().personaReceivedAt, receivedAt);
     assert.equal(profileReads, 1, 'the 2.2s light poll never re-reads the profile');
     f.controller.ensureProfile();
     await tick();

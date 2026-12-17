@@ -68,7 +68,11 @@ Core 独立歌词服务最多缓存 100 首，按曲目及账号状态／登录�
 
 曲库不参与初始化的完成屏障：snapshot／platforms（完整读取时还含原有画像项）就绪后，只收集此时已完成的 library；未完成则返回 `libraryPending:true` 并取消本次初始曲库请求，不伪装成读取失败。客户端通过既有 `fishfm/library` 独立读取；轮询不取消或重复启动该查询，旧页码／旧代次不能覆盖新结果。独立读取同样有 18 秒实际结束等待的上限，超时只显示曲库错误和重新查询入口，保持平台登录可用；失败后由用户重试或后续成功的状态曲库结果恢复。沿用现有接口和持久化结构。
 
-已连接的客户端仅对当前账号、相同关键词与分页、已成功接收的曲库页，在 `minimal:true` 时带 `knownLibrary`（上次的非空 `library.revision`，最多 160 字符）。此时桥接层用 `snapshot` 的 `includeLibraryRevision:true` 请求附带版本。Core 在应答顶层返回可选的 `libraryRevision`，不改播放快照。版本一致时省略曲库页，仍读取平台状态。版本不同或缺失时返回 `libraryPending:true`，独立补读当前页。已有独立查询时，客户端发送 `libraryInFlight:true`，本轮不再查库。主动搜索、翻页和重连直接读取。失效页的首曲不能触发手动点播，补读失败时保留原计数和重试入口。换号时清空旧查询、反馈筛选和页码，拒绝迟到的旧账号结果。
+已连接的客户端仅对当前账号、相同关键词与分页、已成功接收的曲库页，在 `minimal:true` 时带 `knownLibrary`（上次的非空 `library.revision`，最多 160 字符）。此时桥接层用 `snapshot` 的 `includeLibraryRevision:true` 请求附带版本。Core 在应答顶层返回可选的 `libraryRevision`，不改播放快照。版本一致时省略曲库页，仍读取平台状态。版本不同或缺失时返回 `libraryPending:true`，同时给出实际的 `libraryRevision`（未知为 `null`），让客户端核对校验期间开始的搜索，按需补读当前页。主动搜索、翻页和重连直接读取。补读失败时保留原计数和重试入口。换号时清空旧查询、反馈筛选和页码，拒绝迟到的旧账号结果。
+
+页面隐藏或最后一个订阅退出时，保留查询条件与曲库页，但暂时禁止用旧首曲起播和点击旧列表。恢复后先校验，不变的页直接可用。仅播放状态的 `playbackOnly` 应答不能让旧页恢复可用。已有曲目的播放与暂停不依赖此校验。
+
+独立查询尚未完成时，`minimal:true` 携带 `libraryInFlight:true`，不重复请求曲库页。桥接层仍在快照请求中校验曲库并在 `fishfm/state` 应答顶层返回 `libraryRevision`，无法取得版本时为 `null`。版本变化立即停用旧页。若搜索结果先到，轮询核对刚接收的页。若轮询先到，迟到的旧结果不展示，沿用原查询条件与 18 秒截止时间补读。若无法取得版本，一次搜索至多为此原因补读一次，兼容无版本的宿主。
 
 版本只用于相等比较，包含 Core 实例随机标识、当前平台及来源版本、曲库成员与已导入曲目元数据的连接内计数、SQLite `data_version`。计数由临时触发器随事务回滚，元数据计数独立于推荐摘要。其他连接提交时保守失效。版本读取失败仍可查询曲库，未返回版本的页不参与复用。
 
@@ -216,7 +220,7 @@ U24 为 filtered 状态投影的 `playbackPool` 可选增加 `tracks`：最多 1
 
 总结/旧歌单遵循日尝试上限 3，次数不含 discovery-filter，普通用途冷却 1 小时。候选筛选无固定每日次数上限，成功后没有模型冷却；仅后台失败／取消／中断按完成时间（缺失则开始时间）退避 1 分钟，手动重试无需等待。并发与共享 token 预算继续生效，所有尝试仍入账。此项修订 N22／U18 的筛选 12 次及自动 15 分钟规则，精确门控见 [persona.mjs](../src/persona.mjs)。
 
-`persona.recommendationAvailability` 含 `reason/serverNow/retryAt/retryAfterMs/resetAt/remainingAttempts/dailyAttempts/runningPurpose`，表示手动按钮可用性；筛选的 `remainingAttempts/dailyAttempts=null` 表示不设次数上限，`retryAt=null/retryAfterMs=0`，不投影后台退避，仅任务占用和预算可阻塞。时间为服务端毫秒时间戳，日界线按服务端本地日历计算；非零余额能否容纳本批仍由预留检查。门控错误的 RPC `details` 只转发有效计时／次数字段，旧宿主缺字段或返回冷却时用普通提示，不显示分钟倒计时。
+`persona.recommendationAvailability` 含 `reason/serverNow/retryAt/retryAfterMs/resetAt/remainingAttempts/dailyAttempts/runningPurpose`，表示手动按钮可用性；筛选的 `remainingAttempts/dailyAttempts=null` 表示不设次数上限，`retryAt=null/retryAfterMs=0`，不投影后台退避，仅任务占用和预算可阻塞。时间为服务端毫秒时间戳，日界线按服务端本地日历计算；非零余额能否容纳本批仍由预留检查。门控错误的 RPC `details` 只转发有效计时／次数字段，旧宿主缺字段或返回冷却时用普通提示，不显示分钟倒计时。客户端从接收画像时起计时，切回隐藏过的标签页时扣除已过去的时间，只等待剩余时长。
 
 手动挑歌在平台刷新前读取门控，预留事务按真实 `automatic` 参数区分手动／自动并最终复验；预留／启动使调用投影缓存失效。平台保留 1 分钟刷新节流，过密请求可复用同批缓存、不重复扣费，见 [U18](spikes/U18-manual-picking-without-countdown.md)。
 

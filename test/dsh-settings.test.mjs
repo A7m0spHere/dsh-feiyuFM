@@ -29,11 +29,16 @@ test('minimal polls revalidate the library without delaying playback or duplicat
   assert.equal(unchanged.library, undefined);
   assert.equal(unchanged.libraryPending, undefined);
   revision = 'changed';
-  assert.equal((await read({ knownLibrary })).libraryPending, true);
+  const changed = await read({ knownLibrary });
+  assert.equal(changed.libraryPending, true);
+  assert.equal(changed.libraryRevision, 'changed');
   assert.deepEqual(calls, ['snapshot', 'platforms']);
-  assert.equal((await read({ libraryInFlight: true })).libraryPending, undefined);
+  const inFlight = await read({ libraryInFlight: true });
+  assert.equal(inFlight.libraryPending, undefined);
+  assert.equal(inFlight.libraryRevision, 'changed');
   assert.deepEqual(calls, ['snapshot', 'platforms']);
   revision = undefined; // A replacement Core may not know the optimization.
+  assert.equal((await read({ libraryInFlight: true })).libraryRevision, null);
   assert.equal((await read({ knownLibrary })).libraryPending, true);
   assert.equal((await read({})).library.total, 1);
   assert.deepEqual(calls, ['snapshot', 'platforms', 'library']);

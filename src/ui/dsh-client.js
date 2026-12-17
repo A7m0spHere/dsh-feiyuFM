@@ -944,9 +944,16 @@ window.__ModuleLoader__.load({
     const stageNames = { login_status: '读取登录状态', user_record: '请求近期记录', likelist: '读取喜欢列表', user_playlist: '读取用户歌单', playlist_detail: '读取歌单详情', song_detail: '读取歌曲详情', accountInfo: '读取登录状态', recentTracks: '请求近期记录', likedTracks: '读取喜欢列表', playlists: '读取用户歌单', playlistTracks: '读取歌单详情', songDetails: '读取歌曲详情' };
 
     // src/ui/client/presentation.mjs
-    // 播放进度平滑显示：状态每 ~2.2 秒轮询一次，直接渲染会在界面上"跳格"。
-    // 以最近一次服务端进度为锚点，播放中按本地时钟插值推进；暂停、切歌或
-    // 收到新快照时重新锚定。首次渲染与无锚点时返回服务端原值。
+    // A retained tab may first render this profile long after the controller received it.
+    function recommendationTiming(view, receivedAt, localNow) {
+      const gate = view?.recommendationAvailability;
+      const serverAtReceipt = gate?.serverNow ?? view?.generatedAt ?? receivedAt;
+      const serverNow = serverAtReceipt + Math.max(0, localNow - receivedAt);
+      const deadline = gate?.reason === 'summary_retry_limit' ? gate.resetAt
+        : gate?.reason === 'summary_cooldown' ? gate.retryAt : null;
+      return { serverNow, wakeAt: deadline > serverNow ? receivedAt + (deadline - serverAtReceipt) : null };
+    }
+
     function recommendationActionState(availability,now){
      let reason=availability?.reason;
      const seconds=Math.max(0,Math.ceil(((availability?.retryAt??now)-now)/1000));
@@ -969,6 +976,9 @@ window.__ModuleLoader__.load({
      return{expected:Boolean(messages[error?.code]),message:messages[error?.code]||error?.message||'这次挑歌没有完成，请稍后重试。',code:error?.code||'model_failed'};
     }
 
+    // 播放进度平滑显示：状态每 ~2.2 秒轮询一次，直接渲染会在界面上"跳格"。
+    // 以最近一次服务端进度为锚点，播放中按本地时钟插值推进；暂停、切歌或
+    // 收到新快照时重新锚定。首次渲染与无锚点时返回服务端原值。
     function interpolatedPosition({ anchor, playInstanceId, positionMs, durationMs, now, active }) {
       if (!active || !anchor || anchor.id !== playInstanceId) return positionMs;
       const advanced = anchor.ms + Math.max(0, now - anchor.at);
@@ -1229,6 +1239,7 @@ window.__ModuleLoader__.load({
       const platformWrites = new Map();
       const transportCommands = new Set(['pause', 'resume', 'next', 'previous', 'seek', 'requestTrack', 'stopForToday']);
       let libraryOptions = { query: '', offset: 0, limit: 12 };
+      let librarySuspended = false, searchRevision;
       let feedbackOptions = { query: '', filter: 'all', offset: 0, limit: 12 };
       let feedbackOpen = false, feedbackEpoch = 0, feedbackRead, feedbackWrite, feedbackRetry;
       let feedbackRevision = -1, feedbackRequestedRevision = -1, feedbackRefreshQueued = false;
@@ -1261,7 +1272,7 @@ window.__ModuleLoader__.load({
           patch = { ...patch }; delete patch.library;
         }
         if (patch.library && Number.isSafeInteger(patch.library.total) && patch.library.total >= 0) {
-          patch.libraryReady = true;
+          patch.libraryReady = !librarySuspended;
           if (patch.library.offset !== undefined) libraryOptions = { ...libraryOptions, offset: patch.library.offset };
         }
         if (accountChanged && !patch.library) patch.library = { total: 0, tracks: [], accountRevision: account.revision };
@@ -1286,6 +1297,7 @@ window.__ModuleLoader__.load({
             &&(!state.expression||value.revision>=state.expression.revision))patch.expression=value;
         }
         if(patch.persona?.generatedAt<state.persona?.generatedAt){patch={...patch};delete patch.persona;}
+        if (patch.persona && patch.persona !== state.persona) patch.personaReceivedAt = Date.now();
         if(patch.error==='')patch={...patch,errorCode:null};
         const previous = state.snapshot;
         // Midnight can change the stop-for-today banner without a new Core revision.
@@ -1348,8 +1360,16 @@ window.__ModuleLoader__.load({
         emit({ settingsLayout: normalizeSettingsLayout(readPreference(SETTINGS_LAYOUT_KEY, null)) });
       };
       window.addEventListener?.('storage', syncSettingsLayout);
+      function suspendPolling() {
+        clearTimeout(playbackTimer);
+        ++epoch; read?.abort(); read = null;
+        // Retain the page for validation, but neither manual start nor a row
+        // may play it until the next visible poll confirms the library.
+        librarySuspended = true;
+        if (state.libraryReady) emit({ libraryReady: false });
+      }
       const syncVisibility = () => {
-        if (document.hidden) clearTimeout(playbackTimer);
+        if (document.hidden) suspendPolling();
         else if (listeners.size) void refresh();
       };
       document.addEventListener?.('visibilitychange', syncVisibility);
@@ -1359,6 +1379,7 @@ window.__ModuleLoader__.load({
       const project = (value, libraryVersion, playbackVersion = null, platformVersion = platformEpoch) => {
         const patch = { ...value };
         delete patch.libraryPending;
+        delete patch.libraryRevision;
         if (platformVersion !== platformEpoch) { delete patch.platforms; delete patch.platformError; }
         else if (patch.platformError) patch.platforms = {};
         else if (Object.hasOwn(patch, 'platforms')) patch.platformError = '';
@@ -1400,8 +1421,8 @@ window.__ModuleLoader__.load({
         if (!reply.library) reply.libraryReady = false;
         return reply;
       }
-      function followLibrary(value, requestedVersion) {
-        if (value.libraryPending && requestedVersion === libraryEpoch && !libraryRead && !state.libraryError) {
+      function followLibrary(pending, requestedVersion) {
+        if (pending && requestedVersion === libraryEpoch && !libraryRead && !state.libraryError) {
           void controllerApi.queryLibrary(libraryOptions.query, libraryOptions.offset);
         }
       }
@@ -1514,7 +1535,7 @@ window.__ModuleLoader__.load({
         try {
           const playbackOnly = Boolean(state.transportPending || state.snapshot?.seekPending || ['resolving', 'selecting'].includes(state.snapshot?.status));
           const page = state.library;
-          const known = state.connected && state.libraryReady && !state.libraryError && !libraryRead
+          const known = state.connected && !state.libraryError && !libraryRead
             && page?.revision && page.query === libraryOptions.query.trim()
             && page.offset === libraryOptions.offset && page.limit === libraryOptions.limit
             && page.accountRevision === state.snapshot?.musicAccount?.revision;
@@ -1529,10 +1550,25 @@ window.__ModuleLoader__.load({
           if (!result.ok) throw result.error;
           if (!result.value?.snapshot || typeof result.value.snapshot !== 'object') throw { code: 'invalid_state', message: '音乐服务状态应答不完整，请重试。' };
           const projected = project(result.value, libraryVersion, playbackVersion, platformVersion);
-          // A failed validation or reconnect invalidates manual playback from
-          // the old page. An unrelated slow read (e.g. playlists) does not.
-          if (libraryVersion === libraryEpoch && (known || !state.connected)
-            && (result.value.libraryPending || projected.libraryError)) projected.libraryReady = false;
+          let pending = result.value.libraryPending;
+          // Typing may start a new search while validation is returning. The
+          // result still describes the cached page, never the new selection.
+          const checked = (payload.libraryInFlight || (known && pending)) && Object.hasOwn(result.value, 'libraryRevision');
+          if (!playbackOnly && (libraryVersion === libraryEpoch || (checked && libraryRead && state.library === page))) {
+            librarySuspended = false;
+            if (checked) {
+              const revision = result.value.libraryRevision;
+              if (libraryRead) searchRevision = revision;
+              // The search may have finished while the poll was in flight.
+              // Compare the page we have now, not the one we started with.
+              projected.libraryReady = Boolean(revision && revision === state.library.revision);
+              if (!libraryRead && !projected.libraryReady) pending = true;
+            } else if (pending || projected.libraryError) {
+              projected.libraryReady = false;
+            } else if (known && state.library === page) {
+              projected.libraryReady = true;
+            }
+          }
           for (const key of ['snapshot', 'platforms', 'features', 'library']) {
             if (Object.hasOwn(projected, key) && sameProjection(state[key], projected[key])) projected[key] = state[key];
           }
@@ -1543,7 +1579,7 @@ window.__ModuleLoader__.load({
             notice: discovery.state === 'disabled' ? '探索已关闭。' : discovery.reason && discovery.reason !== 'no-unfamiliar-candidates'
               ? '新歌没找成功，请查看状态。' : '新歌列表已更新。',
           } : {}) });
-          followLibrary(result.value, libraryVersion);
+          followLibrary(pending, libraryVersion);
           if (profileWanted && state.profileState === 'idle' && !profileRead) void loadProfile();
           // A reconnect can leave the cached profile stale; refresh it once.
           else if (profileWanted && !wasConnected && state.profileState === 'ready') scheduleProfileRefresh();
@@ -1678,7 +1714,7 @@ window.__ModuleLoader__.load({
             if (!document.hidden) void refresh();
             timer = setInterval(() => { if (!document.hidden) refresh(); }, 2200);
           }
-          return () => { listeners.delete(fn); if (!listeners.size) { clearInterval(timer); clearTimeout(playbackTimer); ++epoch; read?.abort(); read = null; } };
+          return () => { listeners.delete(fn); if (!listeners.size) { clearInterval(timer); suspendPolling(); } };
         },
         refresh,
         // Called by the panel when a tab that shows insights/persona becomes visible.
@@ -1747,10 +1783,19 @@ window.__ModuleLoader__.load({
           });
           emit({ libraryQuery: query, libraryBusy: true, libraryError: '' });
           try {
-            const result = await Promise.race([connection.rpc.call('/api', 'fishfm/library', libraryOptions, controller.signal), interrupted]);
-            if (version !== libraryEpoch) return;
-            if (!result.ok) throw result.error;
-            emit(project(result.value, version));
+            // Finish the outstanding request before repeating the selected query.
+            // A retry shares the original timeout and can be superseded by typing.
+            let retryMissingStamp = true;
+            for (;;) {
+              searchRevision = undefined;
+              const result = await Promise.race([connection.rpc.call('/api', 'fishfm/library', libraryOptions, controller.signal), interrupted]);
+              if (version !== libraryEpoch) return;
+              if (!result.ok) throw result.error;
+              const changed = searchRevision && result.value.library?.revision !== searchRevision;
+              const lostStamp = searchRevision === null && retryMissingStamp;
+              if (!changed && !lostStamp) return emit(project(result.value, version));
+              retryMissingStamp = false;
+            }
           } catch (error) {
             if (version === libraryEpoch) emit({ libraryError: failure(error) });
           } finally {
@@ -1857,7 +1902,7 @@ window.__ModuleLoader__.load({
             const projected = project(stateValue, libraryVersion, playbackVersion);
             emit({ ...projected, ...(changesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}),
               ...(['resetTaste','resetLibrary','undoTasteReset','setRecommendationMode'].includes(type)?{summaryNotice:'',summaryError:''}:{}),...(type==='resetLibrary'?{imported:null,importAttempts:[]}:{}), notice: feedbackNotice || (transport ? '' : '已保存到本机') });
-            if (changesLibrary) followLibrary(stateValue, libraryVersion);
+            if (changesLibrary) followLibrary(stateValue.libraryPending, libraryVersion);
           } catch (error) {
             if (transport && transportWrite !== request) return;
             const actionError = ['no_candidates', 'autonomy_blocked', 'constraint_conflict', 'invalid_command', 'media_unavailable','stale_track','summary_busy','no_reset_backup','invalid_track'].includes(error?.code);
@@ -1937,7 +1982,7 @@ window.__ModuleLoader__.load({
             update({ login, playlists: value.playlists ?? previous.playlists,
               imported: action === 'logout' ? null : value.imported ?? previous.imported,
               importAttempts: action === 'import' ? value.attempts ?? [] : previous.importAttempts ?? [], notice, error: '' });
-            followLibrary(value, libraryVersion);
+            followLibrary(value.libraryPending, libraryVersion);
           } catch (error) {
             if (disposed || platformWrites.get(provider) !== request) return;
             ++platformEpoch;
@@ -2595,7 +2640,8 @@ window.__ModuleLoader__.load({
       const matched = paged ? library.matched : tracks.length;
       const pages = Math.max(1, Math.ceil(matched / 12));
       const currentPage = paged ? Math.floor(library.offset / 12) : Math.min(page, pages - 1);
-      const waiting = state.libraryBusy || (paged && library.query !== query.trim());
+      const waiting = state.libraryBusy || (state.libraryReady === false && library.total > 0)
+        || (paged && library.query !== query.trim());
       const visible = waiting || state.libraryError ? [] : paged ? tracks : tracks.slice(currentPage * 12, (currentPage + 1) * 12);
       const changePage = next => paged ? controller.queryLibrary(query, next * 12) : setPage(next);
       const current = state.snapshot?.current;
@@ -2644,15 +2690,14 @@ window.__ModuleLoader__.load({
     function Persona({state,controller,settingsOnly=false,selectedModel='',onSelectModel}) {
       const view=state.persona;
       const [budget,setBudget]=React.useState(100000),[output,setOutput]=React.useState(256);
-      const [localNow,setLocalNow]=React.useState(()=>Date.now());
-      const clock=React.useRef({view,receivedAt:Date.now()});
-      if(clock.current.view!==view)clock.current={view,receivedAt:Date.now()};
-      React.useEffect(()=>{
-        const gate=view?.recommendationAvailability,deadline=gate?.reason==='summary_retry_limit'?gate.resetAt:gate?.retryAt;
-        if(!deadline)return undefined;
-        const timer=setTimeout(()=>setLocalNow(Date.now()),Math.max(0,deadline-(gate.serverNow??Date.now())));
-        return()=>clearTimeout(timer);
-      },[view?.recommendationAvailability]);
+      const receivedAt = React.useMemo(() => state.personaReceivedAt ?? Date.now(), [view, state.personaReceivedAt]);
+      const { serverNow, wakeAt } = recommendationTiming(view, receivedAt, Date.now());
+      const [tick, setTick] = React.useState(0);
+      React.useEffect(() => {
+        if (settingsOnly || wakeAt === null) return undefined;
+        const timer = setTimeout(() => setTick(n => n + 1), Math.max(0, wakeAt - Date.now()));
+        return () => clearTimeout(timer);
+      }, [settingsOnly, wakeAt, tick]);
       React.useEffect(()=>{if(view){setBudget(view.policy.dailyTokens);setOutput(view.policy.maxOutputTokens);}},[view?.policy?.dailyTokens,view?.policy?.maxOutputTokens]);
       if(!view)return null;
       const {ledger,policy}=view;
@@ -2664,7 +2709,6 @@ window.__ModuleLoader__.load({
       const previous=saved&&routes.find(route=>route.provider===saved.provider&&route.model===saved.model);
       const chosen=routes.some(item=>key(item)===selectedModel)?selectedModel:(previous?key(previous):routes[0]?key(routes[0]):'');
       const route=routes.find(item=>key(item)===chosen),referenceCount=pipeline.referenceCount??state.library?.total??0;
-      const serverNow=(view.generatedAt??localNow)+Math.max(0,localNow-clock.current.receivedAt);
       const autonomous=state.snapshot?.settings?.listening===true&&!(state.snapshot?.blockUntil>serverNow);
       const availability=view.recommendationAvailability,limit=state.summaryLimit;
       const budgetBlocked=limit?.code==='budget_exhausted'&&limit.remainingTokens===ledger.remainingTokens;

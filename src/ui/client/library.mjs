@@ -13,7 +13,8 @@ export function Library({ state, controller }) {
   const matched = paged ? library.matched : tracks.length;
   const pages = Math.max(1, Math.ceil(matched / 12));
   const currentPage = paged ? Math.floor(library.offset / 12) : Math.min(page, pages - 1);
-  const waiting = state.libraryBusy || (paged && library.query !== query.trim());
+  const waiting = state.libraryBusy || (state.libraryReady === false && library.total > 0)
+    || (paged && library.query !== query.trim());
   const visible = waiting || state.libraryError ? [] : paged ? tracks : tracks.slice(currentPage * 12, (currentPage + 1) * 12);
   const changePage = next => paged ? controller.queryLibrary(query, next * 12) : setPage(next);
   const current = state.snapshot?.current;

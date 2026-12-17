@@ -77,7 +77,7 @@ async function readSettingsState(bridge, signal, libraryOptions, { profile = tru
     return value;
   });
   const requests = [
-    read('snapshot', checkLibrary ? { type: 'snapshot', includeLibraryRevision: true } : { type: 'snapshot' }, 'snapshot'),
+    read('snapshot', checkLibrary || libraryInFlight ? { type: 'snapshot', includeLibraryRevision: true } : { type: 'snapshot' }, 'snapshot'),
     read('platforms', { type: 'platforms' }, 'platforms'),
   ];
   let library;
@@ -107,6 +107,9 @@ async function readSettingsState(bridge, signal, libraryOptions, { profile = tru
     const needsLibrary = !libraryInFlight && (!checkLibrary || state.value.libraryRevision !== knownLibrary);
     // Publish only the UI projection, never credentials or media handles.
     return { snapshot: state.value.snapshot, ...partial(platforms, 'platforms', '平台连接状态'),
+      // Check the version even during a search. The client can reject an
+      // older in-flight page without starting a second query on every poll.
+      ...(libraryInFlight || (checkLibrary && needsLibrary) ? { libraryRevision: state.value.libraryRevision ?? null } : {}),
       ...(library ? partial(library, 'library', '曲库') : needsLibrary ? { libraryPending: true } : {}),
       ...(currentProfile ? { insights:insights.value?.insights,persona:persona.value?.persona } : {}),
       features: { discoveryRefresh: true,importSources:true,insights:true, artwork: artworkCapabilities } };
