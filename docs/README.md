@@ -21,7 +21,7 @@
 |---|---|
 | [research](research/README.md) | 冻结候选的离线比较、[信号语义](research/PREFERENCE_SIGNALS.md)、[探索对照](research/EXPLORATION.md) 和 [真实试用卡](research/TRIAL.md)；不代表质量收益 |
 | [spikes](spikes/README.md) | 按主题查找实验方法、实测报告与附件。默认推荐看 [N22](spikes/N22-platform-first-recommendations.md)，真实补验看 [N23](spikes/N23-model-route-completion.md)，主面板看 [U24](spikes/U24-companion-player.md)，播放延迟看 [R4](spikes/R4-playback-delivery-and-reliability.md) |
-| [releases](releases/README.md) | 公开包范围、摘要与安装确认，双平台版本见 [0.2.0](releases/0.2.0.md) |
+| [releases](releases/README.md) | 公开包范围、摘要与安装确认，见 [0.2.1](releases/0.2.1.md) 和 [0.2.0](releases/0.2.0.md) |
 | [design](design/README.md) | 设计提案与实施差异，附固定版本原文 |
 | [archive](archive/README.md) | 独立实测摘要与旧任务表、交接和决策原文的固定版本链接 |
 

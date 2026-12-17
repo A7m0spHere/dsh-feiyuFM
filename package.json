@@ -1,6 +1,6 @@
 {
   "name": "dsh-feiyufm",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "肥鱼电台 FeiyuFM：DSH 社区音乐插件，支持网易云与 QQ 音乐单账号接入、模型筛选与自主听歌。",
   "license": "SEE LICENSE IN THIRD_PARTY_NOTICES.md",

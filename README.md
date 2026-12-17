@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="#快速开始"><strong>快速开始</strong></a> · <a href="#电台怎样选歌">选歌原理</a> · <a href="https://github.com/A7m0spHere/dsh-feiyuFM/releases/tag/v0.2.0">下载 v0.2.0</a> · <a href="https://github.com/A7m0spHere/dsh-feiyuFM/blob/main/docs/DELIVERY.md">使用手册</a>
+  <a href="#快速开始"><strong>快速开始</strong></a> · <a href="#电台怎样选歌">选歌原理</a> · <a href="https://github.com/A7m0spHere/dsh-feiyuFM/releases/tag/v0.2.1">下载 v0.2.1</a> · <a href="https://github.com/A7m0spHere/dsh-feiyuFM/blob/main/docs/DELIVERY.md">使用手册</a>
 </p>
 
 <img src="./assets/readme/panel-v020.jpg" width="100%" alt="Windows 实机中的肥鱼电台。左边显示当前歌曲和选歌理由，右边是同步歌词，下方可点播候选歌曲、拖动进度和调整音量。">
@@ -22,7 +22,7 @@
 在 Windows 版 DSH 中打开 **插件 → 添加插件**，把包名粘贴到「包名或地址」，安装后点 **立即启用**。
 
 ```text
-dsh-feiyufm@0.2.0
+dsh-feiyufm@0.2.1
 ```
 
 1. **连接账号**　从侧栏打开「肥鱼电台 → 电台设置 → 输入与连接」，在「音乐平台」选择网易云或 QQ 音乐，扫码登录。
@@ -34,18 +34,18 @@ dsh-feiyufm@0.2.0
 <details>
 <summary><strong>离线安装、命令行与源码版</strong></summary>
 
-从 [GitHub Release](https://github.com/A7m0spHere/dsh-feiyuFM/releases/tag/v0.2.0) 下载 `dsh-feiyufm-0.2.0.tgz`，在「包名或地址」填入本地文件路径。正式包已包含运行依赖。也可以在应用内填入 `dsh-feiyufm@latest`，安装 [npm 上的正式版](https://www.npmjs.com/package/dsh-feiyufm)。
+从 [GitHub Release](https://github.com/A7m0spHere/dsh-feiyuFM/releases/tag/v0.2.1) 下载 `dsh-feiyufm-0.2.1.tgz`，在「包名或地址」填入本地文件路径。正式包已包含运行依赖。也可以在应用内填入 `dsh-feiyufm@latest`，安装 [npm 上的正式版](https://www.npmjs.com/package/dsh-feiyufm)。
 
 使用 DSH CLI 时，把 `web` 换成实际使用的 profile 名称，安装后重启对应实例。
 
 ```sh
-dsh plugin --profile web add dsh-feiyufm@0.2.0 --registry https://registry.npmjs.org/
+dsh plugin --profile web add dsh-feiyufm@0.2.1 --registry https://registry.npmjs.org/
 ```
 
 已有离线包时使用以下命令，替换为实际路径。
 
 ```sh
-dsh plugin --profile web add /path/to/dsh-feiyufm-0.2.0.tgz --offline
+dsh plugin --profile web add /path/to/dsh-feiyufm-0.2.1.tgz --offline
 ```
 
 要体验 `main` 上的改动，在「包名或地址」填写仓库地址。源码安装需要联网解析依赖。
@@ -111,8 +111,8 @@ https://github.com/A7m0spHere/dsh-feiyuFM
 
 ## 版本与数据
 
-- **Windows**　可直接安装 [v0.2.0 正式版](https://github.com/A7m0spHere/dsh-feiyuFM/blob/main/docs/releases/0.2.0.md)。后续的切歌、推荐和界面性能优化目前在 `main` 分支。
-- **macOS**　[实验性源码版](https://github.com/A7m0spHere/dsh-feiyuFM/blob/main/docs/spikes/MACOS_PORT.md)需要 Xcode Command Line Tools。真实平台登录与听音仍待验证。
+- **Windows**　[0.2.1 发行说明](https://github.com/A7m0spHere/dsh-feiyuFM/blob/main/docs/releases/0.2.1.md)涵盖预下载复用、推荐补歌与界面刷新优化。从旧版升级后，请从系统托盘完整退出并重开 DSH。
+- **macOS**　安装包包含[实验性适配](https://github.com/A7m0spHere/dsh-feiyuFM/blob/main/docs/spikes/MACOS_PORT.md)，需要 Xcode Command Line Tools。真实平台登录与听音仍待验证。
 - **运行环境**　需要 Node.js `>=24.14.0 <25`，DSH 已内置兼容版本时无需另装。
 - **本地数据**　曲库、偏好、播放历史和模型用量保存在 `$DSH_HOME/fishfm/music.sqlite`。登录会话由 Windows DPAPI 或 macOS 钥匙串保护，数据库只存凭据引用。
 
