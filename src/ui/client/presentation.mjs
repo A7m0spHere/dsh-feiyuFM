@@ -54,7 +54,7 @@ export function playbackControls(state) {
   const preparing = !snapshot?.paused && ['resolving', 'selecting'].includes(snapshot?.status);
   const canPause = (pending && !['pause', 'stopForToday'].includes(pending) && !(pending === 'seek' && snapshot?.paused))
     || (current && !snapshot.paused) || preparing;
-  const hasMusic = current || state.library?.total || snapshot?.queue?.length
+  const hasMusic = current || (state.libraryReady !== false && state.library?.total) || snapshot?.queue?.length
     || state.persona?.recommendationPipeline?.playbackPool?.available
     || state.persona?.recommendationPipeline?.tracks?.length || state.persona?.recommendations?.verified?.length;
   return {

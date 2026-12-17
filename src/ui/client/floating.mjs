@@ -1,6 +1,6 @@
 import { playbackPresentation, playbackControls, popupPlacement, playbackNotice } from './presentation.mjs';
 import React from 'react';
-import { h, modes } from './shared.mjs';
+import { h, modes, useOverlayState } from './shared.mjs';
 import { Svg, SwipeHandle, usePresence, StatusMark, PlaybackArtwork, useProgressClock } from './components.mjs';
 import { PlaybackTimeline } from './timeline.mjs';
 function FloatingProgress({ progress, durationMs }) {
@@ -11,8 +11,8 @@ function FloatingProgress({ progress, durationMs }) {
 }
 
 export function FloatingPlayer({ controller, layout, usePanelInfo }) {
-  const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const activePanelId = typeof usePanelInfo === 'function' ? usePanelInfo(info => info.activePanelId) : null;
+  const state = useOverlayState(controller, activePanelId, 'widgetVisible');
   const [expanded, setExpanded] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [dragPosition, setDragPosition] = React.useState(null);
@@ -45,6 +45,11 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
   function openMenu() { priorFocus.current = document.activeElement; setExpanded(false); setMenuOpen(true); }
   function closeOverlay() { setExpanded(false); setMenuOpen(false); }
   React.useEffect(() => {
+    if (!visible) {
+      priorFocus.current = null;
+      if (expanded || menuOpen) closeOverlay();
+      return undefined;
+    }
     if (!expanded && !menuOpen) { priorFocus.current?.focus?.(); return undefined; }
     const onKeyDown = event => {
       if (event.key === 'Escape') { event.preventDefault(); closeOverlay(); }
@@ -64,9 +69,9 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
     const focusTarget = rootRef.current?.querySelector(expanded ? '.fm-drawer-close' : '.fm-float-menu button');
     focusTarget?.focus?.();
     return () => { document.removeEventListener('keydown', onKeyDown); document.removeEventListener('pointerdown', onOutside, true); };
-  }, [expanded, menuOpen]);
+  }, [visible, expanded, menuOpen]);
   React.useEffect(() => {
-    if (!expanded && !menuOpen) return undefined;
+    if (!visible || (!expanded && !menuOpen)) return undefined;
     const reposition = () => {
       const frame = frameRect(), rect = rootRef.current?.getBoundingClientRect();
       if (frame && rect) setPopup(popupPlacement(frame, rect, menuOpen ? 440 : 320));
@@ -74,8 +79,9 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
     reposition();
     window.addEventListener('resize', reposition);
     return () => window.removeEventListener('resize', reposition);
-  }, [expanded, menuOpen, state.widgetPosition]);
+  }, [visible, expanded, menuOpen, state.widgetPosition]);
   React.useEffect(() => {
+    if (!visible) return undefined;
     const keepInFrame = () => {
       const root = rootRef.current;
       const position = controller.getSnapshot().widgetPosition;
@@ -85,9 +91,10 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
       const top = Math.max(4, Math.min(position.top, frame.height - rect.height - 4));
       if (top !== position.top) controller.setWidgetPosition({ edge: position.edge, top });
     };
+    keepInFrame();
     window.addEventListener('resize', keepInFrame);
     return () => window.removeEventListener('resize', keepInFrame);
-  }, [controller, state.widgetPosition]);
+  }, [controller, visible]);
   function dragStart(event) {
     if (event.button !== undefined && event.button !== 0) return;
     const root = rootRef.current;

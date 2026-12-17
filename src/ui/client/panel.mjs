@@ -18,6 +18,16 @@ function allowMovement(motion) {
   return (motion ?? 'full') === 'full' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
+// Delay element construction until the page renders. Run once on hide so
+// effects such as lyric following can stop, then retain the mounted subtree
+// and its drafts. Login polling and network reconnect still need transitions.
+function PanelPageBody({ render }) { return render(); }
+const RetainedPanelPage = React.memo?.(PanelPageBody, (before, after) =>
+  !before.visible && !after.visible && before.controller === after.controller
+  && before.accountRevision === after.accountRevision && before.connected === after.connected
+  && before.platformStates === after.platformStates && before.pendingProvider === after.pendingProvider
+  && before.networkProxyBusy === after.networkProxyBusy) ?? PanelPageBody;
+
 export function Panel({ controller, back }) {
   const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const snapshot = state.snapshot;
@@ -162,7 +172,7 @@ export function Panel({ controller, back }) {
   }, [guideFocus, view, state.guideVisible]);
   const selectedModel = state.recommendationChoice || '';
   const setSelectedModel = value => controller.chooseRecommendationModel(value);
-  React.useEffect(() => { if (snapshot) setRate(Math.round(settings.discoveryRate * 100)); }, [settings.discoveryRate]);
+  React.useEffect(() => { if (snapshot) setRate(Math.round(settings.discoveryRate * 100)); }, [settings.discoveryRate, account?.revision]);
   // Insights/persona are not part of the first frame; load them once this panel
   // is actually visible, then let invalidation events refresh them.
   React.useEffect(() => { controller.ensureProfile(); }, [controller]);
@@ -183,7 +193,7 @@ export function Panel({ controller, back }) {
         onClick: () => controller.command(command, !settings[field]) }, h('span')));
   }
   const button = (label, type, blocked = false, extra = {}) => h('button', { type: 'button', className: 'fm-button', disabled: disabled || blocked, onClick: () => controller.command(type), ...extra }, label);
-  const platformSection = h('section', null,
+  const platformSection = () => h('section', null,
     h('h2', null, '音乐平台', h('small', null, 'ACCOUNTS')),
     h('div', { className: 'fm-card' },
       ...[['netease', '网易云音乐'], ['qq', 'QQ 音乐']].filter(([id]) => !visiblePlatform || id === visiblePlatform).map(([id, title]) =>
@@ -195,8 +205,8 @@ export function Panel({ controller, back }) {
           ? '选择曲库来源并导入参考歌曲。' : '任选一个音乐平台扫码，登录后导入参考歌曲。'),
       h('p', { className: 'fm-platform-note' }, '网易云可导入近期记录、喜欢或歌单。QQ 可导入喜欢或歌单，使用手机 QQ 扫码。登录材料保存在本机加密存储中。')));
 
-  const preferencesColumn = h('div', {className:'fm-main-column'},
-        h(FeedbackSettings,{state,controller}),
+  const preferencesColumn = () => h('div', {className:'fm-main-column'},
+        h(FeedbackSettings,{key:account?.revision,state,controller}),
         insights&&h('section',null,h('h2',null,'听歌记录'),h('details',{className:'fm-card fm-profile-details',open:true},h('summary',null,'查看偏好与听歌记录'),
           h('p',{className:'fm-note'},'本地画像 · 来自已保存的独立偏好'),
           ...(insights.profile?.artists?.length?insights.profile.artists.slice(0,5).map(a=>h('div',{className:'fm-affinity-row',key:a.key},
@@ -242,7 +252,7 @@ export function Panel({ controller, back }) {
     focusGripRef.current = id;
     updateSettingsLayout({ ...settingsLayout, order: next });
   };
-  const settingsTileDefs = {
+  const settingsTileDefs = () => ({
     modes: {
       title: '听歌方式与偏好',
       pill: `${modeMeta[1]} · 探索 ${settings.discovery ? `${rate}%` : '关'}`,
@@ -287,9 +297,9 @@ export function Panel({ controller, back }) {
       sub: '管理音乐平台账号、导入参考歌单与搜索输入曲库',
       canWide: true,
       body: h('div', { className: 'fm-tile-wide-grid' },
-        h('div', { className: 'fm-tile-platform-pane' }, platformSection),
+        h('div', { className: 'fm-tile-platform-pane' }, platformSection()),
         h('details', { className: 'fm-input-library' },
-          h('summary', null, `输入曲库 · ${state.library?.total ?? 0} 首（展开查看）`), h(Library, { state, controller }))),
+          h('summary', null, `输入曲库 · ${state.library?.total ?? 0} 首（展开查看）`), h(Library, { key: account?.revision, state, controller }))),
     },
     model: {
       title: '模型与推荐',
@@ -337,9 +347,9 @@ export function Panel({ controller, back }) {
               'aria-pressed': state.widgetVisible, 'aria-label': '显示或隐藏悬浮条',
               onClick: () => controller.setWidgetVisible(!state.widgetVisible) }, state.widgetVisible ? '隐藏' : '显示')))),
     },
-  };
+  });
   const allExpanded = settingsLayout.order.every(id => (settingsLayout.sizes?.[id] || 'compact') !== 'compact');
-  const settingsBody = h('div', { className: 'fm-settings-body fm-settings-modular', 'aria-label': '电台设置' },
+  const settingsBody = tiles => h('div', { className: 'fm-settings-body fm-settings-modular', 'aria-label': '电台设置' },
     h('div', { className: 'fm-settings-toolbar' },
       h('div', { className: 'fm-settings-toolbar-actions' },
         h('button', { type: 'button', className: 'fm-button',
@@ -358,7 +368,7 @@ export function Panel({ controller, back }) {
             h('p', { className: 'fm-layout-menu-hint' }, '拖动卡片手柄或按方向键可调整顺序'))))),
     h('div', { className: 'fm-settings-board', ref: boardRef, 'data-auto-fill': autoFill },
       settingsLayout.order.map(id => {
-        const def = settingsTileDefs[id];
+        const def = tiles[id];
         const size = settingsLayout.sizes?.[id] || 'compact';
         const expanded = size !== 'compact';
         return h('section', {
@@ -464,7 +474,7 @@ export function Panel({ controller, back }) {
     h(VolumeControl, { controller, state }));
 
 
-  const hero = h('section', { className: 'fm-hero fm-companion-hero', 'aria-label': '当前播放' },
+  const hero = () => h('section', { className: 'fm-hero fm-companion-hero', 'aria-label': '当前播放' },
     h('div', { className: 'fm-art' }, h('span', { className: 'fm-character-halo', 'aria-hidden': true }),
       h(PlaybackArtwork, { art, active: presentation.active, motion: state.motion, effects: state.playbackEffects, available: state.features?.artwork?.gif, alt: '鲸鱼娘音乐状态' }),
       h('button', { type: 'button', className: 'fm-toggle fm-effects-toggle', role: 'switch', 'aria-label': '小开关',
@@ -496,10 +506,14 @@ export function Panel({ controller, back }) {
           h('p', null, `来源：${({ llm_recommendation: '大肥鱼推荐歌单', netease_similar: '与你常听的歌相似', netease_daily: '网易云每日推荐', netease_personal_fm: '网易云私人 FM', qq_similar: '与你常听的歌相似', qq_daily: 'QQ 每日推荐', qq_personal_fm: 'QQ 私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source] ?? (current.selectedBy === 'user' ? '你点播' : '常听歌曲')}`),
           current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('p', null, `排序得分 ${snapshot.lastSelection.score?.toFixed(3)}；近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次。`),
           h('p', null, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')))));
-  const heroWithLyrics = h('div', { className: 'fm-now-layout' }, hero,
+  const heroWithLyrics = () => h('div', { className: 'fm-now-layout' }, hero(),
     h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,
       motion: state.motion, transportPending: state.transportPending,
-      accountContext: `${state.platforms?.[current?.track?.provider]?.account?.status ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.accountId ?? ''}` }));
+      accountContext: `${account?.revision ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.status ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.accountId ?? ''}` }));
+  const page = (id, render) => h(RetainedPanelPage, {
+    key: id, visible: view === id, render, controller, accountRevision: account?.revision, connected: state.connected,
+    ...(id === 'settings' ? { platformStates: state.platformStates, pendingProvider, networkProxyBusy: state.networkProxyBusy } : {}),
+  });
   return h('div', { className: 'fishfm', 'data-view': 'main', 'data-motion': state.motion || 'full' },
     h(DollLayer, { active: presentation.active && state.playbackEffects && state.features?.artwork?.gif, motion: state.motion, names: state.features?.artwork?.dolls }),
     h('div', { className: 'fm-wrap' },
@@ -516,13 +530,17 @@ export function Panel({ controller, back }) {
         h('button', { className: 'fm-button', type: 'button', disabled: state.busy,
           onClick: errorAction.onClick }, errorAction.label)),
       snapshot?.lastError && h('div', { className: 'fm-notice', role: 'status' }, playbackNotice(snapshot)),
-      snapshot?.blockUntil > Date.now() && h('div', { className: 'fm-notice' }, '今天已停止自主听歌。到期后保持暂停，直到你主动恢复。',
+      state.blockedToday && h('div', { className: 'fm-notice' }, '今天已停止自主听歌。到期后保持暂停，直到你主动恢复。',
         h('button', { className: 'fm-button', type: 'button', disabled: state.busy || !state.connected, onClick: () => controller.command('chooseSelf') }, '恢复自主听歌')),
       mountedViews.has('listen') && h('div', { className: 'fm-listen-page', id: `${rateId}-listen`, 'data-fm-page': true, hidden: view !== 'listen' },
-        h(UsageGuide, { state, onStep: guideStep, onClose: controller.closeGuide, rootRef: guideRef, titleId: `${rateId}-guide` }), heroWithLyrics,
-        h(Persona, { key: 'pool', state, controller, selectedModel, onSelectModel: setSelectedModel })),
-      mountedViews.has('discover') && h('div', { className: 'fm-discover-page', id: `${rateId}-discover`, 'data-fm-page': true, hidden: view !== 'discover' }, h(Discoveries, { state, expanded: true })),
-      mountedViews.has('taste') && h('div', { ref: feedbackRef, className: 'fm-taste-page', id: `${rateId}-taste`, 'data-fm-page': true, hidden: view !== 'taste' }, preferencesColumn),
-      mountedViews.has('settings') && h('div', { className: 'fm-settings-page', id: `${rateId}-settings`, 'data-fm-page': true, hidden: view !== 'settings' }, settingsBody),
+        page('listen', () => h(React.Fragment, null,
+          h(UsageGuide, { state, onStep: guideStep, onClose: controller.closeGuide, rootRef: guideRef, titleId: `${rateId}-guide` }), heroWithLyrics(),
+          h(Persona, { key: 'pool', state, controller, selectedModel, onSelectModel: setSelectedModel })))),
+      mountedViews.has('discover') && h('div', { className: 'fm-discover-page', id: `${rateId}-discover`, 'data-fm-page': true, hidden: view !== 'discover' },
+        page('discover', () => h(Discoveries, { state, expanded: true }))),
+      mountedViews.has('taste') && h('div', { ref: feedbackRef, className: 'fm-taste-page', id: `${rateId}-taste`, 'data-fm-page': true, hidden: view !== 'taste' },
+        page('taste', preferencesColumn)),
+      mountedViews.has('settings') && h('div', { className: 'fm-settings-page', id: `${rateId}-settings`, 'data-fm-page': true, hidden: view !== 'settings' },
+        page('settings', () => settingsBody(settingsTileDefs()))),
       dock()));
 }

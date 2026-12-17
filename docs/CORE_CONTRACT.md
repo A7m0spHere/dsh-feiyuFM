@@ -66,7 +66,11 @@ Core 独立歌词服务最多缓存 100 首，按曲目及账号状态／登录�
 
 `fishfm/state` 的 snapshot 为必要结果；platforms／library 分别结算，失败时保留其余成功结果，附 `platformError`／`libraryError` 固定描述与安全错误码，不伪造平台可用性或清空已有曲库。platforms 失败时客户端收起账号操作并提供“重试连接状态”；曲库失败不阻断可用平台的扫码入口。客户端状态读取 18 秒到期后必须结束本次等待、释放读取锁，即使宿主 RPC 忽略 abort 也能重试；迟到应答不写入新状态。
 
-曲库不参与初始化的完成屏障：snapshot／platforms（完整读取时还含原有画像项）就绪后，只收集此时已完成的 library；未完成则返回 `libraryPending:true` 并取消本次初始曲库请求，不伪装成读取失败。客户端通过既有 `fishfm/library` 独立读取；轮询不取消或重复启动该查询，旧页码／旧代次不能覆盖新结果。独立读取同样有 18 秒实际结束等待的上限，超时只显示曲库错误和重新查询入口，保持平台登录可用；失败后由用户重试或后续成功的状态曲库结果恢复。不新增接口或存储结构。
+曲库不参与初始化的完成屏障：snapshot／platforms（完整读取时还含原有画像项）就绪后，只收集此时已完成的 library；未完成则返回 `libraryPending:true` 并取消本次初始曲库请求，不伪装成读取失败。客户端通过既有 `fishfm/library` 独立读取；轮询不取消或重复启动该查询，旧页码／旧代次不能覆盖新结果。独立读取同样有 18 秒实际结束等待的上限，超时只显示曲库错误和重新查询入口，保持平台登录可用；失败后由用户重试或后续成功的状态曲库结果恢复。沿用现有接口和持久化结构。
+
+已连接的客户端仅对当前账号、相同关键词与分页、已成功接收的曲库页，在 `minimal:true` 时带 `knownLibrary`（上次的非空 `library.revision`，最多 160 字符）。此时桥接层用 `snapshot` 的 `includeLibraryRevision:true` 请求附带版本。Core 在应答顶层返回可选的 `libraryRevision`，不改播放快照。版本一致时省略曲库页，仍读取平台状态。版本不同或缺失时返回 `libraryPending:true`，独立补读当前页。已有独立查询时，客户端发送 `libraryInFlight:true`，本轮不再查库。主动搜索、翻页和重连直接读取。失效页的首曲不能触发手动点播，补读失败时保留原计数和重试入口。换号时清空旧查询、反馈筛选和页码，拒绝迟到的旧账号结果。
+
+版本只用于相等比较，包含 Core 实例随机标识、当前平台及来源版本、曲库成员与已导入曲目元数据的连接内计数、SQLite `data_version`。计数由临时触发器随事务回滚，元数据计数独立于推荐摘要。其他连接提交时保守失效。版本读取失败仍可查询曲库，未返回版本的页不参与复用。
 
 导入、清空输入库与撤销恢复确认成功后，客户端推进曲库读取代次并取消确认前的独立查询；迟到查询及轮询不能覆盖新库。写入期间若用户切换查询／页码，旧写响应的曲库页被丢弃，保留用户选择并重新读取一次。写响应自身返回 `libraryPending` 时也走同一独立读取，不阻塞写入完成或播放控制。
 
@@ -126,9 +130,9 @@ UI 经宿主认证 `/api` 调用；完整白名单见 [dsh-settings.mjs](../src/
 
 | RPC | 返回/用途 |
 |---|---|
-| `fishfm/state` | 默认返回 `snapshot/platforms/library/insights/persona/features`，可携带 `library:{query,offset,limit}` 保留查询页；`playbackOnly:true` 仅返回权威 `snapshot`，不读曲库／画像／模型清单；`minimal:true` 只返回 `snapshot/platforms/library/features`，不读画像、不 warm 模型，供首屏轮询使用 |
+| `fishfm/state` | 默认返回 `snapshot/platforms/library/insights/persona/features`，可携带 `library:{query,offset,limit}` 保留查询页；`playbackOnly:true` 仅返回权威 `snapshot`，不读曲库／画像／模型清单；`minimal:true` 返回 `snapshot/platforms/features` 和按需读取的曲库页，支持 `knownLibrary/libraryInFlight`，不读画像、不 warm 模型，供首屏轮询使用 |
 | `fishfm/profile` | 按需返回 `insights/persona/summaryModels/features/accountRevision`；面板切到画像相关标签页时请求一次，播放实例变化或断线重连后刷新一次，不进入 2.2s 轮询 |
-| `fishfm/library` | 当前账号曲库搜索与分页，`library.accountRevision` 标明数据归属，只读查询使用既有播放状态 |
+| `fishfm/library` | 当前账号曲库搜索与分页，`library.accountRevision` 标明数据归属，可选 `library.revision` 用于后续状态轮询，只读查询使用既有播放状态 |
 | `fishfm/command` | 白名单用户命令与更新状态 |
 | `fishfm/lyrics` | `{track:{provider,providerTrackId}}`，只允许当前曲目；独立只读请求返回 `lyrics`，不返回或改写播放快照 |
 | `fishfm/login-start/login-poll/logout` | `provider=netease / qq` 指定扫码、账号确认与退出，省略时沿用网易云。扫码确认使用本次 attemptId，写操作携带快照 accountRevision |
@@ -140,11 +144,11 @@ UI 经宿主认证 `/api` 调用；完整白名单见 [dsh-settings.mjs](../src/
 | `fishfm/feedback-list` | `query/filter/offset/limit`，返回 `feedbackPage`，不返回播放快照 |
 | `fishfm/feedback-clear` | `track/commandId/expectedRevision/view`，返回 `feedbackPage/feedback`，版本属于反馈域 |
 
-U23 客户端将请求中状态与音频状态分开投影；暂停可抢占当前页面未确认的播放／换曲，撤销其 RPC 等待并忽略迟到的应答／错误，已写入 Core 的命令仍由 Core 接管。每个写请求有自己的取消控制器与超时；旧请求不能释放新请求的 UI 锁或覆盖其快照。待确认或 `resolving/selecting` 时，以 500ms 间隔串行读取 `playbackOnly`；正常轮询仍为 2200ms，隐藏、取消订阅、停用时清理加速计时器。不增加模型调用或更改原生音频协议。见 [U23](spikes/U23-controls-and-panel.md)。
+U23 客户端将请求中状态与音频状态分开投影；暂停可抢占当前页面未确认的播放／换曲，撤销其 RPC 等待并忽略迟到的应答／错误，已写入 Core 的命令仍由 Core 接管。每个写请求有自己的取消控制器与超时；旧请求不能释放新请求的 UI 锁或覆盖其快照。待确认或 `resolving/selecting` 时，以 500ms 间隔串行读取 `playbackOnly`；正常轮询仍为 2200ms，隐藏、取消订阅、停用时清理加速计时器。页面恢复可见或首个界面订阅建立时立即读取。主面板已卸载且两个浮层均隐藏时停止状态轮询。不增加模型调用或更改原生音频协议。见 [U23](spikes/U23-controls-and-panel.md)。
 
 `logout` 分离会话停用与持久化清理：清理失败返回 `credential_cleanup_failed`（可重试），带 `cleanupPending/sessionDisabled`；内存 secret、cookie jar、扫码会话与发现缓存仍清空。数据库保留 `revoked` 引用，重启不复用残留凭据；账号显示 `login_required/cleanupPending`，再次退出可重试删除。只有删除完成或凭据已不存在才移除引用并提示清理成功。
 
-Host `library` 接收 `query/offset/limit`：关键词最多 200 字符，offset 为非负安全整数，limit 为 1–100（默认 12）。按标题/艺人/平台 ID 在全库搜索，返回 `total/matched/query/offset/limit/tracks/firstTrack`；偏移超出结果时收敛到最后一页，空结果回到 0。`firstTrack` 独立于查询，供手动模式在空搜索结果时开始播放。只返回安全曲目元数据，UI 不接受音频 URL。`insights` 统计按最近 200 次决策关联，不代表历史全期；反馈、成长与解释独立。业务错误有应答不等于 Core 断连；平台失败后以补查状态的结果更新连接标记，无法补查时保留实际错误语义。客户端平台任务与播放命令分别持有取消控制器；慢登录/导入不阻塞播放控制或状态轮询，命令之后到达的旧平台快照不能覆盖播放。曲库查询使用独立代次，旧搜索、旧轮询和旧平台响应不能替换新查询页。见 [U17](spikes/U17-control-library-fixes.md)。
+Host `library` 接收 `query/offset/limit`：关键词最多 200 字符，offset 为非负安全整数，limit 为 1–100（默认 12）。按标题/艺人/平台 ID 在全库搜索，返回 `total/matched/query/offset/limit/tracks/firstTrack`；偏移超出结果时收敛到最后一页，空结果回到 0。`firstTrack` 取当前播放平台的首曲，独立于查询，供手动模式在空搜索结果时开始播放。只返回安全曲目元数据，UI 不接受音频 URL。`insights` 统计按最近 200 次决策关联，不代表历史全期；反馈、成长与解释独立。业务错误有应答不等于 Core 断连；平台失败后以补查状态的结果更新连接标记，无法补查时保留实际错误语义。客户端平台任务与播放命令分别持有取消控制器；慢登录/导入不阻塞播放控制或状态轮询，命令之后到达的旧平台快照不能覆盖播放。曲库查询使用独立代次，旧搜索、旧轮询和旧平台响应不能替换新查询页。见 [U17](spikes/U17-control-library-fixes.md)。
 
 ### 本地频谱渲染边界
 

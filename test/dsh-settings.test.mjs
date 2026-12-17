@@ -7,6 +7,38 @@ import { join, resolve } from 'node:path';
 import { CoreBridge } from '../src/dsh-adapter.mjs';
 import { createSettingsHandler, registerSettingsApi } from '../src/ui/dsh-settings.mjs';
 
+test('minimal polls revalidate the library without delaying playback or duplicating an independent read', async () => {
+  const calls = [];
+  let revision = 'current';
+  const api = createSettingsHandler({ async start() {}, async request(message) {
+    calls.push(message.type);
+    if (message.type === 'snapshot') return { snapshot: { revision: 1 }, libraryRevision: revision };
+    if (message.type === 'platforms') return { platforms: {} };
+    if (message.type === 'library') return { library: { total: 1, revision } };
+    throw Error('unexpected request');
+  } });
+  const read = async options => {
+    calls.length = 0;
+    return (await api('fishfm/state', { minimal: true, ...options })).value;
+  };
+  const first = await read({});
+  assert.deepEqual(calls, ['snapshot', 'platforms', 'library']);
+  const knownLibrary = first.library.revision;
+  const unchanged = await read({ knownLibrary });
+  assert.deepEqual(calls, ['snapshot', 'platforms']);
+  assert.equal(unchanged.library, undefined);
+  assert.equal(unchanged.libraryPending, undefined);
+  revision = 'changed';
+  assert.equal((await read({ knownLibrary })).libraryPending, true);
+  assert.deepEqual(calls, ['snapshot', 'platforms']);
+  assert.equal((await read({ libraryInFlight: true })).libraryPending, undefined);
+  assert.deepEqual(calls, ['snapshot', 'platforms']);
+  revision = undefined; // A replacement Core may not know the optimization.
+  assert.equal((await read({ knownLibrary })).libraryPending, true);
+  assert.equal((await read({})).library.total, 1);
+  assert.deepEqual(calls, ['snapshot', 'platforms', 'library']);
+});
+
 test('network proxy settings use an independent authenticated read and validated revisioned write', async () => {
   const calls = [];
   const current = { version: 1, revision: 2, mode: 'proxy', url: 'http://127.0.0.1:7897' };

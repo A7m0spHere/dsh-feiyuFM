@@ -39,7 +39,7 @@
 |---|---|
 | 早期界面 | [P0-05 桌面工具链](P0-05-desktop.md)、[U1 窗口桥接](U1-bridge.md)、[U2 面板逻辑](U2-panel.md)、[U3 设置入口](U3-dsh-settings.md)、[U4 登录与悬浮条](U4-quick-login.md) |
 | 布局演进 | [U7 样式与动效](U7-phl-ui-motion.md)、[U8 布局](U8-panel-layout.md)、[U14 紧凑布局](U14-compact-layout.md)、[U15 分区](U15-balanced-layout.md)、[U24 陪伴电台与设置标签](U24-companion-player.md) |
-| 播放与搜索 | [U11 恢复入口](U11-mode-autonomy-restore.md)、[U17 慢导入与搜索](U17-control-library-fixes.md)、[U23 命令反馈](U23-controls-and-panel.md)、[U26 歌词跳转](U26-console-lyrics.md)、[U27 陪伴区横排](U27-companion-horizontal-layout.md) |
+| 播放与搜索 | [U11 恢复入口](U11-mode-autonomy-restore.md)、[U17 慢导入与搜索](U17-control-library-fixes.md)、[U23 命令反馈](U23-controls-and-panel.md)、[U26 歌词跳转](U26-console-lyrics.md)、[U27 陪伴区横排](U27-companion-horizontal-layout.md)、[U28 界面轮询与隐藏页渲染](U28-ui-refresh.md) |
 | 找歌与偏好 | [U16 挑歌反馈](U16-recommendation-feedback.md)、[U18 取消手动倒计时](U18-manual-picking-without-countdown.md)、[U19 近期发现](U19-recent-discoveries-prototype.md)、[U20 表达预设](U20-expression-style-prototype.md)、[U21 反馈管理](U21-feedback-management.md) |
 | 素材与频谱 | [U9 角色融合](U9-character-blend.md)、[U10 GIF处理](U10-user-gif-cutout.md)、[U12 玩偶开关](U12-playback-dolls.md)、[U13 同步与裁切](U13-easter-review-fixes.md)、[U22 水平频谱](U22-ascii-spectrum-backdrop.md) |
 

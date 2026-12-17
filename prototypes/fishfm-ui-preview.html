@@ -14,6 +14,8 @@
 [data-ds-dark-theme] .preview-toolbar button{border-color:#303644}[data-ds-dark-theme] .preview-note{color:#a5adba}
 @media(max-width:600px){.preview-toolbar{gap:4px;padding:8px}.preview-note{width:100%;font-size:10px}.preview-shell{padding-top:88px}.preview-main{height:calc(100vh - 88px)}[data-shell-overlay]{top:88px}}
 .preview-shell{padding-top:var(--preview-top,65px)}.preview-main{height:100%}[data-shell-overlay]{top:var(--preview-top,65px)}.preview-narrow{height:calc(100vh - var(--preview-top,65px) - 48px)}
+/* Leave the panel at least 320px before adding the mock shell sidebar. */
+@media(max-width:599px){.preview-sidebar{display:none}}
 </style>
 <div id="root"></div>
 <script src="/react.js"></script><script src="/react-dom.js"></script>

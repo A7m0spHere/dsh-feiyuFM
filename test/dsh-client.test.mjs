@@ -12,7 +12,13 @@ import { css } from '../src/ui/client/styles.mjs';
 function fixture(call, storage = new Map()) {
   const registrations = [], effects = [], styles = [];
   const intervals = new Set();
-  const windowListeners = new Map();
+  const windowListeners = new Map(), documentListeners = new Map();
+  const document = {
+    hidden: false, activeElement: { focus() {} }, createElement: () => ({ dataset: {}, remove() { styles.pop(); } }),
+    head: { appendChild(el) { styles.push(el); } },
+    addEventListener(name, fn) { if (!documentListeners.has(name)) documentListeners.set(name, new Set()); documentListeners.get(name).add(fn); },
+    removeEventListener(name, fn) { documentListeners.get(name)?.delete(fn); },
+  };
   const localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
   const hooks = new Map();
   let activeHooks = null, cursor = 0;
@@ -43,7 +49,7 @@ function fixture(call, storage = new Map()) {
       addEventListener(name, handler) { if (!windowListeners.has(name)) windowListeners.set(name, new Set()); windowListeners.get(name).add(handler); },
       removeEventListener(name, handler) { windowListeners.get(name)?.delete(handler); },
       __ModuleLoader__: { load(value) { bundle = value.factory(name => { assert.equal(name, 'react'); return React; }); } } },
-    document: { hidden: false, activeElement: { focus() {} }, createElement: () => ({ dataset: {}, remove() { styles.pop(); } }), head: { appendChild(el) { styles.push(el); } } },
+    document,
     AbortController, setTimeout, clearTimeout,
     setInterval(fn) { intervals.add(fn); return fn; }, clearInterval(fn) { intervals.delete(fn); },
   });
@@ -65,6 +71,7 @@ function fixture(call, storage = new Map()) {
     return tree;
   };
   return { registrations, controller, intervals, styles, storage, windowListeners,
+    setHidden(hidden) { document.hidden = hidden; documentListeners.get('visibilitychange')?.forEach(fn => fn()); },
     dispatchStorage(key, area = localStorage) { windowListeners.get('storage')?.forEach(handler => handler({ key, storageArea: area })); },
     render: props => renderComponent(panel, props),
     renderOverlay: props => renderComponent(overlay, props),
@@ -530,6 +537,39 @@ test('feedback management is capability-gated and collapsed; opening queries thr
     assert.equal(f.controller.getSnapshot().feedbackPage.total,1);
     assert.ok(all(f.render()).some(n=>n.props['aria-label']==='撤销 反馈歌曲 的推荐反馈'));
   }finally{f.dispose();}
+});
+
+test('switching accounts resets feedback filters and ignores a late clear failure', async () => {
+  let revision = 1, failClear;
+  const queries = [];
+  const f = fixture(async (_channel, endpoint, payload) => {
+    if (endpoint === 'fishfm/feedback-clear') return new Promise((_, reject) => { failClear = reject; });
+    if (endpoint === 'fishfm/feedback-list') {
+      queries.push({ ...payload });
+      return { ok: true, value: { accountRevision: revision, feedbackPage: feedbackPage(1, payload) } };
+    }
+    if (endpoint === 'fishfm/profile') return { ok: true, value: {
+      accountRevision: revision, insights: { feedback: managedFeedback(1) } } };
+    const result = reviewState(revision, 0);
+    result.value.snapshot.musicAccount = { provider: 'netease', revision };
+    result.value.library.accountRevision = revision;
+    return result;
+  });
+  try {
+    await f.controller.refresh();
+    f.controller.ensureProfile(); await tick();
+    f.controller.setFeedbackOpen(true); await tick();
+    await f.controller.queryFeedback('old', 'liked', 12);
+    const clear = f.controller.clearFeedback(feedbackItem);
+    revision++;
+    await f.controller.refresh(); await tick();
+    assert.equal(f.controller.getSnapshot().feedbackClearBusy, false);
+    assert.equal(queries.length, 2, 'the new account starts with the manager closed');
+    f.controller.setFeedbackOpen(true); await tick();
+    assert.deepEqual(queries[2], { query: '', filter: 'all', offset: 0, limit: 12 });
+    failClear(new Error('old account')); await clear;
+    assert.equal(f.controller.getSnapshot().feedbackError, '');
+  } finally { f.dispose(); }
 });
 
 test('feedback search generations reject older results and independent reads allow pause',async()=>{
@@ -1618,6 +1658,181 @@ const reviewLibrary = (total, query = '', offset = 0) => ({ total, matched: tota
 const reviewState = (revision, total) => ({ ok: true, value: { snapshot: snapshot(revision),
   platforms: { netease: { installed: true, account: { status: 'authorized' } } }, library: reviewLibrary(total), features: { importSources: true } } });
 
+test('steady polls keep the accepted page until another writer changes metadata or library membership', async t => {
+  const replies = new Map(), calls = [];
+  const host = createCoreHost({ playbackMode: 'fake', stateIntervalMs: 60_000, provider: new FakeProvider(),
+    output: { write(raw) { const answer = JSON.parse(raw); replies.set(answer.id, answer); } } });
+  await host.start();
+  t.after(() => host.close());
+  const api = createSettingsHandler({ async start() {}, async request(message) {
+    const id = String(calls.push(message.type));
+    await host.handle({ ...message, id });
+    return replies.get(id);
+  } });
+  const f = fixture((_channel, ...args) => api(...args));
+  const reads = () => calls.filter(type => type === 'library').length;
+  const current = f.controller.getSnapshot;
+  const add = id => {
+    const track = { provider: 'netease', providerTrackId: String(id), title: 'Search ' + id };
+    host.store.upsertTrack(track, 1);
+    host.store.addEnvironmentEntry({ track, source: 'liked' }, 1);
+    return track;
+  };
+  for (let i = 1; i <= 15; i++) add(i);
+  let renders = 0;
+  const off = f.controller.subscribe(() => renders++);
+  t.after(() => { off(); f.dispose(); });
+  await tick();
+  const original = reads(), before = renders;
+  assert.equal(current().library.total, 15);
+  for (let i = 0; i < 5; i++) await f.controller.refresh();
+  assert.equal(reads(), original);
+  assert.equal(renders, before);
+  await f.controller.queryLibrary(' Search ', 12);
+  assert.equal(current().library.offset, 12);
+  assert.equal(reads(), original + 1);
+  const page = current().library;
+  const first = page.tracks[0];
+  host.store.upsertTrack(first, 2); // timestamp only
+  host.store.upsertTrack({ ...first, providerTrackId: 'not-imported' }, 3);
+  await f.controller.refresh(); await tick();
+  assert.equal(current().library, page);
+  assert.equal(reads(), original + 1);
+  const revision = host.core.state.revision;
+  host.store.upsertTrack({ ...first, title: 'Changed metadata' }, 4);
+  await f.controller.refresh(); await tick();
+  assert.equal(current().library.matched, 14);
+  assert.equal(current().library.query, 'Search');
+  assert.equal(current().library.offset, 12);
+  assert.equal(reads(), original + 2);
+  f.setHidden(true);
+  host.store.db.exec('DELETE FROM user_environment');
+  for (const interval of f.intervals) interval();
+  await tick();
+  assert.equal(reads(), original + 2);
+  f.setHidden(false); await tick();
+  assert.equal(current().library.total, 0);
+  assert.equal(current().library.offset, 0);
+  assert.equal(reads(), original + 3);
+  add(90);
+  await f.controller.refresh(); await tick();
+  assert.equal(current().library.tracks[0].title, 'Search 90');
+  assert.equal(reads(), original + 4);
+  assert.equal(host.core.state.revision, revision, 'library changes need not move the playback revision');
+});
+
+test('an invalidated library cannot start a removed song while reloading or after failure', async () => {
+  const commands = [];
+  let finish, mode = 'initial';
+  const f = fixture(async (_channel, endpoint, payload) => {
+    if (endpoint === 'fishfm/library') return new Promise(resolve => { finish = resolve; });
+    if (endpoint === 'fishfm/command') commands.push(payload.type);
+    const value = snapshot(mode === 'playing' ? 2 : 1);
+    value.settings.listening = false;
+    if (endpoint === 'fishfm/playlists') return { ok: true, value: { snapshot: value, libraryPending: true } };
+    if (mode === 'playing') {
+      value.current = { playInstanceId: 'current', track: feedbackItem.track };
+      value.paused = false;
+    }
+    if (mode === 'initial') return { ok: true, value: { snapshot: value,
+      library: { ...reviewLibrary(1), revision: 'old', firstTrack: feedbackItem.track } } };
+    return { ok: true, value: { snapshot: value, libraryPending: mode === 'removed' } };
+  });
+  const disabled = () => all(f.render()).find(n => n.children.includes('开始听歌')).props.disabled;
+  try {
+    await f.controller.refresh();
+    assert.equal(disabled(), false);
+    await f.controller.platformAction('playlists', 'netease');
+    assert.equal(disabled(), false, 'a slow playlist read does not invalidate the cached first track');
+    finish({ ok: true, value: { library: f.controller.getSnapshot().library } }); await tick();
+    mode = 'removed'; await f.controller.refresh();
+    assert.equal(disabled(), true);
+    await f.controller.playOrPause();
+    finish({ ok: false, error: { code: 'read_failed' } }); await tick();
+    assert.equal(disabled(), true);
+    await f.controller.playOrPause();
+    assert.deepEqual(commands, []);
+    mode = 'playing'; await f.controller.refresh(); await f.controller.playOrPause();
+    assert.deepEqual(commands, ['pause']);
+  } finally { f.dispose(); }
+});
+
+test('hidden overlays do not keep polling and visibility restores the active subscription once', async () => {
+  let reads = 0, toggles = 0;
+  const f = fixture(async () => reviewState(++reads, 2));
+  const unwatch = f.controller.subscribeVisibility(() => toggles++);
+  try {
+    f.controller.setWidgetVisible(false);
+    f.controller.setSpectrumVisible(false);
+    assert.equal(toggles, 2);
+    assert.equal(f.intervals.size, 0);
+    f.setHidden(true);
+    const off = f.controller.subscribe(() => {});
+    await tick();
+    assert.equal(reads, 0);
+    f.setHidden(false); await tick();
+    assert.equal(reads, 1);
+    off();
+    f.setHidden(true); f.setHidden(false); await tick();
+    assert.equal(reads, 1);
+    assert.equal(f.intervals.size, 0);
+    f.controller.setWidgetVisible(true);
+    assert.equal(toggles, 3);
+  } finally { unwatch(); f.dispose(); }
+});
+
+test('a failed platform operation cannot roll back a search issued during its recovery read', async () => {
+  const slow = Promise.withResolvers(), started = Promise.withResolvers();
+  let recovering = false;
+  const f = fixture(async (_channel, endpoint, payload) => {
+    if (endpoint === 'fishfm/import') {
+      recovering = true;
+      return { ok: false, error: { code: 'provider_failure' } };
+    }
+    if (endpoint === 'fishfm/library') {
+      return { ok: true, value: { library: { ...reviewLibrary(40, payload.query, payload.offset), revision: 'new' } } };
+    }
+    if (recovering) { started.resolve(); return slow.promise; }
+    return reviewState(1, 40);
+  });
+  try {
+    await f.controller.refresh();
+    const importing = f.controller.platformAction('import', 'netease');
+    await started.promise;
+    await f.controller.queryLibrary('latest', 12);
+    slow.resolve(reviewState(2, 40));
+    await importing;
+    assert.equal(f.controller.getSnapshot().library.query, 'latest');
+    assert.equal(f.controller.getSnapshot().library.offset, 12);
+  } finally { f.dispose(); }
+});
+
+test('a cached library never masks a changed platform status or discovery pool at the same revision', async () => {
+  let login = 'authorized', count = 5, online = true;
+  const requests = [];
+  const f = fixture(async (_channel, endpoint, payload) => {
+    requests.push(payload);
+    if (!online) return { ok: false, error: { code: 'core_exited' } };
+    const reply = reviewState(1, 20);
+    reply.value.library.revision = 'cache:1';
+    reply.value.platforms.netease.account.status = login;
+    reply.value.snapshot.discovery = { playbackPool: { available: count } };
+    if (payload.knownLibrary) delete reply.value.library;
+    return reply;
+  });
+  try {
+    await f.controller.refresh();
+    login = 'expired'; count--;
+    await f.controller.refresh();
+    assert.equal(requests.at(-1).knownLibrary, 'cache:1');
+    assert.equal(f.controller.getSnapshot().platforms.netease.account.status, login);
+    assert.equal(f.controller.getSnapshot().snapshot.discovery.playbackPool.available, count);
+    online = false; await f.controller.refresh();
+    online = true; await f.controller.refresh();
+    assert.equal(requests.at(-1).knownLibrary, undefined, 'a reconnect forces a full read');
+  } finally { f.dispose(); }
+});
+
 for (const [action, total] of [['import', 5], ['resetLibrary', 0], ['undoTasteReset', 7]]) test(`review: ${action} invalidates a late independent library reply`, async () => {
   let finishOld, oldSignal;
   const f = fixture(async (_channel, endpoint, _payload, signal) => {
@@ -2264,5 +2479,50 @@ test('seek timeline holds the submitted target without snapping back to the old 
     await tick();
     assert.equal(bar()['data-seeking'], false);
     assert.equal(dockTime(), '1:40');
+  } finally { f.dispose(); }
+});
+
+test('the approved pool mounts only visible picks and resets expansion on account change', async () => {
+  let accountRevision = 1, revision = 0;
+  const commands = [];
+  const f = fixture(async (_channel, endpoint, payload) => {
+    if (endpoint === 'fishfm/command') commands.push(payload);
+    const tracks = Array.from({ length: 100 }, (_, i) => ({
+      provider: 'netease', providerTrackId: String(i + 1), title: `Pool ${accountRevision} song ${i + 1}`, artist: 'Singer',
+    }));
+    return { ok: true, value: {
+      snapshot: { ...snapshot(++revision), musicAccount: { provider: 'netease', revision: accountRevision } },
+      library: { total: 1, tracks: [], accountRevision },
+      persona: { policy: {}, ledger: { today: {}, total: {} }, recommendationPipeline: { pipeline: 'platform-filter',
+        referenceCount: 1, playbackPool: { total: tracks.length, available: tracks.length, tracks } } },
+    } };
+  });
+  const rows = () => all(f.render()).filter(n => n.props.className === 'fm-pick');
+  const more = () => all(f.render()).find(n => n.type === 'details' && n.props.className?.includes('fm-all-picks'));
+  const toggle = open => more().props.onToggle({ currentTarget: { open } });
+  try {
+    await f.controller.refresh();
+    assert.equal(rows().length, 3);
+    assert.equal(more().children[0].type, 'summary');
+    assert.ok(more().children[0].children.includes('查看其余 97 首'));
+    toggle(true);
+    const expanded = rows();
+    assert.equal(expanded.length, 100);
+    assert.equal(expanded[3].children[0].children[0], 4);
+    const play = expanded[99].props.onClick();
+    assert.ok(rows().every(row => row.props.disabled));
+    await play;
+    assert.equal(commands.length, 1);
+    assert.equal(commands[0].type, 'requestTrack');
+    assert.equal(commands[0].track.providerTrackId, '100');
+    assert.equal(rows().length, 100);
+    toggle(false);
+    assert.equal(rows().length, 3);
+    toggle(true);
+    accountRevision++;
+    await f.controller.refresh();
+    await f.controller.refresh();
+    assert.equal(rows().length, 3);
+    assert.equal(rows()[0].props['aria-label'], '播放 Pool 2 song 1 · Singer');
   } finally { f.dispose(); }
 });

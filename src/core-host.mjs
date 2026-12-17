@@ -562,6 +562,13 @@ export function createCoreHost({
 // references from the same store the host writes them to, and a caller that
 // already owns a store should not end up with two.
   const store = givenStore ?? new MusicStore(dbPath);
+  // The temporary SQLite counters restart at zero on each Core connection.
+  const librarySession = randomUUID();
+  function libraryRevision(source) {
+    // A failed cache check must not block playback, login or the actual page.
+    try { return `${librarySession}:${source.provider}:${source.revision}:${store.libraryRevision()}`; }
+    catch { return undefined; }
+  }
   const network = createNetworkClient({ getSettings: () => networkProxyView(store) });
   if(playbackMode==='real'&&store.getSetting('recommendation_pipeline_v1',null)!==1){
     store.setSetting('recommendation_mode_v1','filtered');
@@ -799,7 +806,8 @@ export function createCoreHost({
           const snapshot = core.snapshot();
           const snapshotMs = performance.now() - snapshotStarted;
           if (snapshotMs >= 50) onLog({ type: 'slow-op', op: 'snapshot-request', durationMs: Math.round(snapshotMs) });
-          send({ type: 'result', id, ok: true, snapshot });
+          const revision = message.includeLibraryRevision === true && libraryRevision(snapshot.playbackSource);
+          send({ type: 'result', id, ok: true, snapshot, ...(revision ? { libraryRevision: revision } : {}) });
           return;
         }
         case 'command': {
@@ -915,11 +923,16 @@ export function createCoreHost({
             || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
             throw new MusicError('invalid_command', '曲库查询参数无效。');
           }
+          const active = musicAccount(store);
+          const source = playbackSourceView(store, active);
+          const { provider } = source;
+          // Sample before the read so a concurrent external commit cannot
+          // label a stale page with the newer revision.
+          const revision = libraryRevision(source);
           const library = store.searchEnvironment({ query: query.trim(), offset, limit });
-          const provider = playbackSourceView(store).provider;
+          if (revision) library.revision = revision;
           const first = store.listEnvironment({ provider, limit: 1 })[0];
           library.firstTrack = first ? store.getNormalizedTrack({ provider, providerTrackId: first.track_key.slice(provider.length + 1) }) : null;
-          const active = musicAccount(store);
           if (active) library.accountRevision = active.revision;
           send({ type: 'result', id, ok: true, library });
           return;

@@ -117,7 +117,7 @@ export class MusicStore {
       // This connection-local counter rolls back with the rows. data_version
       // also invalidates it on a commit from another SQLite connection.
       this.db.exec(`
-        CREATE TEMP TABLE reference_changes AS SELECT 0 AS revision;
+        CREATE TEMP TABLE reference_changes AS SELECT 0 AS revision, 0 AS metadata;
         CREATE TEMP TRIGGER reference_added AFTER INSERT ON main.user_environment
           BEGIN UPDATE reference_changes SET revision = revision + 1; END;
         CREATE TEMP TRIGGER reference_removed AFTER DELETE ON main.user_environment
@@ -125,9 +125,22 @@ export class MusicStore {
         CREATE TEMP TRIGGER reference_changed AFTER UPDATE OF track_key, provider ON main.user_environment
           WHEN OLD.track_key IS NOT NEW.track_key OR OLD.provider IS NOT NEW.provider
           BEGIN UPDATE reference_changes SET revision = revision + 1; END;
+        CREATE TEMP TRIGGER library_metadata_added AFTER INSERT ON main.tracks
+          WHEN EXISTS (SELECT 1 FROM user_environment WHERE track_key = NEW.track_key)
+          BEGIN UPDATE reference_changes SET metadata = metadata + 1; END;
+        CREATE TEMP TRIGGER library_metadata_removed AFTER DELETE ON main.tracks
+          WHEN EXISTS (SELECT 1 FROM user_environment WHERE track_key = OLD.track_key)
+          BEGIN UPDATE reference_changes SET metadata = metadata + 1; END;
+        CREATE TEMP TRIGGER library_metadata_changed AFTER UPDATE ON main.tracks
+          WHEN (OLD.track_key IS NOT NEW.track_key OR OLD.provider IS NOT NEW.provider
+            OR OLD.provider_track_id IS NOT NEW.provider_track_id OR OLD.title IS NOT NEW.title
+            OR OLD.artist IS NOT NEW.artist OR OLD.duration_ms IS NOT NEW.duration_ms
+            OR OLD.artists_json IS NOT NEW.artists_json OR OLD.metadata_source IS NOT NEW.metadata_source)
+            AND EXISTS (SELECT 1 FROM user_environment WHERE track_key IN (OLD.track_key, NEW.track_key))
+          BEGIN UPDATE reference_changes SET metadata = metadata + 1; END;
       `);
       this.referenceStamp = this.db.prepare(`
-        SELECT revision || ':' || data_version AS stamp FROM temp.reference_changes, pragma_data_version`);
+        SELECT revision || ':' || data_version AS stamp, metadata FROM temp.reference_changes, pragma_data_version`);
     } catch (error) {
       // A refused schema must not leave the database file locked behind us.
       try { this.db.close(); } catch { /* already gone */ }
@@ -265,6 +278,12 @@ export class MusicStore {
   close() { this.db.close(); }
 
   referenceRevision() { return this.referenceStamp.get().stamp; }
+
+  // Display metadata can change without changing the recommendation inputs.
+  libraryRevision() {
+    const { stamp, metadata } = this.referenceStamp.get();
+    return `${stamp}:${metadata}`;
+  }
 
   getSetting(key, fallback = null) {
     const row = this.db.prepare('SELECT value_json FROM settings WHERE key = ?').get(key);
@@ -631,15 +650,16 @@ export class MusicStore {
     const total = this.countEnvironment();
     // instr treats %, _ and quotes as literal search text, not SQL patterns.
     const from = `FROM user_environment e JOIN tracks t USING(track_key)`;
-    const where = `WHERE instr(lower(t.title || ' ' || t.artist || ' ' || t.provider_track_id), lower(?)) > 0`;
-    const matched = this.db.prepare(`SELECT count(*) count ${from} ${where}`).get(query).count;
+    // An empty query still needs the join: old imports can lack track metadata.
+    const where = query ? `WHERE instr(lower(t.title || ' ' || t.artist || ' ' || t.provider_track_id), lower(?)) > 0` : '';
+    const args = query ? [query] : [];
+    const matched = this.db.prepare(`SELECT count(*) count ${from} ${where}`).get(...args).count;
     offset = Math.min(offset, Math.max(0, Math.ceil(matched / limit) - 1) * limit);
     const project = row => ({ provider: row.provider, providerTrackId: row.provider_track_id,
       title: row.title, artist: row.artist, durationMs: row.duration_ms });
-    const tracks = this.db.prepare(`SELECT t.* ${from} ${where} ORDER BY e.track_key LIMIT ? OFFSET ?`)
-      .all(query, limit, offset).map(project);
-    const first = this.db.prepare(`SELECT t.* ${from} ORDER BY e.track_key LIMIT 1`).get();
-    return { total, matched, query, offset, limit, tracks, firstTrack: first ? project(first) : null };
+    const tracks = this.db.prepare(`SELECT t.provider, t.provider_track_id, t.title, t.artist, t.duration_ms
+      ${from} ${where} ORDER BY e.track_key LIMIT ? OFFSET ?`).all(...args, limit, offset).map(project);
+    return { total, matched, query, offset, limit, tracks };
   }
 
   setPreference(preference) {

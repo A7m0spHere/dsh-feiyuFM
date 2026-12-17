@@ -2,6 +2,19 @@ import React from 'react';
 import { h } from './shared.mjs';
 import { recommendationActionState } from './presentation.mjs';
 
+const PICK_PREVIEW_COUNT = 3;
+
+function RemainingPicks({ tracks, song }) {
+  const [expanded, setExpanded] = React.useState(false);
+  // Let the browser handle the disclosure and keyboard focus. Mount rows only
+  // after the native details opens, and forget them on close or unmount.
+  return h('details', { className: 'fm-disclosure fm-all-picks',
+    onToggle: event => setExpanded(event.currentTarget.open) },
+    h('summary', null, `查看其余 ${tracks.length - PICK_PREVIEW_COUNT} 首`),
+    expanded && h('div', { className: 'fm-picks' },
+      tracks.slice(PICK_PREVIEW_COUNT).map((track, index) => song(track, index + PICK_PREVIEW_COUNT))));
+}
+
 export function Persona({state,controller,settingsOnly=false,selectedModel='',onSelectModel}) {
   const view=state.persona;
   const [budget,setBudget]=React.useState(100000),[output,setOutput]=React.useState(256);
@@ -62,8 +75,9 @@ export function Persona({state,controller,settingsOnly=false,selectedModel='',on
   return h('section',{className:'fm-pool-section','aria-label':'大肥鱼可选的歌'},h('div',{className:'fm-card fm-persona-card','aria-busy':Boolean(busy)},
     h('div',{className:'fm-pool-heading'},h('h2',null,'大肥鱼可选的歌'),state.connected&&h('span',{className:'fm-pool-count'},poolAvailable?`${playbackPool.available} 首可选`:`${tracks.length} 首 · 当前批次`)),
     h('p',{className:'fm-pool-status',role:'status','aria-live':'polite'},status),
-    tracks.length>0&&h('div',{className:'fm-picks'},tracks.slice(0,3).map(song)),
-    tracks.length>3&&h('details',{className:'fm-disclosure fm-all-picks'},h('summary',null,`查看其余 ${tracks.length-3} 首`),h('div',{className:'fm-picks'},tracks.slice(3).map((track,index)=>song(track,index+3)))),
+    tracks.length>0&&h('div',{className:'fm-picks'},tracks.slice(0,PICK_PREVIEW_COUNT).map(song)),
+    tracks.length > PICK_PREVIEW_COUNT && h(RemainingPicks, {
+      key: state.snapshot?.musicAccount?.revision ?? state.snapshot?.playbackSource?.revision, tracks, song }),
     action.message&&h('p',{className:'fm-recommendation-status',role:'status'},action.message),
     state.summaryError&&h('div',{className:'fm-notice','data-error':true,role:'alert'},state.summaryError,h('p',null,tracks.length?'已有入选歌曲保留，可以继续点播。':'可先点播输入曲库，或稍后重试。'),
       state.summaryErrorCode&&h('details',{className:'fm-error-details'},h('summary',null,'技术详情'),h('code',null,state.summaryErrorCode))),
