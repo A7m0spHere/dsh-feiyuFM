@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="222" viewBox="0 0 1200 222" role="img" aria-labelledby="title desc">
+  <title id="title">从你的歌单到下一首歌</title>
+  <desc id="desc">歌单作参考，平台找歌并检查播放权限，模型批量挑歌，最后在本机播放。</desc>
+  <defs>
+    <linearGradient id="paper" x2="1" y2=".15">
+      <stop stop-color="#eef3ff"/><stop offset="1" stop-color="#e4f8fa"/>
+    </linearGradient>
+    <g id="link" fill="none" stroke="#7491c5" stroke-linecap="round" stroke-linejoin="round" stroke-width="4">
+      <path d="M-62 0H55M44-11L55 0 44 11"/>
+      <circle cx="-64" r="5" fill="#7491c5" stroke="none"/>
+    </g>
+    <path id="sparkle" d="M0-19Q1-2 17 0Q1 2 0 19Q-1 2-17 0Q-1-2 0-19Z"/>
+  </defs>
+  <rect width="1200" height="222" rx="24" fill="url(#paper)"/>
+  <g transform="translate(0 85)">
+    <use href="#link" x="308"/><use href="#link" x="600"/><use href="#link" x="892"/>
+    <g stroke="#112959" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" fill="#fff">
+      <g id="playlist" transform="translate(162 0) rotate(-8)">
+        <rect x="-27" y="-41" width="63" height="75" rx="9" fill="#6ae6da" transform="rotate(16)"/>
+        <rect x="-42" y="-34" width="64" height="76" rx="9"/>
+        <path d="M-27-16H6M-27-1H-7M-27 14H-14" fill="none"/>
+        <path d="M19 26V-8l23 5v13L19 5" fill="#397aff"/>
+        <ellipse cx="8" cy="26" rx="11" ry="9" fill="#397aff"/>
+      </g>
+      <g id="search" transform="translate(454 0)">
+        <path d="M13 13L40 40" stroke-width="15"/>
+        <path d="M20 20L39 39" stroke="#397aff" stroke-width="6"/>
+        <circle cx="-7" cy="-7" r="36"/>
+        <path d="M-27-4V-10M-17 5V-20M-7 12V-26M3 1V-15M13-3V-11" stroke="#397aff" stroke-width="6"/>
+      </g>
+      <g id="pick" transform="translate(746 0)">
+        <g transform="rotate(-14 -14 6)">
+          <rect x="-40" y="-29" width="54" height="69" rx="9" fill="#6ae6da"/>
+        </g>
+        <rect x="-18" y="-32" width="54" height="71" rx="9" fill="#397aff" transform="rotate(8 9 3)"/>
+        <use href="#sparkle" x="9" y="5" fill="white" stroke="none"/>
+        <use href="#sparkle" transform="translate(43 -34) scale(.67)" fill="#112959" stroke="none"/>
+      </g>
+      <g id="play" transform="translate(1038 0)">
+        <circle r="43" fill="#112959"/>
+        <circle r="34" fill="none" stroke="#397aff" stroke-width="3"/>
+        <path d="M-9-16L16 0-9 16Z" stroke="#6ae6da" fill="#6ae6da"/>
+      </g>
+    </g>
+  </g>
+  <g fill="#112959" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="39" font-weight="700">
+    <text x="162" y="186">你的歌单</text>
+    <text x="454" y="186">平台找歌</text>
+    <text x="746" y="186">模型挑歌</text>
+    <text x="1038" y="186">本机播放</text>
+  </g>
+</svg>

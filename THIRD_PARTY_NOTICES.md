@@ -40,7 +40,9 @@ Workshop 来源为 [Wallpaper Engine 项目 3811739493](https://steamcommunity.c
 
 ### 仓库首页素材
 
-`assets/readme/hero.svg` 为本项目绘制的静态矢量介绍，按 MIT 提供。`panel.png`、`panel-dark.png`、`panel-narrow.png` 和 `panel-narrow-dark.png` 于 **2026-11-05** 从 main 提交 `21e170c` 的生产客户端预览截取，展示紧凑人物区、逐行歌词、示例数据与暂停状态，使用 `whale-idle.png`，没有展示锅盖 GIF 或 doll。示例歌词由本项目编写。截图中的鲸鱼娘仍适用上文的 CC BY-NC-SA 4.0，不能将整张截图中的角色图像按 MIT 使用。取景、尺寸与摘要见 [首页素材记录](assets/readme/README.md)；截图不构成真实账号、模型效果或音频验收证据。
+`assets/readme/` 下的 `hero.svg`、`selection.svg` 与 `architecture.svg` 是本项目原创矢量图，按 MIT 提供。`hero.png` 在矢量底图上排入 `whale-dj.png`，由 FeiyuFM 进行版面设计与合成。鲸鱼娘原作上善无形，二次设计 @ZipZipPipe，FeiyuFM 使用 AI 改编 DJ 状态图。合成头图遵循 CC BY-NC-SA 4.0。
+
+`panel-v020.jpg` 是 Windows 日常 DSH Desktop 的 0.2.0 实机截图。另四张 PNG 界面示例来自 2026-11-05 的客户端预览（提交 `21e170c`），使用 `whale-idle.png` 和本项目编写的示例歌词。截图中的鲸鱼娘仍适用上文的 CC BY-NC-SA 4.0，平台歌曲和歌词的权利归各自权利人。取景、尺寸与摘要见[首页素材记录](assets/readme/README.md)。
 
 ## 第三方代码与交互参考
 
