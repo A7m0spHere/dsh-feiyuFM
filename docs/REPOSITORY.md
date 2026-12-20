@@ -40,14 +40,8 @@
 
 旧交接、目录整理和早期任务表按日期从[历史索引](archive/README.md)查阅。
 
-## 常规维护
+## 构建和安装边界
 
-```sh
-npm run check
-npm run build
-npm run audit:acceptance
-```
-
-涉及运行行为再执行相称测试；发布范围改动再跑 `npm run verify:package`。音频、账号操作与真实观察脚本的要求见 [脚本索引](../scripts/README.md) 和 [贡献指南](../CONTRIBUTING.md)，不要因整理目录而操作生产账户或重跑验收。
+按[改动范围](../CONTRIBUTING.md#本地开发)选择检查。音频、账号与真实观察脚本的副作用见[脚本索引](../scripts/README.md)。
 
 npm 通过 `package.json` 的 `files` 白名单打包运行文件；测试、维护脚本、原型、早期探针、归档和本机临时资料不进入包。安装必须走 DSH Plugin Manager/CLI，`npm install` 与 `dist/` 都不是完整插件安装流程。
