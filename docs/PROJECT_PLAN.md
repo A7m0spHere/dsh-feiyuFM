@@ -1,6 +1,6 @@
 # 肥鱼电台 FeiyuFM — 开发状态与下一步
 
-更新：2026-12-17。本文是源码、发布、日常 Desktop、验收缺口和接续任务的唯一状态入口。产品规则见 [MVP](MVP.md)，接口见 [控制契约](CORE_CONTRACT.md)，操作命令见 [贡献指南](../CONTRIBUTING.md) 和 [脚本索引](../scripts/README.md)。
+更新：2026-12-20。本文是源码、发布、日常 Desktop、验收缺口和接续任务的唯一状态入口。产品规则见 [MVP](MVP.md)，接口见 [控制契约](CORE_CONTRACT.md)，操作命令见 [贡献指南](../CONTRIBUTING.md) 和 [脚本索引](../scripts/README.md)。
 
 ## 当前基线
 
@@ -14,8 +14,9 @@
 | 主线修复 | [#26](https://github.com/A7m0spHere/dsh-feiyuFM/pull/26) 阻止网易云旧会话回包写入新账号，并在“今天停止”拒绝无曲起播时保留暂停。2026-12-12 Core 与网易云定向 47/47。此前 [#25](https://github.com/A7m0spHere/dsh-feiyuFM/pull/25) 保留暂停／跳转时的画像缓存。 |
 | 发布与安装 | 2026-12-17，[npm](https://www.npmjs.com/package/dsh-feiyufm/v/0.2.1) 的 `latest` 和 [GitHub 最新正式版](https://github.com/A7m0spHere/dsh-feiyuFM/releases/tag/v0.2.1) 均为 0.2.1。两个渠道的安装包与本地验证包 SHA-256 一致。[发行记录](releases/0.2.1.md) |
 | 日常 Desktop | 0.2.0 发布前已由用户验证 Windows 升级保留数据、网易云播放和歌词、切换 QQ 扫码／导入／整曲播放、受限曲跳过、一次模型选曲、设置排序与重启恢复。Windows 日常实例当前加载的提交为 `unknown`，本轮未部署。 |
-| 上次全量与隔离验证 | 2026-12-17 Windows／Node 24.22.1 全量 961 项，958 通过、3 项 macOS 原生测试跳过。构建与打包、空缓存离线安装、WPF 启动、隔离生命周期 14/14、DSH `0.3.0-rc.2` 隔离 Web 实包安装、界面与 RPC 通过。生产依赖审计报告 3 high、2 moderate。未使用音乐账号或真实模型。 |
-| macOS | 2026-12-15，Apple Silicon，Node 24.16.0。全量 905 项，893 通过、12 项 Windows 专项跳过。原生播放 14/14、隔离生命周期 14/14、DSH 0.3.0-rc.2 隔离源码 14/14、打包安装防重复 23/23，Keychain 合成项通过。日常 Desktop 已从 0.1.2 切到本地 0.2.0 构建，SQLite v11→v12、曲库、历史、面板和暂停状态已核对。旧凭据需重新扫码，平台播放与实际听音待验。[移植记录](spikes/MACOS_PORT.md) |
+| Windows 全量与隔离验证 | 2026-12-17 Windows／Node 24.22.1 全量 961 项，958 通过、3 项 macOS 原生测试跳过。构建与打包、空缓存离线安装、WPF 启动、隔离生命周期 14/14、DSH `0.3.0-rc.2` 隔离 Web 实包安装、界面与 RPC 通过。生产依赖审计报告 3 high、2 moderate。未使用音乐账号或真实模型。 |
+| macOS 全量与隔离验证 | 2026-12-20，macOS 27.2 arm64、Node 24.16.0，`4621a56` 全量 961 项，949 通过、12 项 Windows 专项跳过、0 失败。218 模块检查、构建、debug smoke、包清单与 Keychain 合成项通过。AVFoundation 静音播放 14/14、隔离生命周期 14/14。npm 0.2.1 正式包 SHA-256 与[发行记录](releases/0.2.1.md)一致，空缓存离线安装及原生宿主握手通过。DSH `0.3.0-rc.4` 隔离 Web 实包安装启用、认证 RPC、后台静音播放、防重复、停用清理与重启恢复 23/23。使用合成曲目，未调用真实模型。 |
+| macOS 日常 Desktop | 本轮未部署 0.2.1。2026-12-15 从 0.1.2 切到本地 0.2.0 构建，SQLite v11→v12、曲库、历史、面板和暂停状态已核对。旧凭据需重新扫码，平台播放与实际听音待验。[移植记录](spikes/MACOS_PORT.md) |
 
 ## 接续顺序与所需输入
 
