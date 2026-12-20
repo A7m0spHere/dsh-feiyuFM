@@ -1,14 +1,16 @@
 # 版权、素材来源与第三方许可
 
-本文件统一维护 FeiyuFM 的版权范围、角色署名、第三方代码通知和运行依赖清单。项目原创代码与文档采用 [MIT License](LICENSE)，Copyright (c) 2026 A7m0spHere；第三方代码、角色形象与素材分别适用下述条款。根目录 `LICENSE` 保留标准 MIT 原文，不能据此将整个安装包中的音乐、图像或依赖统一按 MIT 使用。
+FeiyuFM 的原创代码、文档和下文列出的原创 SVG 采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，Copyright (c) 2026 A7m0spHere。根目录 `LICENSE` 采用 [the-shop/mitnc 的原文](https://github.com/the-shop/mitnc/blob/c60939f0d38bcd3368c16680de33d2cf96adb87a/LICENSE)，仅替换版权人。
 
-`package.json` 的 `license` 指向本文件，以标明安装包包含多种许可；这不改变项目原创代码与文档的 MIT 许可。
+该许可不向 Anthropic, PBC 及第 2 条定义的其他排除对象授予权利。复制作品或其实质部分时须保留版权声明、许可声明和第 2 条。再分发、再许可和衍生作品也须遵守第 2 条。此前发布的版本以各版本随附的许可为准。
+
+安装包包含多种许可，因此 `package.json` 的 `license` 指向本文件。第三方代码、依赖和角色素材分别适用下述条款。
 
 ## 项目与平台内容
 
 FeiyuFM 是独立维护的 DSH 社区插件，与 DeepSeek、网易云及其他相关厂商不存在官方隶属或背书关系。文中产品名称和标识用于识别相关产品，相关权利归各自权利人所有。
 
-平台提供的音乐、歌词及相关内容不属于本项目的 MIT 授权范围。本项目不授予这些内容的复制、传播或商业使用权；播放可用性受账号权限、平台服务规则和资源状态影响。仓库与 npm 包不提供歌曲音频、歌词全文、账号凭据或运行数据库；预览中的歌词为本项目编写的示例文本。
+平台提供的音乐、歌词及相关内容不属于本项目的授权范围。本项目不授予这些内容的复制、传播或商业使用权；播放可用性受账号权限、平台服务规则和资源状态影响。仓库与 npm 包不提供歌曲音频、歌词全文、账号凭据或运行数据库；预览中的歌词为本项目编写的示例文本。
 
 歌词解析复用 [lrc-kit](https://github.com/weirongxu/lrc-kit) 1.2.1 的 `Lrc.parse`，采用 MIT；上游作者 Weirong Xu，源码范围为发布包的 `lib/cjs/lrc.js` 及其 `line-parser.js`（经包入口加载）。项目自行完成时间规范化、翻译／音译对齐、缓存和 React 渲染，不复制 AMLL 或其他候选实现。包版本、完整性摘要和随包许可分别由 `npm-shrinkwrap.json`、下方依赖清单及依赖原包 `LICENSE` 保留。
 
@@ -20,9 +22,9 @@ FeiyuFM 是独立维护的 DSH 社区插件，与 DeepSeek、网易云及其他�
 - **鲸鱼娘原始角色：上善无形（上善）。** @ZipZipPipe 在原角色基础上加入 DeepSeek 元素进行女仆鲸鱼娘二次设计；用户提供的来源公告也注明这条关系，公告保留的原作入口为 [b23.tv/3dNz55h](https://b23.tv/3dNz55h)。
 - **作者公开说明：** [Pixiv《AI娘化》](https://www.pixiv.net/artworks/148186519)，作者 [ZipZipPipe](https://www.pixiv.net/users/18604994)。2026-11-03 读取该作品的公开接口，核对作者、作品 ID 与说明：允许取用，要求标注作者、不可商用；其中 DeepSeek 娘基于“上善”的鲸鱼娘形象，遵循原作者的 CC BY-NC-SA 4.0。
 - **鲸鱼娘及本项目的相关衍生图：** 按 [CC BY-NC-SA 4.0（署名—非商业性使用—相同方式共享）](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 使用和分发。再分发须保留上述署名、来源与许可链接，注明改动，相关改编以相同许可共享；商业使用需另行取得相应权利人的许可。完整条款见 [legal code](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.zh-hans)。
-- **其他角色图像：** 按 @ZipZipPipe 的“标注作者、不可商用”公开说明使用。作者对 DeepSeek 娘单列的 CC 条款不自动扩展到其他角色；本项目不另行授予这些图像的 MIT 或其他再许可。
+- **其他角色图像：** 按 @ZipZipPipe 的“标注作者、不可商用”公开说明使用。作者对 DeepSeek 娘单列的 CC 条款不自动扩展到其他角色；本项目不另行授予这些图像的再许可。
 
-AI 生成是图像的制作方式，不改变原角色署名与上述使用条件。下面列出的角色图像及截图中的对应形象均不在本项目 MIT 授权范围内。
+AI 生成是图像的制作方式，不改变原角色署名与上述使用条件。下面列出的角色图像及截图中的对应形象均不在本项目 MITNC-1.0 授权范围内。
 
 ### 随包文件与本项目改动
 
@@ -40,7 +42,7 @@ Workshop 来源为 [Wallpaper Engine 项目 3811739493](https://steamcommunity.c
 
 ### 仓库首页素材
 
-`assets/readme/` 下的 `hero.svg`、`selection.svg` 与 `architecture.svg` 是本项目原创矢量图，按 MIT 提供。`hero.png` 在矢量底图上排入 `whale-dj.png`，由 FeiyuFM 进行版面设计与合成。鲸鱼娘原作上善无形，二次设计 @ZipZipPipe，FeiyuFM 使用 AI 改编 DJ 状态图。合成头图遵循 CC BY-NC-SA 4.0。
+`assets/readme/` 下的 `hero.svg`、`selection.svg` 与 `architecture.svg` 是本项目原创矢量图，按 MITNC-1.0 提供。`hero.png` 在矢量底图上排入 `whale-dj.png`，由 FeiyuFM 进行版面设计与合成。鲸鱼娘原作上善无形，二次设计 @ZipZipPipe，FeiyuFM 使用 AI 改编 DJ 状态图。合成头图遵循 CC BY-NC-SA 4.0。
 
 `panel-v020.jpg` 是 Windows 日常 DSH Desktop 的 0.2.0 实机截图。另四张 PNG 界面示例来自 2026-11-05 的客户端预览（提交 `21e170c`），使用 `whale-idle.png` 和本项目编写的示例歌词。截图中的鲸鱼娘仍适用上文的 CC BY-NC-SA 4.0，平台歌曲和歌词的权利归各自权利人。取景、尺寸与摘要见[首页素材记录](assets/readme/README.md)。
 
@@ -126,7 +128,7 @@ The widget's bubble, compact status, and three-dot menu informed the FeiyuFM ove
 
 - 复用范围：仅上述四个姿态的**降采样轮廓**；未复制上游的调色板、ANSI 编码、Ink 组件、`whaleIdle.ts` 行为、`whaleGirl` 素材或其 `frames.json`。
 - 上游 `assets/whaleGirl/` 是用户提供的表情包 GIF 转制，**不在本次复用范围**。
-- 本项目 MIT 不改变上述帧的 BSD-3-Clause 授权；再分发时须保留下列版权、条件与免责声明，并保留中转项目的 MIT 通知。取舍见 [U22](https://github.com/A7m0spHere/dsh-feiyuFM/blob/233bffa52309c8f0ee9bc18b88275c54c82f3aa0/docs/spikes/U22-ascii-spectrum-backdrop.md)。
+- 上述帧仍按 BSD-3-Clause 授权。再分发时须保留下列版权、条件与免责声明，并保留中转项目的 MIT 通知。取舍见 [U22](https://github.com/A7m0spHere/dsh-feiyuFM/blob/233bffa52309c8f0ee9bc18b88275c54c82f3aa0/docs/spikes/U22-ascii-spectrum-backdrop.md)。
 
 ```text
 BSD 3-Clause License
@@ -200,7 +202,7 @@ npm 包封装 `npm-shrinkwrap.json` 锁定的运行依赖，保留各依赖原�
 - 版本 `0.28.0`，来源 [UnblockNeteaseMusic/server](https://github.com/UnblockNeteaseMusic/server)，由 `@neteasecloudmusicapienhanced/api` → `@neteasecloudmusicapienhanced/unblockmusic-utils` 的依赖链带入；不是本项目原创代码，FeiyuFM 未修改其源码。
 - 安装包中的库位于 `node_modules/@unblockneteasemusic/server/`。完整 JavaScript 源码在 `src/`，包入口为 `src/provider/match.js`；构建说明与配置随原包保留。`COPYING` 为 GPLv3 原文，`COPYING.LESSER` 为 LGPLv3 的附加许可，两份均保留。
 - 可完整退出 DSH，在实际插件安装目录中定位上述库，修改或替换其中接口兼容的源码，再重新启动插件。该库没有被内联进 `src/ui/dsh-client.js`；本项目允许为修改该库及调试这些修改而进行必要的替换和逆向工程。插件升级可能覆盖本机修改，应自行保留补丁。
-- 再分发原库或修改版本时保留原版权、两份许可与相应源码；修改版本注明改动并按 LGPL 条款处理。本项目的 MIT 不替代这项义务。[LGPLv3 全文](https://www.gnu.org/licenses/lgpl-3.0.html)。
+- 再分发原库或修改版本时保留原版权、两份许可与相应源码；修改版本注明改动并按 LGPL 条款处理。本项目的许可不替代这项义务。[LGPLv3 全文](https://www.gnu.org/licenses/lgpl-3.0.html)。
 
 <a id="saxes-license"></a>
 

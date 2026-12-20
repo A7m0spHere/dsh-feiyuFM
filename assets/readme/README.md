@@ -4,11 +4,11 @@
 
 - `hero.png` 是根 README 使用的静态头图（1800 × 504）。蓝色唱片上的鲸鱼娘来自 [whale-dj.png](../../src/ui/assets/whale-dj.png)。原作上善无形，二次设计 @ZipZipPipe，FeiyuFM 使用 AI 改编 DJ 状态图并将其排入头图。合成图遵循 CC BY-NC-SA 4.0，见[版权声明](../../THIRD_PARTY_NOTICES.md)。
 - `hero.svg` 是不含角色的 1200 × 336 矢量底图。按底图坐标，在左上角 (784, 15) 放置宽 334、等比缩放的原始透明 DJ 图，以 1.5 倍输出 PNG。播放时间与下方实机截图一致。PNG 的 SHA-256 为 `472c7c84b38397b4c36839fa505e5a066b42673fd4f9d4943d4f14330c9b3cf7`。
-- `selection.svg` 是 1200 × 222 的四步选歌示意图。两份原创矢量文件均按 MIT 提供。
+- `selection.svg` 是 1200 × 222 的四步选歌示意图。两份原创矢量文件均按 [MITNC-1.0](../../LICENSE) 提供。
 
 ## 架构与实机截图
 
-`architecture.svg`（2026-11-28 新增，1200 × 704，SHA-256 `a889b44758e21576986db0e687d6a72a49d390a792863db343edbe34df06aef0`）为本项目原创绘制的四层系统架构示意图，沿用同套色板与字体，按 MIT 提供，完整许可见 [版权声明](../../THIRD_PARTY_NOTICES.md)。
+`architecture.svg`（2026-11-28 新增，1200 × 704，SHA-256 `a889b44758e21576986db0e687d6a72a49d390a792863db343edbe34df06aef0`）为本项目原创绘制的四层系统架构示意图，沿用同套色板与字体，按 [MITNC-1.0](../../LICENSE) 提供。
 
 `panel-v020.jpg`（2026-11-28 新增，1024 × 795，72,223 bytes，SHA-256 `646bcf04a024d53219bc3ab4bd414949337966b81c3878924a53295cb4510f3f`）为用户在 Windows 日常 DSH Desktop 运行 `0.2.0` 的真实主面板截图，展示无白边宽屏画布、正在播放状态、大肥鱼说、逐行歌词、可选歌曲池、底栏顺滑进度条与音量横条，不含凭据或私有地址；图中角色形象仍适用原署名与 CC BY-NC-SA 4.0（见 [第三方声明](../../THIRD_PARTY_NOTICES.md)）。
 
@@ -27,4 +27,4 @@
 
 图中歌曲、歌词、账号、曲库与模型信息均为预览样例，示例歌词由本项目编写。歌词功能的验证范围见 [U26](../../docs/spikes/U26-console-lyrics.md)。
 
-角色使用生产资源路由中的 `whale-idle.png`，未复制运行素材到预览目录，未加入锅盖 GIF 或 doll。截图中的角色仍适用原署名与 CC BY-NC-SA 4.0，不因截图而改为 MIT；见[第三方声明](../../THIRD_PARTY_NOTICES.md)。
+角色使用生产资源路由中的 `whale-idle.png`，未复制运行素材到预览目录，未加入锅盖 GIF 或 doll。截图中的角色仍适用原署名与 CC BY-NC-SA 4.0，见[第三方声明](../../THIRD_PARTY_NOTICES.md)。

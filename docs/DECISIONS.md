@@ -11,7 +11,7 @@
 | 插件如何接入 | DSH 主面板和悬浮条取代独立 Tauri 窗口与桌宠。插件管理器或 CLI 负责注册，复用宿主认证 RPC 和资源路由，避免修改宿主、手写 profile 或新增监听端口。优先用隔离 profile 验证。 | [U3](spikes/U3-dsh-settings.md)、[U4](spikes/U4-quick-login.md)、[桌面探针](spikes/P0-05-desktop.md)、[U5](spikes/U5-official-desktop.md)、[交付说明](DELIVERY.md) |
 | 谁拥有播放状态 | 关闭面板仍要续播。独立 Node Core 管队列和决策，Provider 管平台，Playback 管音频。ESM、`node:test` 与 `node:sqlite` 复用宿主运行时能力。 | [P0-01](spikes/P0-01-dsh.md)、[P0-06](spikes/P0-06-local-data.md)、[架构](ARCHITECTURE.md) |
 | 源码和发行包为何不同 | 改名为 `dsh-feiyufm` 后保留原命令、RPC、环境变量和数据路径，便于原地升级。源码声明 bundle 会让 pnpm 跳过依赖解析，因此仅临时发行树加标记，核对锁定依赖后发布已验 tgz。 | [0.1.0](releases/0.1.0.md)、[P0-07](spikes/P0-07-initial-state.md)、[脚本](../scripts/README.md) |
-| 许可由谁维护 | 授权范围与署名统一在第三方声明中人工核对。生成器仅更新依赖清单，避免覆盖人工结论。 | [第三方声明](../THIRD_PARTY_NOTICES.md) |
+| 如何区分原创与第三方许可 | 原创内容从 MIT 改用 MITNC-1.0，以排除 Anthropic 等第 2 条所列对象。第三方内容保留各自条款。npm 仍指向统一声明，授权范围与署名由人工核对，生成器仅更新依赖清单。 | [许可原文](../LICENSE)、[第三方声明](../THIRD_PARTY_NOTICES.md) |
 
 ## 账号与网络
 

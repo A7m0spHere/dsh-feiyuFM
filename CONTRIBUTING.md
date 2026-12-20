@@ -46,4 +46,4 @@ npm run preview:ui -- --react-root "C:/path/to/existing/node_modules" --port 417
 
 请说明解决的问题、最终行为和验证范围。修改产品行为时同步相关验收条目；改变既有决策时更新 [DECISIONS](docs/DECISIONS.md)。跑与改动相称的检查，真实宿主未验的部分如实记录，不把离线通过写成现场通过。
 
-新增第三方代码或素材前，请记录来源、版本、文件范围与许可。原创贡献按本仓库 [MIT License](LICENSE) 提供；第三方内容遵循 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)。凭据、音频和运行数据库不得入库。
+原创贡献按本仓库 [MITNC-1.0](LICENSE) 提供。新增第三方代码或素材前，请在 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md) 记录来源、版本、文件范围与许可。凭据、音频和运行数据库不得入库。

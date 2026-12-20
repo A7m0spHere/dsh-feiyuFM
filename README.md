@@ -122,4 +122,6 @@ https://github.com/A7m0spHere/dsh-feiyuFM
 
 鲸鱼娘由 **上善无形** 原创，**@ZipZipPipe** 二次设计。FeiyuFM 使用 AI 改编角色状态图，头图采用其中的 DJ 形象，相关衍生图遵循 CC BY-NC-SA 4.0。
 
-原创代码和文档采用 [MIT](https://github.com/A7m0spHere/dsh-feiyuFM/blob/main/LICENSE)。QQ 音乐适配所用的 `@yakult-green-tea/qq-music-api@3.3.7` 仅供个人学习与非商业使用。平台音乐、歌词与第三方素材各有授权范围，详见[版权与第三方声明](https://github.com/A7m0spHere/dsh-feiyuFM/blob/main/THIRD_PARTY_NOTICES.md)。
+原创代码、文档和首页原创 SVG 采用 [MIT + NO CLAUDE License（MITNC-1.0）](https://github.com/A7m0spHere/dsh-feiyuFM/blob/main/LICENSE)。该许可不向 Anthropic 及第 2 条定义的其他排除对象授权。再分发时请保留版权声明、许可声明和第 2 条。
+
+QQ 音乐适配所用的 `@yakult-green-tea/qq-music-api@3.3.7` 仅供个人学习与非商业使用。平台音乐、歌词与第三方素材各有授权范围，详见[版权与第三方声明](https://github.com/A7m0spHere/dsh-feiyuFM/blob/main/THIRD_PARTY_NOTICES.md)。
