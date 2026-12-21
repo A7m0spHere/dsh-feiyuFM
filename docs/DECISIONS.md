@@ -29,6 +29,7 @@
 | 问题 | 取舍与原因 | 依据 |
 |---|---|---|
 | 怎样脱离页面播放 | Windows 用隐藏 STA PowerShell、WPF 和同用户命名管道，macOS 用 Swift AVPlayer 和同用户 Unix socket，首次编译至私有目录。两端共用协议 v1，断线后向宿主取权威快照。 | [P1](spikes/P1-playback.md)、[MACOS_PORT](spikes/MACOS_PORT.md) |
+| Windows 如何及时响应暂停和切歌 | 固定休眠会让刚到达的命令等待下一轮。改为等待管道任务完成，保留空闲超时驱动媒体和存活检查，避免持续缩短轮询间隔。 | [R6 命令延迟](spikes/R6-wpf-command-latency.md) |
 | 谁可以恢复播放 | 独立开关互不改写，Normal／Focus 恢复声音。“今天停止”保留显式 `chooseSelf` 入口。拒绝无曲起播必须先于状态写入，避免跨日自动恢复。 | [U11](spikes/U11-mode-autonomy-restore.md)、[#26](https://github.com/A7m0spHere/dsh-feiyuFM/pull/26) |
 | 如何避免慢请求抢占控制 | 平台任务与播放控制分队列，导入用输入代次取消，查询和快照按版本丢弃过期响应。播放命令复用已接受快照以减少等待，设置变更重新投影。 | [U17](spikes/U17-control-library-fixes.md)、[REV-01](spikes/REV-01-import-reset-race.md)、[REV-03](spikes/REV-03-snapshot-ordering.md)、[R3](spikes/R3-playback-navigation-prefetch.md)、[R4](spikes/R4-playback-delivery-and-reliability.md) |
 | 中断后能重试几次 | 音频宿主意外退出、持续卡住、可重试错误和地址过期在每个收听实例内共用一次原曲恢复机会，避免循环重播。保留实例、位置与静音，缺口不补计，暂停和换曲可取消。 | [N21](spikes/N21-playback-interruption-recovery.md) |

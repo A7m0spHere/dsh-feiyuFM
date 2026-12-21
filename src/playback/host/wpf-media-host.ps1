@@ -882,9 +882,7 @@ try {
       Send-Message (@{ type = 'state' } + (Get-State))
     }
     if ($null -ne $script:reader) {
-      # Drain every line that is already buffered before sleeping. One command
-      # per 200 ms tick made a switch (stop+load+mute+play) pay a tick per step
-      # and let a pause wait a whole tick behind a finished command.
+      # Bound each batch so a busy pipe cannot starve WPF or the watchdog.
       $handled = 0
       while ($null -ne $script:reader -and $script:readTask.IsCompleted -and $handled -lt 8) {
         $line = $null
@@ -911,7 +909,13 @@ try {
     Step-Warm
     Step-Playback
     Step-Watchdog
-    Start-Sleep -Milliseconds $script:tickMs
+    if (-not $script:running -or $null -eq $script:server) { continue }
+    # Wake on a connection or a complete command. Keep the idle timeout for
+    # WPF events, playback progress and owner checks. WaitAny leaves errors
+    # and EOF for the same GetResult paths above, including broken pipes.
+    $pendingIO = $script:readTask
+    if ($null -eq $script:reader) { $pendingIO = $script:connectTask }
+    [void][System.Threading.Tasks.Task]::WaitAny(@($pendingIO), $script:tickMs)
   }
 } finally {
   Stop-WarmHolders

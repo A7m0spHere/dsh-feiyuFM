@@ -1,15 +1,17 @@
 # 肥鱼电台开发状态
 
-截至 2026-12-20，**0.2.1 已发布，Windows 和 macOS 均通过本机回归与隔离安装验证。** 日常 Desktop 尚未确认加载 0.2.1。优先核对真实宿主的播放控制，再补 QQ 搜索和换号隔离。
+截至 2026-12-21，**0.2.1 已发布，Windows 和 macOS 均通过该版本的本机回归与隔离安装验证。** 源码中的 Windows 播放响应改进尚未发布。日常 Desktop 尚未确认加载 0.2.1。优先核对真实宿主的播放控制，再补 QQ 搜索和换号隔离。
 
 ## 当前基线
 
 - **发布包**　[npm](https://www.npmjs.com/package/dsh-feiyufm/v/0.2.1) 与 [GitHub](https://github.com/A7m0spHere/dsh-feiyuFM/releases/tag/v0.2.1) 的 0.2.1 包 SHA-256 一致。[发行记录](releases/0.2.1.md)含摘要和依赖审计结果（3 high、2 moderate，可达性未验）。
-- **源码**　最近验证的 `main` 为 `4621a56`，与发行标签 `v0.2.1` 仅有文档差异。播放预下载、推荐补充和界面刷新的对照见 [R5](spikes/R5-media-handoff.md)、[N28](spikes/N28-recommendation-performance.md)、[U28](spikes/U28-ui-refresh.md)。日常 Desktop 的起播延迟和 CPU 占用未测。
+- **源码**　Windows 音频宿主收到命令即可唤醒，静音对照见 [R6](spikes/R6-wpf-command-latency.md)。播放预下载、推荐补充和界面刷新的对照见 [R5](spikes/R5-media-handoff.md)、[N28](spikes/N28-recommendation-performance.md)、[U28](spikes/U28-ui-refresh.md)。日常 Desktop 的起播延迟和 CPU 占用未测。
 
 ### 自动化与隔离环境
 
-两端均通过 218 个模块检查、构建、debug smoke、包检查、空缓存离线安装和隔离生命周期 14/14。全量测试各 961 项，跳过的均为另一系统的专项用例。两端的隔离验证均未登录音乐账号或调用真实模型。macOS 播放验证使用合成曲目。
+**Windows 源码专项**　2026-12-21，Node 24.22.1，以 `96e47fc` 为对照。219 个模块检查、构建、debug smoke、播放回归 74/74、静音 WPF 冒烟 14/14 通过，覆盖暂停、预加载交换、断线重连和退出。未用本次改动复跑全量、安装或日常 Desktop，未改动 macOS 宿主。
+
+**0.2.1 基线**　两端均通过 218 个模块检查、构建、debug smoke、包检查、空缓存离线安装和隔离生命周期 14/14。全量测试各 961 项，跳过的均为另一系统的专项用例。两端的隔离验证均未登录音乐账号或调用真实模型。macOS 播放验证使用合成曲目。
 
 | 环境 | Windows | macOS 27.2 arm64 |
 |---|---|---|

@@ -52,6 +52,7 @@
 | 入口 | 实际边界 |
 |---|---|
 | `npm run smoke:playback` | 本机 WPF／AVFoundation 合成测试音，无平台账号。默认发声，设置 `FISHFM_PLAYBACK_VOLUME=0` 可静音 |
+| `node scripts/probes/wpf-command-latency.mjs [基线宿主.ps1]` | Windows 本机静音 WAV，分 PowerShell 版本测暂停应答、预加载切换应答和实际进度确认延迟。可选传入可信的旧版宿主做对照。见 [R6](../docs/spikes/R6-wpf-command-latency.md) |
 | `npm run login` | 网易云独立扫码探针，凭据使用探针引用，插件登录在 DSH 设置完成 |
 | `npm run observe:runtime -- --seconds <时长> --out <报告>` | 附着已运行生产插件的证据，不启动第二个 Core |
 | `node scripts/observe-processes.mjs --seconds <时长> --out <报告>` | Windows 进程资源只读观察，不输出命令行/凭据 |

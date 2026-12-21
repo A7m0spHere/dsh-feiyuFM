@@ -58,7 +58,9 @@ Core 是播放状态唯一所有者；用户环境／反馈、Agent 经历／偏
 
 ## 音频、持久化与客户端
 
-Windows 使用隐藏 STA PowerShell 中的 WPF `MediaPlayer`，优先 `pwsh`、后备 Windows PowerShell，经同用户命名管道通信。macOS 实验性适配用 Swift `AVPlayer`、同用户 AF_UNIX socket；Helper 首次由 `/usr/bin/swiftc` 编译至私有数据目录。静听用真实音频静音，位置与有效／Agent／有声时长分开累计，seek、睡眠和失联不补计。预热配置、故障码和恢复预算只在契约第 6 节维护。
+Windows 使用隐藏 STA PowerShell 中的 WPF `MediaPlayer`，优先 `pwsh`、后备 Windows PowerShell，经同用户命名管道通信。宿主等待连接或下一条完整命令，空闲时每次等待上限为 200 ms。每批最多处理 8 条命令，随后处理媒体事件、进度和父进程存活检查。断线后继续播放并重新等待连接。
+
+macOS 实验性适配用 Swift `AVPlayer`、同用户 AF_UNIX socket，Helper 首次由 `/usr/bin/swiftc` 编译至私有数据目录。静听用真实音频静音，位置与有效／Agent／有声时长分开累计，seek、睡眠和失联不补计。预热配置、故障码和恢复预算只在契约第 6 节维护。
 
 数据遵循 `DSH_HOME`，默认 `~/.dsh/fishfm/`；实体与保留规则见契约第 7 节。历史、统计和成长入队同事务，重启保留曲目／位置并强制暂停。Cookie 用 Windows DPAPI CurrentUser 或 macOS Keychain，SQLite 只存引用；加密文件存在不等于会话有效。短期媒体 handle 只在 Provider→Playback 间传递，不进 UI、数据库或模型事实。
 
