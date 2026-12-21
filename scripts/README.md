@@ -66,6 +66,7 @@
 | `node scripts/probes/evidence-flush-cost.mjs` | 量测同步 flush 成本（合成上限） |
 | `node scripts/probes/evidence-flush-realistic.mjs` | 量测真实事件混合下的 flush 成本 |
 | `node scripts/probes/recommendation-performance.mjs` | 用合成内存库核对推荐供给、快照、摘要耗时与选歌指纹。加 `--cpu` 测每组 300 次心跳，加 `--steady` 在 267 首曲库上跑三组各 5,000 次。见 [N28](../docs/spikes/N28-recommendation-performance.md) |
+| `node --expose-gc scripts/probes/track-graph-performance.mjs [旧版track-graph.mjs路径]` | 合成曲库测建图、关系查询与历史更新。传入可信的旧版模块后同时比对度数、邻居顺序、相似度、种子和选歌结果。见 [N29](../docs/spikes/N29-track-graph-performance.md) |
 | `node scripts/probes/ui-refresh.mjs` | 用两组内存曲库统计 33 次状态读取中的快照、平台、曲库请求和控制器通知。先运行 `npm run build:client`。见 [U28](../docs/spikes/U28-ui-refresh.md) |
 
 `make-tone.mjs`、`client-bundle.mjs` 和 `fixtures/` 是脚本复用模块/替身。早期 P0 探针放在根 [spikes/](../spikes/README.md)，当前流程以本索引和生产源码为准。

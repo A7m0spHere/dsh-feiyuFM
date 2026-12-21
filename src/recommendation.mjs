@@ -2,12 +2,12 @@
 import {trackId} from './contracts.mjs';
 import {environmentWeight} from './environment.mjs';
 import {FEEDBACK_WEIGHT} from './feedback.mjs';
-import {buildTrackGraph,artistKeys} from './track-graph.mjs';
+import {sharedTrackGraphCache,artistKeys} from './track-graph.mjs';
 export {artistKeys};
 export function selectRecommendationSeeds({store,provider='netease',limit=3,now=Date.now(),graph=null,offset=0}={}) {
   if(!store)return[];
   // 图中心度：边多的种子能从 simi_song 引回一整簇相关候选，而不是单曲的孤例。
-  const graphInstance=graph??buildTrackGraph(store,{});
+  const graphInstance=graph??sharedTrackGraphCache(store).get();
   const centrality=key=>graphInstance.maxDegree>0?graphInstance.degree(key)/graphInstance.maxDegree:0;
   const banned=new Set(store.activeConstraints(now).filter(r=>r.kind==='ban_track').map(r=>r.track_key));
   const tracks = store.familiarTracks(provider, { limitPerProvider: true });

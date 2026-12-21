@@ -35,7 +35,7 @@ import {describeMusicFacts,describeMusicInsights} from './insights.mjs';
 import {describeDiscoveryJournal} from './discovery-journal.mjs';
 import {setExpressionStyle} from './expression.mjs';
 import {listTrackFeedback,clearTrackFeedback,validateFeedbackQuery,feedbackView} from './feedback.mjs';
-import {createTrackGraphCache} from './track-graph.mjs';
+import {sharedTrackGraphCache} from './track-graph.mjs';
 import {personaView,reserveSummary,startSummary,finishSummary,recoverSummaryCalls,setSummaryBudget,setSummaryOutputTokens,setSummaryAutomatic,factBundle} from './persona.mjs';
 import {modelRecommendations,modelRecommendationTracks,recommendationMode,createModelRecommendationResolver,STRATEGY_PURPOSE} from './model-recommendations.mjs';
 
@@ -596,18 +596,16 @@ export function createCoreHost({
   let core = null;
   let playback = null;
   let disposePlayback = async () => {};
-  /**
-   * 画像和相似图按需计算。成长、导入、设置及模型账本等数据变化后重算。
-   * 暂停、跳转和音量命令保留该缓存。
-   */
-  const trackGraph=createTrackGraphCache({store});
+  // 画像受设置和模型账本影响，歌曲关系只跟随曲库和播放历史变化。
+  const trackGraph=sharedTrackGraphCache(store);
   const profileCache={valid:false,insightsFacts:null,bundle:null,strategyBundle:null,growthRows:null,callRows:null,graph:null};
-  const invalidateProfile=()=>{trackGraph.invalidate();profileCache.valid=false;};
+  const invalidateProfile=()=>{profileCache.valid=false;};
   const profileInputs=()=>{
-    if(profileCache.valid)return profileCache;
+    const graph=trackGraph.get();
+    if(profileCache.valid && profileCache.graph===graph)return profileCache;
+    profileCache.valid=false;
     profileCache.insightsFacts=describeMusicFacts(store);
-    // 相似图与画像同源失效；歌单生成的事实包也带关系事实（P2）。
-    profileCache.graph=trackGraph.get();
+    profileCache.graph=graph;
     // These consumers read the current song and settings synchronously. They
     // do not need a copy of the entire discovery feed or navigation history.
     const view = describeMusicInsights(store, core.state, now(), profileCache.insightsFacts);

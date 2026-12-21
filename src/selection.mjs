@@ -184,7 +184,7 @@ export function createSelector({
     const preferences=store.listPreferences?new Map(store.listPreferences({limit:100000}).map(row=>[`${row.target_type}:${row.target_key}`,row])):null;
     const feedback=store.feedbackScores?.()??null;
     const context={environment:new Map(describeEnvironmentProfile(store,at).artists.map(a=>[a.key,a.share])),recentArtists:new Map(),
-      graph:graphCache?.get?.()??null,recentPositive,preferences,feedback};
+      graph:recentPositive.length ? graphCache?.get?.() ?? null : null,recentPositive,preferences,feedback};
     for(const key of plays.keys()){
       const split=key.indexOf(':');const played=store.getNormalizedTrack({provider:key.slice(0,split),providerTrackId:key.slice(split+1)});
       for(const artist of artistKeys(played))context.recentArtists.set(artist,(context.recentArtists.get(artist)??0)+(plays.get(key)?.plays??0));

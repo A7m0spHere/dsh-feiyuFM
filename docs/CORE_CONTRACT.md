@@ -200,6 +200,10 @@ filtered 未配置 `recommendation_route_v1` 且确实无候选时，`no_candida
 
 每个 MusicStore 最多复用一个已提交的 context 摘要。SQLite 连接内的临时触发器追踪参考歌曲键的增删和平台变化，`data_version` 识别其他连接的提交。事务内重算的结果不会进入缓存。摘要仍按原排序、字段顺序和 SHA-256 格式生成，未改持久化表或 schema 版本。候选到期、禁播与账号验证状态每轮单独检查。见 [N28 性能对照](spikes/N28-recommendation-performance.md)。
 
+相似图使用独立的 `MusicStore.graphRevision()`。曲库版本包含参考键、库内曲目元数据、来源成员关系和 `data_version`。历史版本跟随播放记录增删及曲目键、结束时间变化。仅历史版本变化时，复用曲库索引与已算出的基础度数，重读最近 400 条播放记录。外部连接提交会让整图失效。事务中新建的图不写入共享缓存，旧图仍保留原先的播放关系。临时计数器随事务回滚，无持久化迁移。
+
+相似度按歌单、共同艺人、相邻播放顺序累加并封顶，度数保留封顶前的累计权重。多个共同艺人各贡献一次原有 Jaccard 权重。邻居按第一条有效关系出现的顺序返回，保证同分时歌单事实的取舍稳定。见 [N29 对照](spikes/N29-track-graph-performance.md)。
+
 U24 为 filtered 状态投影的 `playbackPool` 可选增加 `tracks`：最多 100 首，集合与 `available` 使用相同的近期／当前曲／权限／探索过滤；只含 `normalizeTrack` 的安全元数据和 `discovery:{source,llmReason}`（理由最多 420 字符），不包含媒体地址、凭据、内部 handle 或模型调用标识。旧 `recommendationPipeline.tracks` 仍表示最新批次。新客户端优先使用整个池的 `playbackPool.tracks`，空数组表示确实无可选曲，不回退旧批次；缺字段的旧宿主按“当前批次”明确展示。该列表不是固定播放顺序，不改变选曲或补池策略。
 
 同一客户端控制器保存尚待下次手动挑歌应用的模型选择，主面板的正在听／电台设置页共用；选项变化本身不发模型请求，手动开始时仍由原 `persona-recommendations` 路径校验并保存路线。所有迟到状态入口同时保护 `recommendationPipeline`，不能以旧播放／曲库代次复活旧池。UI 行为与验证见 [U24](spikes/U24-companion-player.md)。

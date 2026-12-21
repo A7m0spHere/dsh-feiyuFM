@@ -117,7 +117,7 @@ export class MusicStore {
       // This connection-local counter rolls back with the rows. data_version
       // also invalidates it on a commit from another SQLite connection.
       this.db.exec(`
-        CREATE TEMP TABLE reference_changes AS SELECT 0 AS revision, 0 AS metadata;
+        CREATE TEMP TABLE reference_changes AS SELECT 0 AS revision, 0 AS metadata, 0 AS sources, 0 AS history;
         CREATE TEMP TRIGGER reference_added AFTER INSERT ON main.user_environment
           BEGIN UPDATE reference_changes SET revision = revision + 1; END;
         CREATE TEMP TRIGGER reference_removed AFTER DELETE ON main.user_environment
@@ -138,9 +138,24 @@ export class MusicStore {
             OR OLD.artists_json IS NOT NEW.artists_json OR OLD.metadata_source IS NOT NEW.metadata_source)
             AND EXISTS (SELECT 1 FROM user_environment WHERE track_key IN (OLD.track_key, NEW.track_key))
           BEGIN UPDATE reference_changes SET metadata = metadata + 1; END;
+        CREATE TEMP TRIGGER graph_source_added AFTER INSERT ON main.environment_sources
+          BEGIN UPDATE reference_changes SET sources = sources + 1; END;
+        CREATE TEMP TRIGGER graph_source_removed AFTER DELETE ON main.environment_sources
+          BEGIN UPDATE reference_changes SET sources = sources + 1; END;
+        CREATE TEMP TRIGGER graph_source_changed AFTER UPDATE OF track_key, source, source_ref ON main.environment_sources
+          WHEN OLD.track_key IS NOT NEW.track_key OR OLD.source IS NOT NEW.source OR OLD.source_ref IS NOT NEW.source_ref
+          BEGIN UPDATE reference_changes SET sources = sources + 1; END;
+        CREATE TEMP TRIGGER graph_history_added AFTER INSERT ON main.listen_history
+          BEGIN UPDATE reference_changes SET history = history + 1; END;
+        CREATE TEMP TRIGGER graph_history_removed AFTER DELETE ON main.listen_history
+          BEGIN UPDATE reference_changes SET history = history + 1; END;
+        CREATE TEMP TRIGGER graph_history_changed AFTER UPDATE OF track_key, ended_at ON main.listen_history
+          WHEN OLD.track_key IS NOT NEW.track_key OR OLD.ended_at IS NOT NEW.ended_at
+          BEGIN UPDATE reference_changes SET history = history + 1; END;
       `);
       this.referenceStamp = this.db.prepare(`
-        SELECT revision || ':' || data_version AS stamp, metadata FROM temp.reference_changes, pragma_data_version`);
+        SELECT revision || ':' || data_version AS stamp, metadata, sources, history
+        FROM temp.reference_changes, pragma_data_version`);
     } catch (error) {
       // A refused schema must not leave the database file locked behind us.
       try { this.db.close(); } catch { /* already gone */ }
@@ -278,6 +293,11 @@ export class MusicStore {
   close() { this.db.close(); }
 
   referenceRevision() { return this.referenceStamp.get().stamp; }
+
+  graphRevision() {
+    const { stamp, metadata, sources, history } = this.referenceStamp.get();
+    return { library: `${stamp}:${metadata}:${sources}`, history };
+  }
 
   // Display metadata can change without changing the recommendation inputs.
   libraryRevision() {

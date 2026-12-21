@@ -42,6 +42,7 @@
 | 问题 | 取舍与原因 | 依据 |
 |---|---|---|
 | 哪些信息能代表偏好 | 平台推荐只作候选来源。画像缓存按输入变化失效，用歌单共现、艺人和播放关系补充评分，缺少依据的流派或情绪保持未知。 | [N2](spikes/N2-netease-discovery.md)、[N4](spikes/N4-environment-profile.md)、[N5](spikes/N5-seeded-recommendation.md)、[N16](spikes/N16-p0-cache-track-graph.md)、[N18](spikes/N18-p2-progress-and-relations.md) |
+| 如何避免大歌单拖慢选歌 | 过去按曲目对保存全部关系，画像失效时整图重建。现在按歌单与艺人建索引，近期播放独立更新，保留权重累计与同分顺序。艺人组合不同的合作曲仍需在首次计算中心度时逐对比较。 | [N29 相似图对照](spikes/N29-track-graph-performance.md) |
 | 模型负责哪一步 | 默认 `filtered` 由平台召回、模型严格筛选、本地执行。N11 直接生成歌名与 N15 仅加分的路径只保留兼容。失败只能沿用同账号的有效入选曲。 | [N22](spikes/N22-platform-first-recommendations.md) |
 | 小池耗尽要不要重播 | 时间冷却和 N25 合并多批都未解决小池重复。N26 对最近 50 次实际开始执行硬限制，缺歌等待。明确点播与历史导航例外。 | [N25](spikes/N25-recent-playback-and-approved-pool.md)、[实测](spikes/R2-two-hour-playback-20261030.md)、[N26](spikes/N26-hard-repeat-window.md) |
 | 手动下一首能否回退 | 无当前曲目时主动开始，或历史前进走到尽头后请求推荐下一首，依次尝试入选池、输入库、已预检可播的发现候选，耗尽后允许一次可取消刷新。保留防重复限制，失败时按实际播放状态反馈，自动续播只选入选曲。 | [N14 初版](spikes/N14-user-next-library-fallback.md)、[回归](../test/playability-filter.test.mjs) |
