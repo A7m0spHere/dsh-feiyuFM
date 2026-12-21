@@ -66,12 +66,18 @@ test('production evidence retains actual counts, bounds traces and cannot claim 
   let now = 1000;
   const evidence = createRuntimeEvidence({ directory, now: () => now, limit: 2 });
   try {
+    // The initial flush may have recorded one slow write before our requests.
+    const startup = evidence.report().events;
+    if (startup.length) assert.deepEqual(startup.map(e => [e.type, e.op]), [['slow-op', 'flush']]);
     for (let i = 0; i < 3; i++) evidence.event({ type: 'platform-request', role: 'song_detail', cookie: 'MUSIC_U=secret', url: 'https://secret', message: 'secret', params: { token: 'secret' } });
     evidence.flush();
     const read = readRuntimeEvidence(directory, now);
     assert.equal(read.components.core.counts['platform-request:song_detail'], 3);
-    assert.equal(read.components.core.events.length, 2);
-    assert.equal(read.components.core.droppedEvents, 1);
+    assert.deepEqual(read.components.core.events.map(e => [e.seq, e.type, e.role]), [
+      [startup.length + 2, 'platform-request', 'song_detail'],
+      [startup.length + 3, 'platform-request', 'song_detail'],
+    ]);
+    assert.equal(read.components.core.droppedEvents, startup.length + 1);
     assert.equal(read.components.core.coverage.dshModelRequests, null);
     assert.equal(read.a09.holds, null);
     assert.equal(JSON.stringify(read).includes('secret'), false);
@@ -85,12 +91,15 @@ test('a late shutdown from the old Core does not overwrite the new runtime repor
   const directory=mkdtempSync(join(tmpdir(),'fishfm-evidence-restart-'));
   const old=createRuntimeEvidence({directory}), fresh=createRuntimeEvidence({directory});
   try {
-    fresh.event({type:'selected',playInstanceId:'new'}); fresh.flush();
+    fresh.event({type:'selected',playInstanceId:'new'});
+    const expected = fresh.report().events;
+    fresh.flush();
     old.close();
     const current=readRuntimeEvidence(directory).components.core;
     assert.equal(current.runId,fresh.report().runId);
     assert.equal(current.closed,false);
-    assert.equal(current.events[0].playInstanceId,'new');
+    assert.deepEqual(current.events, expected);
+    assert.equal(current.events.at(-1).playInstanceId, 'new');
   } finally {fresh.close();rmSync(directory,{recursive:true,force:true});}
 });
 
@@ -127,6 +136,7 @@ test('a flush that is refused because another run owns the file is counted, not 
   const fresh = createRuntimeEvidence({ directory, now: () => now });
   try {
     fresh.event({ type: 'selected', playInstanceId: 'new' });
+    const expected = fresh.report().events;
     fresh.flush();
     now += 30_000;
     stale.event({ type: 'selected', playInstanceId: 'old' });
@@ -134,7 +144,8 @@ test('a flush that is refused because another run owns the file is counted, not 
 
     const current = readRuntimeEvidence(directory, now).components.core;
     assert.equal(current.runId, fresh.report().runId, 'the newer run keeps the file');
-    assert.deepEqual(current.events.map(e => e.playInstanceId), ['new']);
+    assert.deepEqual(current.events, expected);
+    assert.equal(current.events.at(-1).playInstanceId, 'new');
     assert.equal(stale.writeHealth().skipped, 1, 'the skipped write is visible');
     assert.equal(stale.writeHealth().failures, 0, 'and it is not confused with an fs failure');
   } finally { stale.close(); fresh.close(); rmSync(directory, { recursive: true, force: true }); }
