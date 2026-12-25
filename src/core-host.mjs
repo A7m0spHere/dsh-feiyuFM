@@ -42,6 +42,19 @@ import {modelRecommendations,modelRecommendationTracks,recommendationMode,create
 /** Bump when the host/owner message shapes change in a way an older peer cannot read. */
 export const CORE_HOST_PROTOCOL = 1;
 
+function settleWithin(promise, timeoutMs) {
+  const pending = Promise.resolve(promise).catch(() => {});
+  if (!(timeoutMs > 0)) return pending;
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    timer.unref?.();
+    pending.finally(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
 /**
  * Which real DSH session events are allowed to influence music.
  * Anything absent is ignored rather than guessed — the plan forbids inventing
@@ -621,7 +634,9 @@ export function createCoreHost({
   let maintenance = null;
   // Which DSH session is active, and therefore who may start music.
   const sessions = createSessionRegistry({ now });
+  const shutdownController = new AbortController();
   let closed = false;
+  let closePromise = null;
   let lastRevision = -1;
   const platformPending = new Map();
   // Independent of playback commands: input resets supersede even imports
@@ -713,7 +728,7 @@ export function createCoreHost({
     const scope = musicAccount(store);
     const work = (async () => {
       try {
-        const restored = await adapter.restore({ signal: null });
+        const restored = await adapter.restore({ signal: shutdownController.signal });
         if (closed || musicAccount(store).revision !== scope.revision) throw new MusicError('cancelled', '旧账号验证已取消。');
         if (restored.status === 'authorized' && restored.accountId !== scope.accountId) {
           await disconnectAccount(name, adapter);
@@ -746,11 +761,16 @@ export function createCoreHost({
       if (loginAttempt) {
         throw new MusicError('music_login_pending', '已有扫码登录，请先完成或取消。');
       }
-      const attempt = { id: randomUUID(), provider: name, controller: new AbortController(), polling: false, ready: false };
+      const controller = new AbortController();
+      const attempt = {
+        id: randomUUID(), provider: name, controller,
+        signal: AbortSignal.any([shutdownController.signal, controller.signal]),
+        polling: false, ready: false,
+      };
       loginAttempt = attempt;
       try {
-        const result = await adapter.beginLogin({ signal: attempt.controller.signal });
-        if (loginAttempt !== attempt) throw new MusicError('cancelled', '扫码登录已取消。');
+        const result = await adapter.beginLogin({ signal: attempt.signal });
+        if (loginAttempt !== attempt || closed) throw new MusicError('cancelled', '扫码登录已取消。');
         attempt.ready = true;
         return { ...result, status: 'pending', attemptId: attempt.id };
       } catch (error) {
@@ -766,8 +786,8 @@ export function createCoreHost({
     if (attempt.polling) throw new MusicError('music_account_busy', '正在验证扫码登录，请稍后重试。', { retryable: true });
     attempt.polling = true;
     try {
-      const result = await adapter.pollLogin({ signal: attempt.controller.signal });
-      if (loginAttempt !== attempt) throw new MusicError('cancelled', '扫码登录已取消。');
+      const result = await adapter.pollLogin({ signal: attempt.signal });
+      if (loginAttempt !== attempt || closed) throw new MusicError('cancelled', '扫码登录已取消。');
       if (result.status === 'expired') loginAttempt = null;
       if (result.status === 'authorized') {
         loginAttempt = null;
@@ -1082,12 +1102,12 @@ export function createCoreHost({
             return;
           }
           if (step === 'begin') {
-            const started = await accountProvider.beginLogin({ signal: null });
+            const started = await accountProvider.beginLogin({ signal: shutdownController.signal });
             send({ type: 'result', id, ok: true, status: 'pending', login: started });
             return;
           }
           if (step === 'poll') {
-            const polled = await accountProvider.pollLogin({ signal: null });
+            const polled = await accountProvider.pollLogin({ signal: shutdownController.signal });
             // A confirmed sign-in unlocks resolution, so the pool is rebuilt.
             if (polled.status === 'authorized') platformsFacade.tickDiscovery();
             publishIfChanged();
@@ -1095,7 +1115,7 @@ export function createCoreHost({
             return;
           }
           if (step === 'restore') {
-            const restored = await accountProvider.restore({ signal: null });
+            const restored = await accountProvider.restore({ signal: shutdownController.signal });
             if (restored.status === 'authorized') platformsFacade.tickDiscovery();
             publishIfChanged();
             send({ type: 'result', id, ok: true, status: restored.status, login: restored, account: accountProvider.getAccount() });
@@ -1151,7 +1171,7 @@ export function createCoreHost({
             };
             checkInput();
             const seed = await accountProvider.getSeedTracks({
-              limit: message.limit ?? 300, source: message.source ?? null, signal: null,
+              limit: message.limit ?? 300, source: message.source ?? null, signal: shutdownController.signal,
               playlistId: message.playlistId ?? null,
             });
             checkInput();
@@ -1219,8 +1239,8 @@ export function createCoreHost({
           requireFacade();
           checkPlatformAccess(message);
           const accountProvider = requireProvider(message.provider);
-          const found = await accountProvider.search(message.query ?? '', { limit: message.limit ?? 20, signal: null });
-          if (inputVersion !== inputEpoch) throw new MusicError('music_account_changed', '音乐账号已变化，请重新搜索。');
+          const found = await accountProvider.search(message.query ?? '', { limit: message.limit ?? 20, signal: shutdownController.signal });
+          if (closed || inputVersion !== inputEpoch) throw new MusicError('music_account_changed', '音乐账号已变化，请重新搜索。');
           send({ type: 'result', id, ok: true, provider: message.provider, query: found.query, tracks: found.tracks, capability: found.capability });
           return;
         }
@@ -1228,8 +1248,8 @@ export function createCoreHost({
           checkPlatformAccess(message);
           const adapter=requireProvider(message.provider);
           if(typeof adapter.getUserPlaylists!=='function')throw new MusicError('capability_unavailable','Playlist selection is unavailable');
-          const playlists=await adapter.getUserPlaylists();
-          if (inputVersion !== inputEpoch) throw new MusicError('music_account_changed', '音乐账号已变化，请重新读取歌单。');
+          const playlists=await adapter.getUserPlaylists({ signal: shutdownController.signal });
+          if (closed || inputVersion !== inputEpoch) throw new MusicError('music_account_changed', '音乐账号已变化，请重新读取歌单。');
           send({type:'result',id,ok:true,playlists});return;
         }
         case 'account': {
@@ -1270,9 +1290,10 @@ export function createCoreHost({
     }
   };
 
-  async function close() {
-    if (closed) return;
+  function close({ waitForIdleTimeoutMs = 500 } = {}) {
+    if (closePromise) return closePromise;
     closed = true;
+    shutdownController.abort();
     loginAttempt?.controller.abort();
     loginAttempt = null;
     clearInterval(timer);
@@ -1281,10 +1302,19 @@ export function createCoreHost({
     platformsFacade?.closeDiscovery();
     lyrics.close();
     core?._invalidate();
-    await registry.close?.();
-    try { await disposePlayback(); } catch (error) { onLog({ type: 'playback-dispose-failed', message: error.message }); }
-    try { await core?.waitForIdle(); } catch { /* late tasks cannot publish after invalidation */ }
-    try { if (!givenStore) store.close(); } catch { /* already closed */ }
+    closePromise = (async () => {
+      await Promise.allSettled([
+        Promise.resolve().then(() => registry.close?.()),
+        Promise.resolve().then(() => disposePlayback()).catch((error) => {
+          onLog({ type: 'playback-dispose-failed', message: error.message });
+        }),
+      ]);
+      try {
+        if (core) await settleWithin(core.waitForIdle(), waitForIdleTimeoutMs);
+      } catch { /* late tasks cannot publish after invalidation */ }
+      try { if (!givenStore) store.close(); } catch { /* already closed */ }
+    })();
+    return closePromise;
   }
 
   let timer = null;
@@ -1402,7 +1432,7 @@ export function createCoreHost({
         if (accountIsolation) {
           void restoreAccount('qq', registry.providers.qq)
             .catch(error => { if (!closed) onLog({ type: 'provider-restore', provider: 'qq', code: error.code ?? 'provider_failure' }); });
-        } else void registry.providers.qq.restore().then(() => {
+        } else void registry.providers.qq.restore({ signal: shutdownController.signal }).then(() => {
           if (closed) return;
           invalidateProfile();
           core._commit();
@@ -1445,26 +1475,45 @@ export function createCoreHost({
 export async function runCoreHost(options = {}) {
   const host = createCoreHost(options);
   await host.start();
-  const rl = createInterface({ input: options.input ?? process.stdin, crlfDelay: Infinity });
+  const input = options.input ?? process.stdin;
+  const signal = options.signal ?? null;
+  const drainTimeoutMs = options.drainTimeoutMs ?? 500;
+  const rl = createInterface({ input, crlfDelay: Infinity });
   const running = new Set();
-  for await (const line of rl) {
-    const text = line.trim();
-    if (!text) continue;
-    let message;
-    try {
-      message = JSON.parse(text);
-      if (!message || typeof message !== 'object' || Array.isArray(message)) throw new Error('Invalid message shape');
-    } catch {
-      (options.output ?? process.stdout).write(`${JSON.stringify({ v: CORE_HOST_PROTOCOL, type: 'error', id: null, error: { code: 'invalid_command', message: 'Line must be a JSON Host message object' } })}\n`);
-      continue;
-    }
-    const work = host.handle(message);
-    running.add(work);
-    work.finally(() => running.delete(work)).catch(() => {});
-    if (message.type === 'shutdown') { await work; break; }
+  const stopLoop = () => {
+    try { rl.close(); } catch { /* already closed */ }
+  };
+  const onAbort = () => {
+    void host.close();
+    stopLoop();
+  };
+  if (signal) {
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
   }
-  rl.close();
-  await host.close();
-  await Promise.allSettled([...running]);
+  try {
+    for await (const line of rl) {
+      if (signal?.aborted) break;
+      const text = line.trim();
+      if (!text) continue;
+      let message;
+      try {
+        message = JSON.parse(text);
+        if (!message || typeof message !== 'object' || Array.isArray(message)) throw new Error('Invalid message shape');
+      } catch {
+        (options.output ?? process.stdout).write(`${JSON.stringify({ v: CORE_HOST_PROTOCOL, type: 'error', id: null, error: { code: 'invalid_command', message: 'Line must be a JSON Host message object' } })}\n`);
+        continue;
+      }
+      const work = host.handle(message);
+      running.add(work);
+      work.finally(() => running.delete(work)).catch(() => {});
+      if (message.type === 'shutdown') { await work; break; }
+    }
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
+    stopLoop();
+    await host.close();
+    await settleWithin(Promise.allSettled([...running]), drainTimeoutMs);
+  }
   return host;
 }

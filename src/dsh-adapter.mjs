@@ -13,7 +13,50 @@
 //
 // The adapter adds no model requests and injects no per-turn music context: it
 // only maps a small allowlist of events and forwards explicit user intent.
+import { spawn } from 'node:child_process';
 import { mapSessionEvent } from './core-host.mjs';
+
+function childAlive(child) {
+  return Boolean(child) && child.exitCode === null && child.signalCode === null;
+}
+
+function waitForProcessExit(child, timeoutMs) {
+  if (!childAlive(child)) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      child.removeListener('exit', onExit);
+      resolve(!childAlive(child));
+    }, Math.max(0, timeoutMs));
+    timer.unref?.();
+    function onExit() {
+      clearTimeout(timer);
+      resolve(true);
+    }
+    child.once('exit', onExit);
+  });
+}
+
+function terminateProcessTree(child) {
+  if (!childAlive(child)) return;
+  // On Windows, child.kill() only kills the direct process and leaves child
+  // processes (such as the PowerShell WPF audio host) alive until their own
+  // watchdog polls. Only invoke taskkill for real ChildProcess handles.
+  if (process.platform === 'win32' && typeof child.unref === 'function'
+    && Number.isInteger(child.pid) && child.pid > 0) {
+    try {
+      const killer = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+        windowsHide: true,
+        stdio: 'ignore',
+      });
+      killer.on('error', () => {
+        try { child.kill(); } catch { /* Already gone. */ }
+      });
+      killer.unref?.();
+      return;
+    } catch { /* Fall back to direct kill below. */ }
+  }
+  try { child.kill(); } catch { /* Already gone. */ }
+}
 
 /** Tool names the adapter owns. Kept small: each name is static prompt surface. */
 export const TOOL_NAMES = Object.freeze({
@@ -65,6 +108,8 @@ export class CoreBridge {
     this.lastSnapshot = null;
     this.exitInfo = null;
     this.stopping = false;
+    this.disposed = false;
+    this._stopPromise = null;
   }
 
   get snapshot() { return this.lastSnapshot; }
@@ -75,7 +120,8 @@ export class CoreBridge {
   }
 
   start() {
-    if (this.stopping) return Promise.reject(new Error('The music core is stopping'));
+    if (this.disposed) return Promise.reject(Object.assign(new Error('The music core is disposed'), { code: 'core_disposed' }));
+    if (this.stopping) return Promise.reject(Object.assign(new Error('The music core is stopping'), { code: 'core_stopping' }));
     // A settled ready promise with a live child is reusable. After a crash the
     // child is gone: reusing the old ready would make every later request fail
     // forever, so the core is spawned again instead.
@@ -95,6 +141,12 @@ export class CoreBridge {
       } catch (error) {
         try { child?.kill(); } catch { /* Never started. */ }
         reject(error);
+        return;
+      }
+      if (this.disposed || this.stopping) {
+        terminateProcessTree(child);
+        this.ready = null;
+        reject(Object.assign(new Error('The music core is stopping'), { code: this.disposed ? 'core_disposed' : 'core_stopping' }));
         return;
       }
       this.child = child;
@@ -292,23 +344,44 @@ export class CoreBridge {
     return answer.snapshot;
   }
 
-  async stop({ gracefulTimeoutMs = 4000 } = {}) {
+  dispose(options = {}) {
+    return this.stop({ ...options, permanent: true });
+  }
+
+  stop({ shutdownTimeoutMs = 600, gracefulTimeoutMs = 1600, killTimeoutMs = 500, permanent = false } = {}) {
+    if (permanent) this.disposed = true;
+    if (this._stopPromise) return this._stopPromise;
     this.stopping = true;
-    const child = this.child;
-    if (!child) { this.stopping = false; return; }
-    try {
-      await this.request({ type: 'shutdown' }, { timeoutMs: 2000 });
-    } catch { /* fall through to killing it */ }
-    if (child.exitCode === null) {
-      const exited = await new Promise((resolve) => {
-        const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } resolve(false); }, gracefulTimeoutMs);
-        child.once('exit', () => { clearTimeout(timer); resolve(true); });
-      });
-      this._log({ type: 'core-stop', graceful: exited });
-    }
-    this.child = null;
-    this.ready = null;
-    this.stopping = false;
+    const run = (async () => {
+      const child = this.child;
+      if (!child) {
+        this.ready = null;
+        this._failAll(Object.assign(new Error('The music core stopped'), { code: 'core_stopped' }));
+        return;
+      }
+      try {
+        await this.request({ type: 'shutdown' }, { timeoutMs: shutdownTimeoutMs });
+      } catch { /* fall through to EOF and tree termination */ }
+      try { child.stdin?.end(); } catch { /* pipe already closed */ }
+      if (childAlive(child)) {
+        const exited = await waitForProcessExit(child, gracefulTimeoutMs);
+        if (!exited && childAlive(child)) {
+          terminateProcessTree(child);
+          await waitForProcessExit(child, killTimeoutMs);
+        }
+        this._log({ type: 'core-stop', graceful: exited });
+      }
+      this._failAll(Object.assign(new Error('The music core stopped'), { code: 'core_stopped' }));
+      if (this.child === child) {
+        this.child = null;
+        this.ready = null;
+      }
+    })().finally(() => {
+      this.stopping = false;
+      if (this._stopPromise === run) this._stopPromise = null;
+    });
+    this._stopPromise = run;
+    return run;
   }
 }
 
@@ -357,7 +430,7 @@ function sessionIdOfShallow(value) {
 export function registerAdapter(ctx, { bridge, onLog = () => {}, hostCollector = null }) {
   const disposers = [];
   if (typeof ctx.effect === 'function') {
-    disposers.push(ctx.effect(() => () => bridge.stop()));
+    disposers.push(ctx.effect(() => () => bridge.dispose()));
   }
 
   if (typeof ctx.on === 'function') {

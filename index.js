@@ -78,7 +78,7 @@ export function registerClientAssets(ctx, { assetRoot } = {}) {
 }
 
 /** Mirrors @deepseek-ai/dsh-desktop-host: an Electron binary used as Node. */
-export function coreCommand({ coreEntry, playback = 'real', provider = 'real', database, env = process.env }) {
+export function coreCommand({ coreEntry, playback = 'real', provider = 'real', database, ownerPid = null, env = process.env }) {
   const entry = coreEntry ?? join(here, 'bin', 'fishfm-core.mjs');
   const exe = env.DSH_DESKTOP_NODE_EXECUTABLE;
   const args = [];
@@ -86,6 +86,7 @@ export function coreCommand({ coreEntry, playback = 'real', provider = 'real', d
   else args.push(entry);
   args.push('--playback', playback, '--provider', provider);
   if (database) args.push('--db', database);
+  if (Number.isSafeInteger(ownerPid) && ownerPid > 0) args.push('--owner-pid', String(ownerPid));
   return {
     command: exe ?? process.execPath,
     args,
@@ -123,6 +124,7 @@ export function apply(ctx, config = {}) {
     playback: settings.playback,
     provider: settings.provider,
     database,
+    ownerPid: process.pid,
   });
 
   const bridge = new CoreBridge({
@@ -174,5 +176,5 @@ export function apply(ctx, config = {}) {
     try { ctx.logger?.('fishfm')?.warn?.(`music core failed to start: ${error.message}`); } catch { /* optional */ }
   });
 
-  return () => { dispose(); evidence.close(); };
+  return () => { const stopped = dispose(); evidence.close(); return stopped; };
 }

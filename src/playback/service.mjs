@@ -495,16 +495,20 @@ export class PlaybackService {
     return answer.state ?? null;
   }
 
-  async close(options = {}) {
+  close(options = {}) {
+    if (this._closePromise) return this._closePromise;
     this.closing = true;
     this._mediaLoad?.abort();
     this._forgetPreload();
     this.active = null;
-    try { await this.supervisor.dispose(options); }
-    finally {
-      await this._mediaActive?.release(); this._mediaActive = null;
-      await this.mediaDownloads?.close();
-    }
+    this._closePromise = (async () => {
+      try { await this.supervisor.dispose(options); }
+      finally {
+        await this._mediaActive?.release(); this._mediaActive = null;
+        await this.mediaDownloads?.close({ timeoutMs: options.downloadCloseTimeoutMs ?? 400 });
+      }
+    })();
+    return this._closePromise;
   }
 
   async _send(type, payload = {}, { timeoutMs = this.commandTimeoutMs, invalidateOnTimeout = true, traceId } = {}) {

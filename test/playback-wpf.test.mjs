@@ -308,3 +308,37 @@ test('WPF re-opens the same source after a resume-style reload', { skip: skipRea
     await closed;
   }
 });
+
+test('WPF exits immediately on client disconnect when owner process is gone', { skip: process.platform !== 'win32', timeout: 30000 }, async () => {
+  const { spawn } = await import('node:child_process');
+  const owner = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true });
+  const supervisor = new PlaybackSupervisor({
+    backend: wpfBackend({ warmHolders: 0, adaptiveWarm: false }),
+    ownerPid: owner.pid,
+  });
+  try {
+    const hello = await supervisor.ensureHost();
+    const hostPid = hello.pid;
+    assert.ok(hostPid > 0);
+    const hostChild = supervisor.child;
+    const hostExited = new Promise((resolve) => hostChild.once('exit', () => resolve(true)));
+    owner.kill();
+    await new Promise((resolve) => owner.once('exit', resolve));
+    const disconnectedAt = performance.now();
+    // Simulate core crashing/disappearing right after owner exits.
+    supervisor.transport.close({ reason: new Error('owner crashed') });
+    await Promise.race([
+      hostExited,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('WPF host did not exit promptly after owner vanished')), 4000)),
+    ]);
+    const elapsed = performance.now() - disconnectedAt;
+    assert.ok(elapsed < 1500, `WPF host should exit quickly once owner is gone and pipe drops, took ${Math.round(elapsed)}ms`);
+    assert.ok(supervisor.markers.some((marker) => marker.includes('OWNER_GONE')), 'expected OWNER_GONE marker');
+    let alive = true;
+    try { process.kill(hostPid, 0); } catch { alive = false; }
+    assert.equal(alive, false);
+  } finally {
+    try { owner.kill(); } catch { /* already gone */ }
+    await supervisor.dispose();
+  }
+});

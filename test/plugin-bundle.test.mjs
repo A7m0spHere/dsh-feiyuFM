@@ -43,6 +43,10 @@ test('launches the core the way the desktop host launches Node work', () => {
   // Config reaches the command line.
   const configured = coreCommand({ env: {}, playback: 'fake', provider: 'fake', database: 'C:\\tmp\\x.sqlite' });
   assert.deepEqual(configured.args.slice(1), ['--playback', 'fake', '--provider', 'fake', '--db', 'C:\\tmp\\x.sqlite']);
+
+  // Owner PID is forwarded when provided by the host plugin.
+  const owned = coreCommand({ env: {}, playback: 'fake', provider: 'fake', ownerPid: 4242 });
+  assert.deepEqual(owned.args.slice(1), ['--playback', 'fake', '--provider', 'fake', '--owner-pid', '4242']);
 });
 
 test('the database lives under the Harness home, never in the repository', () => {

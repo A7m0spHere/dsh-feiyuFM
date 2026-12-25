@@ -30,9 +30,21 @@ const dbPath = argValue('--db', ':memory:');
 const playbackMode = argValue('--playback', 'real');
 const providerMode = argValue('--provider', 'real');
 const selectionMode = argValue('--selection', 'environment');
+const rawOwnerPid = Number(argValue('--owner-pid', '0'));
+const ownerPid = Number.isSafeInteger(rawOwnerPid) && rawOwnerPid > 0 ? rawOwnerPid : 0;
 if (!['real', 'fake'].includes(playbackMode)) throw new Error('--playback must be real or fake');
 if (!['real', 'fake'].includes(providerMode)) throw new Error('--provider must be real or fake');
 if (!['environment', 'queue'].includes(selectionMode)) throw new Error('--selection must be environment or queue');
+
+function processAlive(pid) {
+  if (!(pid > 0)) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === 'EPERM';
+  }
+}
 
 const evidence = createRuntimeEvidence({
   directory: dbPath === ':memory:' ? null : join(dirname(resolve(dbPath)), 'runtime'),
@@ -58,6 +70,37 @@ const onLog = (entry) => {
 };
 
 let store = null;
+const lifecycleController = new AbortController();
+let exitGuard = null;
+let ownerTimer = null;
+const requestShutdown = (reason) => {
+  if (lifecycleController.signal.aborted) return;
+  evidence.event({ type: 'core-shutdown-signal', source: reason });
+  lifecycleController.abort();
+  exitGuard = setTimeout(() => {
+    try { evidence.close(); } catch { /* best effort before hard exit */ }
+    try { store?.close(); } catch { /* best effort before hard exit */ }
+    process.exit(process.exitCode ?? 0);
+  }, 2200);
+  exitGuard.unref?.();
+};
+const onSigTerm = () => requestShutdown('sigterm');
+const onSigInt = () => requestShutdown('sigint');
+const onStdinEnd = () => requestShutdown('stdin-end');
+const onStdinClose = () => requestShutdown('stdin-close');
+process.once('SIGTERM', onSigTerm);
+process.once('SIGINT', onSigInt);
+process.stdin.once('end', onStdinEnd);
+process.stdin.once('close', onStdinClose);
+if (ownerPid > 0) {
+  if (!processAlive(ownerPid)) requestShutdown('owner-gone');
+  else {
+    ownerTimer = setInterval(() => {
+      if (!processAlive(ownerPid)) requestShutdown('owner-gone');
+    }, 1500);
+    ownerTimer.unref?.();
+  }
+}
 try {
   const canPersistCredentials = providerMode === 'real' && ['win32', 'darwin'].includes(process.platform) && dbPath !== ':memory:';
   let providerRegistry;
@@ -76,6 +119,7 @@ try {
     dbPath,
     playbackMode,
     selectionMode,
+    signal: lifecycleController.signal,
     ...(providerMode === 'fake' ? { provider: new FakeProvider() } : {}),
     ...(store ? { store, providerRegistry, platformsFacade, accountIsolation: true } : {}),
     onLog,
@@ -88,6 +132,17 @@ try {
   process.stderr.write(`fishfm-core: startup failed (${code})\n`);
   process.exitCode = 1;
 } finally {
+  if (ownerTimer) clearInterval(ownerTimer);
+  if (exitGuard) clearTimeout(exitGuard);
+  process.removeListener('SIGTERM', onSigTerm);
+  process.removeListener('SIGINT', onSigInt);
+  process.stdin.removeListener('end', onStdinEnd);
+  process.stdin.removeListener('close', onStdinClose);
   evidence.close();
   store?.close();
+  process.stdin.pause();
+  process.stdin.unref?.();
+  // Guard against any lingering third-party handle keeping the process alive
+  // after teardown has already completed.
+  setTimeout(() => process.exit(process.exitCode ?? 0), 300).unref?.();
 }

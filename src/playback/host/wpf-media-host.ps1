@@ -55,7 +55,9 @@ $script:tickMs = 200
 $script:reusePlayer = $ReusePlayer -ne 0
 $script:commandWatch = $null
 $script:ownerPid = $OwnerPid
+$script:ownerProcess = $null
 $script:running = $true
+$script:playersClosed = $false
 $script:volume = [Math]::Max(0.0, [Math]::Min(1.0, $Volume))
 
 $script:player = [System.Windows.Media.MediaPlayer]::new()
@@ -763,6 +765,7 @@ function Invoke-Command($command) {
     'shutdown' {
       if ($null -ne $script:preload -or $null -ne $script:preloadReady) { Stop-Preload }
       Stop-Playback
+      $script:playersClosed = $true
       Send-Result $id $null
       Send-Event 'exiting' @{}
       $script:running = $false
@@ -830,21 +833,41 @@ function Fail-Playback([string]$code, [string]$message) {
 }
 
 $script:lastWatchdog = Get-Date
-function Step-Watchdog {
-  $now = Get-Date
-  if (($now - $script:lastWatchdog).TotalMilliseconds -lt 1000) { return }
-  $script:lastWatchdog = $now
+function Test-OwnerAlive {
+  if ($script:ownerPid -le 0) { return $true }
+  if ($null -ne $script:ownerProcess) {
+    try { return -not $script:ownerProcess.HasExited } catch { return $false }
+  }
+  try { $null = [System.Diagnostics.Process]::GetProcessById($script:ownerPid); return $true } catch { return $false }
+}
+
+function Step-Watchdog([bool]$Force = $false) {
   if ($script:ownerPid -le 0) { return }
-  $alive = $true
-  try { $null = [System.Diagnostics.Process]::GetProcessById($script:ownerPid) } catch { $alive = $false }
-  if (-not $alive) {
+  $now = Get-Date
+  if (-not $Force -and ($now - $script:lastWatchdog).TotalMilliseconds -lt 400) { return }
+  $script:lastWatchdog = $now
+  if (-not (Test-OwnerAlive)) {
     Write-Marker 'OWNER_GONE'
+    if ($null -ne $script:preload -or $null -ne $script:preloadReady) { Stop-Preload }
     Stop-Playback
+    $script:playersClosed = $true
     $script:running = $false
   }
 }
 
 try {
+  if ($script:ownerPid -gt 0) {
+    try {
+      $script:ownerProcess = [System.Diagnostics.Process]::GetProcessById($script:ownerPid)
+      if ($script:ownerProcess.HasExited) {
+        Write-Marker 'OWNER_GONE'
+        $script:running = $false
+      }
+    } catch {
+      Write-Marker 'OWNER_GONE'
+      $script:running = $false
+    }
+  }
   $script:warmPath = Resolve-WarmResource
   if ($null -ne $script:warmPath) {
     Write-Marker "WARM_CONFIGURED holders=$($script:warmTarget)"
@@ -888,12 +911,14 @@ try {
         $line = $null
         try { $line = $script:readTask.GetAwaiter().GetResult() } catch { $line = $null }
         if ($null -eq $line) {
-          # Client went away: keep playing and wait for the next one.
+          # Client went away: check immediately whether the owner exited before
+          # continuing playback for a potential reconnect.
           $script:writer = $null
           $script:reader = $null
           $script:server.Dispose()
           $script:server = $null
           Write-Marker 'CLIENT_DISCONNECTED'
+          Step-Watchdog -Force $true
           break
         }
         Handle-Line $line
@@ -902,6 +927,7 @@ try {
         $script:readTask = $script:reader.ReadLineAsync()
       }
     }
+    if (-not $script:running) { break }
     Pump
     Step-MediaOpen
     Step-Seek
@@ -919,9 +945,13 @@ try {
   }
 } finally {
   Stop-WarmHolders
-  Stop-Preload
-  try { $script:player.Stop() } catch { }
-  try { $script:player.Close() } catch { }
+  if (-not $script:playersClosed) {
+    Stop-Preload
+    try { $script:player.Stop() } catch { }
+    try { $script:player.Close() } catch { }
+    $script:playersClosed = $true
+  }
   if ($null -ne $script:server) { $script:server.Dispose() }
+  if ($null -ne $script:ownerProcess) { try { $script:ownerProcess.Dispose() } catch { } }
   Write-Marker 'EXIT'
 }

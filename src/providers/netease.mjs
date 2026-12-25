@@ -58,11 +58,15 @@ function installCommunityNetworkRouting() {
   const apiRequire = createRequire(require.resolve('@neteasecloudmusicapienhanced/api'));
   const axios = apiRequire('axios').default;
   axios.interceptors.request.use(config => {
-    const network = communityCallContext.getStore()?.network;
+    const context = communityCallContext.getStore();
+    const network = context?.network;
     if (network) {
       config.httpAgent = network.createAgent('http:');
       config.httpsAgent = network.createAgent('https:');
       config.proxy = false;
+    }
+    if (context?.signal) {
+      config.signal = config.signal ? AbortSignal.any([config.signal, context.signal]) : context.signal;
     }
     return config;
   });
@@ -168,6 +172,7 @@ function communityFailure(stage, { response = null, error = null } = {}) {
 
 function createCommunityTransport(transport, { api, credentials, accountRef, accountContext, communityLogin, network, onLog = () => {} }) {
   let disposed = false;
+  const disposeController = new AbortController();
   let currentSession = null;
   const cookieJar = createCookieJar();
   return {
@@ -181,6 +186,7 @@ function createCommunityTransport(transport, { api, credentials, accountRef, acc
     },
     dispose() {
       disposed = true;
+      disposeController.abort();
       return transport.dispose?.();
     },
     roles: () => transport.roles?.() ?? [],
@@ -189,7 +195,10 @@ function createCommunityTransport(transport, { api, credentials, accountRef, acc
       const config = COMMUNITY_CALLS[request.role];
       if (!config) return transport.request(request);
       if (config.qr && !communityLogin) return transport.request(request);
-      if (request.signal?.aborted) throw request.signal.reason ?? new DOMException('Aborted', 'AbortError');
+      const combinedSignal = request.signal
+        ? AbortSignal.any([request.signal, disposeController.signal])
+        : disposeController.signal;
+      if (combinedSignal.aborted) throw new MusicError('cancelled', '网易云请求已取消。');
       // A new QR handshake has no account cookie, matching the upstream
       // no-cookie example. Never attach a previous account to a new scan.
       if (!config.qr && !config.public && !request.session && !currentSession) currentSession = credentials?.read?.(accountRef) ?? null;
@@ -214,19 +223,20 @@ function createCommunityTransport(transport, { api, credentials, accountRef, acc
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           onLog({ type: 'platform-request', role: config.method, provider: NETEASE });
-          response = await communityCallContext.run({ network }, () => method({ ...request.params, cookie: config.qr || config.public ? {} : session, timeout: config.qr ? 10_000 : 15_000 }));
+          response = await communityCallContext.run({ network, signal: combinedSignal }, () => method({ ...request.params, cookie: config.qr || config.public ? {} : session, timeout: config.qr ? 10_000 : 15_000 }));
           if (request.role === 'loginPoll' && (response?.status >= 500 || response?.body?.code === 502)) throw response;
           break;
         } catch (error) {
+          if (combinedSignal.aborted) throw new MusicError('cancelled', '网易云请求已取消。');
           checkOwner();
           const failure = communityFailure(config.stage, { error });
           if (request.role !== 'loginPoll' || attempt !== 0
             || !((failure.details?.httpStatus >= 500) || failure.details?.platformCode === 502)) throw failure;
-          await delay(750, undefined, { signal: request.signal ?? undefined });
-          if (request.signal?.aborted) throw request.signal.reason ?? new DOMException('Aborted', 'AbortError');
+          await delay(750, undefined, { signal: combinedSignal });
+          if (combinedSignal.aborted) throw new MusicError('cancelled', '网易云请求已取消。');
         }
       }
-      if (request.signal?.aborted) throw request.signal.reason ?? new DOMException('Aborted', 'AbortError');
+      if (combinedSignal.aborted) throw new MusicError('cancelled', '网易云请求已取消。');
       checkOwner();
       const body = response?.body ?? response;
       const status = Number.isInteger(response?.status) ? response.status : 200;
@@ -274,7 +284,7 @@ function createCommunityTransport(transport, { api, credentials, accountRef, acc
         cookieJar.absorb(request.session ?? currentSession);
         cookieJar.absorb(response.cookie);
         updated = cookieJar.toSecret();
-        if (!request.session && updated && updated !== currentSession) {
+        if (!request.session && updated && updated !== currentSession && !disposed && !combinedSignal.aborted) {
           credentials?.write?.(accountRef, updated);
           currentSession = updated;
           transport.useSecret?.(updated);

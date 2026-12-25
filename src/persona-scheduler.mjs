@@ -25,6 +25,7 @@ export async function prepareRecommendations({bridge,service,route,signal}){
 }
 export function createPersonaScheduler({bridge,service,onLog=()=>{},intervalMs=30000}){
  let timer=null,checking=false,checkingFilter=false,stopped=false,last=null;
+ const stopController=new AbortController();
  const emit=entry=>{try{onLog(entry);}catch{/* Diagnostics do not decide whether a call succeeded. */}};
  async function check(){
   if(stopped||checking)return last;
@@ -63,12 +64,13 @@ export function createPersonaScheduler({bridge,service,onLog=()=>{},intervalMs=3
    const processed=new Set();let ran=false;
    while(!stopped){
    let status=null;
-   for(let waited=0;waited<=30000;waited+=1000){
-    const answer=await bridge.request({type:'discovery-filter-status'});
+   for(let waited=0;waited<=30000&&!stopped;waited+=1000){
+    const answer=await bridge.request({type:'discovery-filter-status'},{signal:stopController.signal,abortable:true});
     status=answer?.filter??null;
-    if(!status?.refreshing)break;
-    await new Promise(resolve=>setTimeout(resolve,1000));
+    if(!status?.refreshing||stopped)break;
+    await delay(1000,undefined,{signal:stopController.signal}).catch(()=>{});
    }
+   if(stopped)return last={filterSkipped:'stopped'};
    if(!status?.due)return last=ran?{filterRan:true}:{filterSkipped:'not_due'};
    if(status.candidateSignature&&processed.has(status.candidateSignature))return last=ran?{filterRan:true}:{filterSkipped:'current'};
    if(status.candidateSignature)processed.add(status.candidateSignature);
@@ -101,7 +103,7 @@ export function createPersonaScheduler({bridge,service,onLog=()=>{},intervalMs=3
  return{
   check,checkDiscoveryFilter,
   start(){if(timer||stopped)return false;void checkDiscoveryFilter();timer=setInterval(()=>{void check();void checkDiscoveryFilter();},intervalMs);timer.unref?.();return true;},
-  stop(){stopped=true;if(timer)clearInterval(timer);timer=null;},
+  stop(){stopped=true;stopController.abort();if(timer)clearInterval(timer);timer=null;},
   get last(){return last;},
   get running(){return Boolean(timer);},
  };

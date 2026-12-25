@@ -72,8 +72,16 @@ export function createPersonaModelService({llm,bridge,onLog=()=>{}}){
   }catch(error){status=combined.aborted?'cancelled':'failed';code=combined.aborted?'cancelled':/^[\w-]{1,60}$/.test(error.code??'')?error.code:'model_failed';}
   finally{
    clearTimeout(timer);active.delete(abort);
-   const finished=await bridge.request({type:'persona-finish',callId:plan.callId,status,text,usage:started?usage:{inputTokens:0,outputTokens:0},code,validListens:plan.validListens??null});
-   if(status==='completed'&&finished.result?.success===false){status='failed';code=finished.result.code??'invalid_recommendations';}
+   let finished=null;
+   try{
+    finished=await bridge.request(
+     {type:'persona-finish',callId:plan.callId,status,text,usage:started?usage:{inputTokens:0,outputTokens:0},code,validListens:plan.validListens??null},
+     disposed?{timeoutMs:300}:undefined,
+    );
+   }catch(error){
+    if(!disposed)throw error;
+   }
+   if(status==='completed'&&finished?.result?.success===false){status='failed';code=finished.result.code??'invalid_recommendations';}
   }
   if(status!=='completed'){
    const detail=code==='model_output_limit'?'模型已用完单次输出额度，未完成回答；可在推荐设置提高输出上限，或选择能关闭推理的模型。':code==='model_no_final_text'?'模型只返回推理内容，没有最终答案；请检查模型路由或更换模型。':null;

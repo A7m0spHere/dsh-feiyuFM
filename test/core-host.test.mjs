@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createCoreHost, createProviderFacade, mapSessionEvent, ProviderRegistry, CORE_HOST_PROTOCOL } from '../src/core-host.mjs';
+import { PassThrough } from 'node:stream';
+import { createCoreHost, createProviderFacade, mapSessionEvent, ProviderRegistry, runCoreHost, CORE_HOST_PROTOCOL } from '../src/core-host.mjs';
 import { MusicStore } from '../src/storage.mjs';
 import { FakeProvider } from '../src/fakes.mjs';
 
@@ -719,4 +720,66 @@ test('library pages and literal searches cover every imported track and clamp af
     const cleared = (await request({ type: 'library', offset: 396 })).library;
     assert.equal(cleared.total, 0); assert.equal(cleared.offset, 0); assert.equal(cleared.firstTrack, null);
   } finally { await host.close(); }
+});
+
+test('shutdown aborts in-flight platform import/search/playlists and exits within bounded drain timeout', async () => {
+  const store = new MusicStore();
+  const seenSignals = [];
+  let importStarted;
+  const reachedImport = new Promise((resolve) => { importStarted = resolve; });
+  const adapter = {
+    getAccount: () => ({ status: 'authorized', accountId: '1' }),
+    getCapabilities: () => ({}),
+    getSeedTracks: ({ signal }) => {
+      seenSignals.push({ op: 'import', signal });
+      importStarted();
+      return new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { code: 'cancelled' })), { once: true });
+      });
+    },
+    search: (_query, { signal }) => {
+      seenSignals.push({ op: 'search', signal });
+      // Deliberately ignore abort to verify drainTimeoutMs bounds runCoreHost exit.
+      return new Promise(() => {});
+    },
+    getUserPlaylists: ({ signal }) => {
+      seenSignals.push({ op: 'playlists', signal });
+      return new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { code: 'cancelled' })), { once: true });
+      });
+    },
+  };
+  const registry = new ProviderRegistry({ providers: { netease: adapter } });
+  const facade = createProviderFacade({ registry, store });
+  const input = new PassThrough();
+  const out = collector();
+  const runningHost = runCoreHost({
+    input,
+    output: out.stream,
+    store,
+    providerRegistry: registry,
+    platformsFacade: facade,
+    playbackMode: 'fake',
+    drainTimeoutMs: 150,
+  });
+  try {
+    await new Promise((resolve) => {
+      const check = () => out.messages.some((m) => m.type === 'ready') ? resolve() : setTimeout(check, 10);
+      check();
+    });
+    input.write(`${JSON.stringify({ id: 'imp', type: 'import-platform', provider: 'netease' })}\n`);
+    await reachedImport;
+    input.write(`${JSON.stringify({ id: 'srch', type: 'search', provider: 'netease', query: 'slow' })}\n`);
+    input.write(`${JSON.stringify({ id: 'pls', type: 'playlists', provider: 'netease' })}\n`);
+    await delay(20);
+    const began = performance.now();
+    input.write(`${JSON.stringify({ id: 'bye', type: 'shutdown' })}\n`);
+    await runningHost;
+    const elapsed = performance.now() - began;
+    assert.ok(elapsed < 1200, `shutdown should finish quickly even with hung requests, took ${Math.round(elapsed)}ms`);
+    assert.ok(seenSignals.some((entry) => entry.op === 'import' && entry.signal?.aborted === true));
+  } finally {
+    input.end();
+    store.close();
+  }
 });

@@ -286,6 +286,7 @@ private final class AudioHost {
         source?.cancel()
         input.removeAll(keepingCapacity: true)
         marker("FISHFM_PLAYBACK_CLIENT_DISCONNECTED")
+        checkOwner()
     }
 
     private func handle(_ command: [String: Any]) {

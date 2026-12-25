@@ -131,6 +131,7 @@ export function createRuntimeEvidence({ directory = null, component = 'core', mo
   flush();
   return { event, report, flush, writeHealth:()=>({ ...writeHealth }), setHostCollector(collector){hostCollector=collector;}, close() {
     clearInterval(timer);
+    if (closed) return;
     const before = writeHealth.failures + writeHealth.skipped;
     // The final report must carry the closed flag in the same atomic write.
     // A failed/refused write cannot publish it and is not a clean close.

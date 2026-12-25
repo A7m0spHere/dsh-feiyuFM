@@ -349,3 +349,83 @@ test('stopping the bridge stops the core process, which is what unload does', as
   try { process.kill(pid, 0); } catch { alive = false; }
   assert.equal(alive, false, 'unloading the plugin must not leave the core running');
 });
+
+test('bridge.dispose is idempotent, waits for forced exit, and prevents late start resurrection', async () => {
+  let spawns = 0;
+  let shutdownMessages = 0;
+  let killExited = false;
+  const bridge = new CoreBridge({
+    spawnCore: () => {
+      spawns += 1;
+      const child = new EventEmitter();
+      const stdin = new PassThrough();
+      stdin.on('data', (chunk) => {
+        if (String(chunk).includes('"shutdown"')) shutdownMessages += 1;
+      });
+      Object.assign(child, {
+        exitCode: null,
+        signalCode: null,
+        stdin,
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+        kill() {
+          setTimeout(() => {
+            killExited = true;
+            this.signalCode = 'SIGTERM';
+            this.emit('exit', null);
+          }, 40);
+        },
+      });
+      queueMicrotask(() => child.stdout.write(`${JSON.stringify({ type: 'ready', snapshot: { revision: 1 } })}\n`));
+      return child;
+    },
+  });
+  await bridge.start();
+  const [first, second] = [
+    bridge.dispose({ shutdownTimeoutMs: 40, gracefulTimeoutMs: 40, killTimeoutMs: 500 }),
+    bridge.dispose({ shutdownTimeoutMs: 40, gracefulTimeoutMs: 40, killTimeoutMs: 500 }),
+  ];
+  assert.equal(first, second, 'concurrent dispose calls must share one stop promise');
+  await first;
+  assert.equal(shutdownMessages, 1, 'concurrent dispose must send shutdown at most once');
+  assert.equal(killExited, true, 'dispose must wait for child exit after killing a wedged core');
+  await assert.rejects(() => bridge.start(), { code: 'core_disposed' });
+  assert.equal(spawns, 1, 'late start after dispose must never resurrect the core process');
+});
+
+test('fishfm-core exits automatically when its --owner-pid process disappears', async () => {
+  const owner = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+    stdio: 'ignore',
+    windowsHide: true,
+  });
+  const core = spawn(
+    process.execPath,
+    [join(root, 'bin', 'fishfm-core.mjs'), '--db', ':memory:', '--playback', 'fake', '--provider', 'fake', '--owner-pid', String(owner.pid)],
+    { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true },
+  );
+  try {
+    await new Promise((resolveReady, rejectReady) => {
+      let buf = '';
+      const timer = setTimeout(() => rejectReady(new Error('core did not report ready')), 5000);
+      core.stdout.setEncoding('utf8');
+      core.stdout.on('data', (chunk) => {
+        buf += chunk;
+        if (buf.includes('"type":"ready"')) {
+          clearTimeout(timer);
+          resolveReady();
+        }
+      });
+      core.once('exit', (code) => { clearTimeout(timer); rejectReady(new Error(`core exited early (${code})`)); });
+    });
+    const exited = new Promise((resolveExit) => core.once('exit', (code) => resolveExit(code)));
+    owner.kill();
+    const exitCode = await Promise.race([
+      exited,
+      delay(6000).then(() => 'timeout'),
+    ]);
+    assert.equal(exitCode, 0, 'core must exit cleanly once its owner process is gone');
+  } finally {
+    try { owner.kill(); } catch { /* gone */ }
+    try { core.kill(); } catch { /* gone */ }
+  }
+});

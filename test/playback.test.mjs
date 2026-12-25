@@ -687,3 +687,36 @@ test('Core records a muted listen as agent activity without claiming audible pla
     store.close();
   }
 });
+
+test('disposing supervisor during startup handshake stops immediately and never spawns fallback candidates', async () => {
+  const slowScript = `
+    setInterval(() => {}, 1000);
+  `;
+  const backend = {
+    name: 'slow-startup-double',
+    script: '-e',
+    candidates: [
+      { command: process.execPath, args: [], label: 'first-candidate', source: 'test' },
+      { command: process.execPath, args: [], label: 'second-candidate', source: 'test' },
+    ],
+    extraArgs: () => [slowScript],
+  };
+  const supervisor = new PlaybackSupervisor({
+    backend,
+    startupTimeoutMs: 10000,
+    connectTimeoutMs: 200,
+    reconnectDelayMs: 50,
+  });
+  const ensuring = supervisor.ensureHost();
+  ensuring.catch(() => {});
+  await waitFor(() => supervisor.spawnCount === 1 && supervisor.child?.pid, { what: 'first candidate spawned' });
+  const firstPid = supervisor.child.pid;
+  const started = performance.now();
+  await supervisor.dispose({ shutdownTimeoutMs: 100, gracefulTimeoutMs: 100, killTimeoutMs: 500 });
+  await assert.rejects(() => ensuring, { code: 'host_unavailable' });
+  assert.ok(performance.now() - started < 1500, 'dispose during startup must not wait out startupTimeoutMs');
+  assert.equal(supervisor.spawnCount, 1, 'dispose must prevent fallback to the second candidate');
+  let alive = true;
+  try { process.kill(firstPid, 0); } catch { alive = false; }
+  assert.equal(alive, false, 'the spawned startup process must be terminated');
+});

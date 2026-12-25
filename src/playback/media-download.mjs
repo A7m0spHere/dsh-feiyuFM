@@ -150,10 +150,19 @@ export class MediaDownloads {
     await Promise.all([...this.entries].map(entry => this._cleanup(entry)));
   }
 
-  async close() {
+  async close({ timeoutMs = 400 } = {}) {
     this.closed = true;
     for (const entry of this.entries) { entry.released = true; entry.controller.abort(); }
-    await Promise.allSettled([...this.entries].map(entry => entry.done));
+    const pending = Promise.allSettled([...this.entries].map(entry => entry.done));
+    if (timeoutMs > 0) {
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, timeoutMs);
+        timer.unref?.();
+        pending.finally(() => { clearTimeout(timer); resolve(); });
+      });
+    } else {
+      await pending;
+    }
     await this.cleanup();
     if (this.directory) {
       try { await rmdir(await this.directory); }

@@ -18,7 +18,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const HELPER = join(import.meta.dirname, 'dpapi-helper.ps1');
-const TIMEOUT_MS = 60_000;
+const TIMEOUT_MS = 15_000;
 
 /** `pwsh` first; the helper itself also runs under Windows PowerShell 5.1. */
 function shellCandidates() {

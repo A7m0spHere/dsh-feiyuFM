@@ -296,3 +296,51 @@ test('the default SDK and its diagnostics cannot write banners or session values
   assert.equal(child.stdout.includes('MUSIC_U='), false);
   assert.equal(child.stderr.includes('private-session-value'), false);
 });
+
+test('community API requests abort active axios calls on signal or dispose without persisting late cookies', async t => {
+  let receivedRequest;
+  const entered = new Promise((resolve) => { receivedRequest = resolve; });
+  const server = createServer((_request, _response) => {
+    receivedRequest();
+    // Deliberately hold the response open to verify real axios abort.
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  createNetEaseProvider({ transport: { async request() {}, useSecret() {} } });
+  const require = createRequire(import.meta.url);
+  const sdkRequire = createRequire(require.resolve('@neteasecloudmusicapienhanced/api'));
+  const axios = sdkRequire('axios').default;
+  let writes = 0;
+  const store = new MusicStore();
+  t.after(() => store.close());
+  const credentials = {
+    read: () => SECRET,
+    write: () => { writes += 1; },
+    delete: () => true,
+  };
+  store.setCredentialReference({ provider: 'netease', accountId: '7', credentialRef: 'fishfm/netease', state: 'authorized', updatedAt: 1 });
+  const provider = createNetEaseProvider({
+    transport: { async request() {}, useSecret() {}, dispose() {} },
+    credentials,
+    store,
+    network: createNetworkClient(),
+    communityApi: {
+      async user_playlist() {
+        const response = await axios.get(`${origin}/hang`, { proxy: false, timeout: 15_000 });
+        return { status: response.status, body: response.data, cookie: ['MUSIC_U=late-cookie'] };
+      },
+    },
+  });
+  const controller = new AbortController();
+  const started = performance.now();
+  const pending = provider.getUserPlaylists({ signal: controller.signal });
+  await entered;
+  controller.abort();
+  await assert.rejects(() => pending, { code: 'cancelled' });
+  assert.ok(performance.now() - started < 2000, 'aborted community axios request must not wait for 15s timeout');
+  assert.equal(writes, 0);
+});

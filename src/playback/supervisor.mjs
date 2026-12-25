@@ -16,8 +16,9 @@ function waitForExit(child, timeoutMs) {
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       child.removeListener('exit', onExit);
-      resolve(false);
-    }, timeoutMs);
+      resolve(child.exitCode !== null || child.signalCode !== null);
+    }, Math.max(0, timeoutMs));
+    timer.unref?.();
     function onExit() {
       clearTimeout(timer);
       resolve(true);
@@ -61,6 +62,8 @@ export class PlaybackSupervisor {
     this.candidateIndex = 0;
     this.spawnCount = 0;
     this.disposed = false;
+    this._disposePromise = null;
+    this._disposeController = new AbortController();
     this.generation = 0;
     this.diagnostics = [];
     this.markers = [];
@@ -112,15 +115,17 @@ export class PlaybackSupervisor {
           if (error.code === 'protocol_mismatch') throw error;
           lastError = error;
           this._teardownConnection(playbackError('pipe_closed', 'Retrying the audio host connection', { retryable: true }));
-          await delay(this.reconnectDelayMs);
+          await delay(this.reconnectDelayMs, undefined, { signal: this._disposeController.signal }).catch(() => {});
         }
       }
+      if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
       if (this.alive) {
         throw playbackError('host_unavailable',
           `Audio host did not answer on IPC endpoint ${this.pipeName} within ${this.startupTimeoutMs} ms: ${lastError?.message ?? 'no response'}`,
           { retryable: true });
       }
     }
+    if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
     this._teardownConnection(playbackError('pipe_closed', 'Audio host was replaced', { retryable: true }));
     this.child = null;
     this.hello = null;
@@ -129,20 +134,27 @@ export class PlaybackSupervisor {
   }
 
   async _spawnHost() {
+    if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
     const candidates = this.backend.candidates ?? [];
     if (!candidates.length) throw playbackError('host_unavailable', 'No audio host candidate is configured');
     const failures = [];
     for (let attempt = 0; attempt < candidates.length; attempt += 1) {
+      if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
       const candidate = candidates[this.candidateIndex % candidates.length];
       this.candidateIndex += 1;
       try {
         await this._spawnCandidate(candidate);
+        if (this.disposed) {
+          this._killChild();
+          throw playbackError('host_unavailable', 'Playback supervisor was disposed');
+        }
         this.markers.push(`shell:${candidate.label}`);
         return;
       } catch (error) {
         failures.push(`${candidate.label}: ${error.message}`);
         this.diagnostics.push(`${candidate.label} failed: ${error.message}`);
         this._killChild();
+        if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
       }
     }
     throw playbackError('host_unavailable',
@@ -150,6 +162,7 @@ export class PlaybackSupervisor {
   }
 
   async _spawnCandidate(candidate) {
+    if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
     const context = { pipeName: this.pipeName, ownerPid: this.ownerPid, protocol: this.protocol };
     const { command, args, env } = candidateCommandLine(this.backend, candidate, context);
     const child = spawn(command, args, {
@@ -158,6 +171,10 @@ export class PlaybackSupervisor {
       stdio: ['ignore', 'pipe', 'pipe'],
       env,
     });
+    if (this.disposed) {
+      try { child.kill(); } catch { /* Already gone. */ }
+      throw playbackError('host_unavailable', 'Playback supervisor was disposed');
+    }
     this.child = child;
     this.spawnCount += 1;
     this.generation += 1;
@@ -183,18 +200,21 @@ export class PlaybackSupervisor {
     const deadline = Date.now() + this.startupTimeoutMs;
     let lastError = null;
     while (Date.now() < deadline) {
+      if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
       if (spawnFailure) throw playbackError('host_unavailable', `Could not spawn ${candidate.label}: ${spawnFailure.message}`, { retryable: true });
-      if (child.exitCode !== null) {
+      if (child.exitCode !== null || child.signalCode !== null) {
         throw playbackError('host_unavailable', `Audio host exited during startup with code ${String(child.exitCode)}`, { retryable: true });
       }
       try {
         await this._connectAndGreet();
+        if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
         return;
       } catch (error) {
+        if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
         lastError = error;
         if (error.code === 'protocol_mismatch') throw error;
       }
-      await delay(this.reconnectDelayMs);
+      await delay(this.reconnectDelayMs, undefined, { signal: this._disposeController.signal }).catch(() => {});
     }
     throw playbackError('host_unavailable',
       `Audio host did not answer on IPC endpoint ${this.pipeName} within ${this.startupTimeoutMs} ms: ${lastError?.message ?? 'no response'}`,
@@ -331,23 +351,28 @@ export class PlaybackSupervisor {
   }
 
   /** Stops the host. Used by plugin teardown and by tests. */
-  async dispose({ gracefulTimeoutMs = 2000 } = {}) {
-    if (this.disposed) return;
+  dispose({ shutdownTimeoutMs = 500, gracefulTimeoutMs = 600, killTimeoutMs = 400 } = {}) {
+    if (this._disposePromise) return this._disposePromise;
     this.disposed = true;
-    const child = this.child;
-    if (this.transport?.connected) {
-      try {
-        await this.transport.request({ type: 'shutdown' }, { timeoutMs: 1000 });
-      } catch { /* Fall back to killing the process below. */ }
-    }
-    this._teardownConnection(playbackError('pipe_closed', 'Supervisor disposed', { retryable: true }));
-    this.child = null;
-    this.hello = null;
-    if (!child) return;
-    if (!await waitForExit(child, gracefulTimeoutMs)) {
-      this.diagnostics.push('host ignored shutdown; killing it');
-      try { child.kill(); } catch { /* Already gone. */ }
-      await waitForExit(child, 2000);
-    }
+    this._disposeController.abort();
+    const run = (async () => {
+      const child = this.child;
+      if (this.transport?.connected) {
+        try {
+          await this.transport.request({ type: 'shutdown' }, { timeoutMs: shutdownTimeoutMs });
+        } catch { /* Fall back to killing the process below. */ }
+      }
+      this._teardownConnection(playbackError('pipe_closed', 'Supervisor disposed', { retryable: true }));
+      this.child = null;
+      this.hello = null;
+      if (!child) return;
+      if (!await waitForExit(child, gracefulTimeoutMs)) {
+        this.diagnostics.push('host ignored shutdown; killing it');
+        try { child.kill(); } catch { /* Already gone. */ }
+        await waitForExit(child, killTimeoutMs);
+      }
+    })();
+    this._disposePromise = run;
+    return run;
   }
 }
