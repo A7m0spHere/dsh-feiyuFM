@@ -1200,12 +1200,27 @@ export function createCoreHost({
         }
         case 'discovery': {
           requireFacade();
+          let seedTrack = null;
+          if (message.seedTrack !== undefined && message.seedTrack !== null) {
+            try { seedTrack = normalizeTrack(message.seedTrack); }
+            catch {
+              send({ type: 'error', id, error: { code: 'invalid_command', message: '用于发散找歌的曲目信息无效。' } });
+              return;
+            }
+          }
           // 解析器的工作 promise 可能拒绝（如存储层故障），不能变成未处理拒绝。
-          Promise.resolve(platformsFacade.refreshDiscovery({ manual: true })).catch(() => {});
+          const work = Promise.resolve(platformsFacade.refreshDiscovery({ manual: true, ...(seedTrack ? { seedTrack } : {}) }));
           const status = platformsFacade.discoveryStatus();
+          let reason = status?.reason ?? null;
+          if (!status?.refreshing) {
+            try { reason = (await work)?.reason ?? reason; } catch { /* handled inside refresh */ }
+          } else {
+            work.catch(() => {});
+          }
+          const latest = platformsFacade.discoveryStatus();
           send({
             type: 'result', id, ok: true,
-            discovery: status,
+            discovery: { ...latest, ...(reason ? { reason } : {}) },
           });
           return;
         }

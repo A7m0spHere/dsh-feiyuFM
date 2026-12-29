@@ -333,12 +333,20 @@ window.__ModuleLoader__.load({
       .fm-library-search { width:min(220px,100%); min-height:32px; padding:6px 10px;
         border:1px solid var(--fm-line); border-radius:7px; background:var(--fm-surface); color:var(--fm-ink); font-size:12px; }
       .fm-library-list { border:1px solid var(--fm-line); border-radius:9px; overflow:hidden; background:var(--fm-surface); }
-      .fm-song { display:flex; align-items:center; gap:9px; width:100%; padding:8px 10px;
-        border:0; border-bottom:1px solid var(--fm-line); text-align:left; background:transparent; color:var(--fm-ink);
+      .fm-song-row { display:flex; align-items:stretch; border-bottom:1px solid var(--fm-line); }
+      .fm-song-row:last-child { border-bottom:0; }
+      .fm-song-row[data-current=true] { background:var(--fm-accent-soft); }
+      .fm-song { display:flex; align-items:center; gap:9px; flex:1; min-width:0; padding:8px 10px;
+        border:0; text-align:left; background:transparent; color:var(--fm-ink);
         transition:background var(--fm-fast) var(--fm-ease); }
-      .fm-song:last-child { border-bottom:0; }
       .fm-song:hover:not(:disabled) { background:var(--fm-hover); }
-      .fm-song[data-current=true] { background:var(--fm-accent-soft); }
+      .fm-song[data-current=true] { background:transparent; }
+      .fm-song-seed { flex:none; display:inline-flex; align-items:center; gap:3px; padding:0 9px;
+        border:0; border-left:1px solid color-mix(in srgb,var(--fm-line) 70%,transparent);
+        background:transparent; color:var(--fm-muted); font-size:11px; white-space:nowrap;
+        transition:background var(--fm-fast) var(--fm-ease),color var(--fm-fast) var(--fm-ease); }
+      .fm-song-seed svg { width:12px; height:12px; color:var(--fm-accent); }
+      .fm-song-seed:hover:not(:disabled) { background:var(--fm-hover); color:var(--fm-accent-ink); }
       .fm-song-index { width:24px; flex:none; text-align:center; color:var(--fm-faint); font-size:10px; }
       .fm-song-copy { display:block; min-width:0; flex:1; }
       .fm-song-title,.fm-song-artist { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -421,6 +429,8 @@ window.__ModuleLoader__.load({
       .fm-float-actions .fm-float-icon:nth-child(2) { color:var(--fm-on-accent); background:var(--fm-accent); }
       .fm-float-actions .fm-float-icon:nth-child(2):hover { background:var(--fm-accent-hover); }
       .fm-record-detail { padding:10px 16px; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+      .fm-seed-button svg { width:13px; height:13px; color:var(--fm-accent); }
+      .fm-seed-note { color:var(--fm-accent-ink); }
       .fm-record-lyric { margin:0 0 6px; min-height:20px; line-height:20px; font-size:12px; color:var(--fm-ink); }
       .fm-record-lyric-viewport { position:relative; overflow:hidden; margin-inline:-10px; padding-inline:10px;
         white-space:nowrap; }
@@ -737,6 +747,7 @@ window.__ModuleLoader__.load({
       }
       @container fishfm (max-width:560px) {
         .fishfm .fm-now-layout .fm-companion-hero { grid-template-columns:100px minmax(0,1fr);gap:16px;padding:12px 0; }
+        .fishfm .fm-now-layout .fm-companion-hero .fm-art { padding-top:4px; }
         .fishfm .fm-now-layout .fm-companion-hero .fm-art img { width:100px;height:122px; }
         .fishfm .fm-now-layout .fm-companion-hero .fm-track { font-size:24px; }
         .fishfm .fm-now-layout .fm-companion-hero .fm-feedback-actions { margin-top:14px; }
@@ -804,13 +815,43 @@ window.__ModuleLoader__.load({
       @media(prefers-reduced-motion:reduce) {
         .fm-tab-ink,.fm-setting-tile { transform:none!important; }
       }
-      .fm-now-layout { margin:8px 0 22px; }
+      .fm-now-layout { margin:8px 0 22px; overflow:visible; }
+      .fishfm .fm-now-layout .fm-companion-hero { align-items:start; overflow:visible; }
+      .fishfm .fm-now-layout .fm-companion-hero .fm-art { padding-top:12px; }
       .fm-companion-hero .fm-feedback-button { border-radius:999px; padding:6px 14px;
         box-shadow:0 1px 2px hsl(222 44% 22% / .04); }
-      .fishfm .fm-now-layout .fm-companion-hero .fm-reply { margin-top:18px; padding:10px 14px;
-        border-left:2.5px solid color-mix(in srgb,var(--fm-accent) 45%,var(--fm-line));
-        background:color-mix(in srgb,var(--fm-surface) 75%,transparent);
-        border-radius:0 var(--fm-r-md) var(--fm-r-md) 0; }
+      .fishfm .fm-now-layout .fm-companion-hero .fm-reply { position:relative; z-index:4; margin-top:16px; padding:10px 14px 9px 15px;
+        border-left:0; border-radius:12px;
+        background:linear-gradient(135deg,color-mix(in srgb,var(--fm-accent) 5.5%,var(--fm-surface)),color-mix(in srgb,var(--fm-surface) 74%,transparent));
+        box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fm-line) 68%,transparent); }
+      .fishfm .fm-now-layout .fm-companion-hero .fm-reply:has(.fm-reply-evidence[data-open=true]) { z-index:16; }
+      .fishfm .fm-now-layout .fm-companion-hero .fm-reply:before { content:''; position:absolute; left:0; top:10px; bottom:10px;
+        width:2.5px; border-radius:2px;
+        background:linear-gradient(180deg,var(--fm-accent),color-mix(in srgb,var(--fm-accent) 22%,transparent)); }
+      .fm-reply-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+      .fm-companion-hero .fm-reply .fm-label { display:inline-flex; align-items:center; gap:5px; margin:0;
+        font-size:11.5px; font-weight:600; letter-spacing:.02em; color:var(--fm-accent-ink); }
+      .fm-companion-hero .fm-reply .fm-label svg { width:12px; height:12px; color:var(--fm-accent); }
+      .fm-reply-tag { display:inline-flex; align-items:center; padding:1px 7px; border-radius:999px;
+        font-size:10.5px; font-weight:500; color:var(--fm-muted);
+        background:color-mix(in srgb,var(--fm-accent) 7%,var(--fm-sunken)); }
+      .fishfm .fm-companion-hero .fm-reply-text { display:block; margin:0; font-size:13.5px; line-height:1.65; color:var(--fm-ink); }
+      .fm-companion-hero .fm-reply .fm-reply-evidence { margin-top:6px; font-size:11.5px; color:var(--fm-muted); }
+      .fm-reply-evidence-trigger { display:inline-flex; align-items:center; gap:4px; padding:1px 0; border:0; background:none;
+        color:var(--fm-faint); font-size:11px; text-decoration:none; transition:color var(--fm-fast) var(--fm-ease); }
+      .fm-reply-evidence-trigger:after { content:'▾'; font-size:10px; transition:transform var(--fm-fast) var(--fm-ease); }
+      .fm-reply-evidence[data-open=true] .fm-reply-evidence-trigger { color:var(--fm-accent-ink); }
+      .fm-reply-evidence[data-open=true] .fm-reply-evidence-trigger:after { transform:rotate(180deg); }
+      .fm-reply-evidence-trigger:hover { color:var(--fm-accent-ink); }
+      .fm-reply-popover { position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:18;
+        padding:10px 12px; border-radius:10px; background:var(--fm-raised);
+        border:1px solid var(--fm-line); box-shadow:var(--fm-popup-shadow);
+        animation:fm-pop-in var(--fm-fast) var(--fm-ease); }
+      .fm-reply-meta { display:flex; flex-wrap:wrap; gap:5px; }
+      .fm-reply-chip { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px;
+        font-size:10.5px; color:var(--fm-muted); background:var(--fm-sunken);
+        border:1px solid color-mix(in srgb,var(--fm-line) 75%,transparent); }
+      .fm-reply-footnote { margin:7px 0 0!important; font-size:10.5px; line-height:1.45; color:var(--fm-faint); }
       .fm-lyrics { padding-left:26px; }
       .fm-lyric-option { padding:3px 10px; border-radius:999px; border:1px solid var(--fm-line);
         background:var(--fm-surface); font-size:11px; transition:all var(--fm-fast) var(--fm-ease); }
@@ -1204,6 +1245,40 @@ window.__ModuleLoader__.load({
       return { overflow, streamMs, pushDelayMs, pushMs: Math.max(240, streamMs - pushDelayMs) };
     }
 
+    const SOURCE_WHISPERS = {
+      llm_recommendation: '大肥鱼精选歌单',
+      netease_similar: '与你常听的歌相似',
+      netease_daily: '网易云每日推荐',
+      netease_personal_fm: '网易云私人 FM',
+      qq_similar: '与你常听的歌相似',
+      qq_daily: 'QQ 每日推荐',
+      qq_personal_fm: 'QQ 私人 FM',
+      platform_recommendation: '平台相似推荐',
+    };
+
+    function companionNote(snapshot, insights, expressionStyle = 'current') {
+      const current = snapshot?.current;
+      if (!current?.track) return null;
+      const replyCurrent = !insights?.reply?.decisionId || insights.reply.decisionId === current.decisionId;
+      if (replyCurrent && expressionStyle !== 'current') {
+        const styled = insights?.reply?.variants?.[expressionStyle] || insights?.explanation?.variants?.[expressionStyle] || '';
+        const firstLine = String(styled).split(/\r?\n/)[0].trim();
+        if (firstLine) return { text: firstLine, kind: 'reason', label: '选歌理由' };
+      }
+      const llmReason = typeof current.origin?.llmReason === 'string' ? current.origin.llmReason.trim() : '';
+      if (llmReason && !snapshot?.paused && !snapshot?.lastError) return { text: llmReason, kind: 'reason', label: '选歌理由' };
+      if (replyCurrent) {
+        const raw = insights?.reply?.variants?.[expressionStyle] || insights?.reply?.text
+          || insights?.explanation?.variants?.[expressionStyle] || insights?.explanation?.text || '';
+        const firstLine = String(raw).split(/\r?\n/)[0].trim();
+        if (firstLine) return { text: firstLine, kind: 'reason', label: '选歌理由' };
+      }
+      if (llmReason) return { text: llmReason, kind: 'reason', label: '选歌理由' };
+      const sourceText = SOURCE_WHISPERS[current.origin?.source]
+        ?? (current.selectedBy === 'user' ? '你点播的歌' : '从常听曲库挑选');
+      return { text: sourceText, kind: 'source', label: '推荐来源' };
+    }
+
     // src/ui/client/guide.mjs
     const GUIDE_KEY = 'fishfm.guide.v1';
     function storedGuideStatus(value) {
@@ -1368,7 +1443,7 @@ window.__ModuleLoader__.load({
         motion: ['full', 'reduced', 'off'].includes(readPreference(MOTION_KEY, 'full')) ? readPreference(MOTION_KEY, 'full') : 'full',
         settingsLayout: normalizeSettingsLayout(readPreference(SETTINGS_LAYOUT_KEY, null)),
       };
-      let epoch = 0, playbackEpoch = 0, libraryEpoch = 0, platformEpoch = 0, timer, playbackTimer, read, transportWrite, settingsWrite, libraryRead,summaryWrite,expressionWrite, disposed = false;
+      let epoch = 0, playbackEpoch = 0, libraryEpoch = 0, platformEpoch = 0, timer, playbackTimer, seedNoticeTimer, read, transportWrite, settingsWrite, libraryRead,summaryWrite,expressionWrite, disposed = false;
       let networkProxyEpoch = 0, networkProxyRead = null, networkProxyWrite = null;
       let volumeWrite = null, volumeQueued = null, volumeRemembered = 0.35;
       const writes = new Set();
@@ -2102,19 +2177,34 @@ window.__ModuleLoader__.load({
                 imported: own.imported ?? null, importAttempts: own.importAttempts ?? [], notice: own.notice ?? state.notice } : {}) });
           };
           ++platformEpoch;
+          const seedTrack = action === 'discovery' ? options.seedTrack ?? null : null;
+          const seedLabel = seedTrack?.title || seedTrack?.providerTrackId || '';
+          const scheduleSeedNoticeClear = expected => {
+            clearTimeout(seedNoticeTimer);
+            seedNoticeTimer = setTimeout(() => {
+              seedNoticeTimer = null;
+              if (!disposed && state.seedDiscoveryNotice === expected) emit({ seedDiscoveryNotice: '' });
+            }, 3000);
+            seedNoticeTimer.unref?.();
+          };
+          if (seedTrack) { clearTimeout(seedNoticeTimer); seedNoticeTimer = null; }
           update({ busy: true, error: '', notice: action === 'begin' ? `正在向${title}申请二维码…`
-            : action === 'recoverLegacy' ? '正在恢复旧版资料…' : '正在读取平台资料…' });
-          emit({ platformBusy: true, error: '' });
+            : action === 'recoverLegacy' ? '正在恢复旧版资料…'
+              : seedTrack ? `正在按《${seedLabel}》找相似歌…` : '正在读取平台资料…' });
+          emit({ platformBusy: true, error: '', ...(seedTrack ? { seedDiscoveryBusy: true, seedDiscoveryNotice: `正在按《${seedLabel}》找相似歌…` } : {}) });
           const timeout = setTimeout(() => request.abort(), action === 'import' ? 120000 : 45000);
           try {
             const result = await connection.rpc.call('/api', endpoint, { provider, library: libraryOptions,
               ...(accountRevision !== undefined ? { accountRevision } : {}),
               ...(['poll', 'logout'].includes(action) && attemptId ? { attemptId } : {}),
               ...(action === 'restore' ? { restore: true } : {}),
+              ...(seedTrack ? { seedTrack } : {}),
               ...(action === 'import' ? { source: options.source ?? null, playlistId: options.playlistId ?? null } : {}) }, request.signal);
             if (disposed || platformWrites.get(provider) !== request) return;
             if (!result.ok) throw result.error;
+            if (action === 'logout') { clearTimeout(seedNoticeTimer); seedNoticeTimer = null; }
             if (result.value?.snapshot?.musicAccount?.revision < state.snapshot?.musicAccount?.revision) return;
+            if (seedTrack && accountRevision !== undefined && result.value?.snapshot?.musicAccount?.revision !== accountRevision) return;
             ++platformEpoch;
             if (action === 'recoverLegacy' && result.value?.snapshot?.musicAccount?.revision !== accountRevision) return;
             const value = updatesLibrary ? libraryWriteReply(result.value, libraryVersion) : result.value;
@@ -2127,12 +2217,24 @@ window.__ModuleLoader__.load({
             const platforms = value.snapshot?.musicAccount && value.platforms ? { ...value.platforms } : { ...state.platforms };
             if (value.platformError) delete platforms[provider];
             else if (value.platforms?.[provider]) platforms[provider] = value.platforms[provider];
+            const discoveryReason = value.discovery?.reason;
+            const seedFeedback = seedTrack ? (
+              discoveryReason === 'refresh-budget' ? '刚找过一批歌，1 分钟后再按单曲发散。'
+                : discoveryReason === 'discovery-disabled' ? '已关闭新歌探索，开启后可按单曲发散。'
+                  : discoveryReason === 'login-required' ? `请先连接${title}账号再找相似歌。`
+                    : discoveryReason === 'seed-provider-mismatch' ? '仅支持按当前登录平台的歌曲发散。'
+                      : `已按《${seedLabel}》发散找歌，新候选会补充进待播池。`
+            ) : '';
             emit({ ...projected, platforms,
-              ...(updatesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}), connected: true });
+              ...(updatesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}),
+              ...(action === 'logout' ? { seedDiscoveryNotice: '', seedDiscoveryBusy: false } : {}),
+              ...(seedTrack ? { seedDiscoveryNotice: seedFeedback } : {}), connected: true });
+            if (seedTrack && seedFeedback) scheduleSeedNoticeClear(seedFeedback);
             const notice = action === 'logout' ? `已退出${provider === 'netease' ? '网易云' : title}账号，本机凭据已删除。`
               : action === 'import' ? `已读取 ${value.imported?.imported ?? 0} 首，当前曲库共 ${value.imported?.total ?? 0} 首。`
                 : action === 'recoverLegacy' ? (value.legacyRestored ? '已将旧版资料恢复到当前账号。' : '没有待恢复的旧版资料。')
                   : action === 'playlists' ? `已读取 ${value.playlists?.length ?? 0} 个歌单。`
+                  : seedTrack ? seedFeedback
                   : login?.status === 'authorized' ? '登录成功，可以导入音乐。'
                     : login?.status === 'scanned' ? '已扫码，请在手机上确认。'
                       : login?.status === 'expired' ? '二维码已过期，请重新获取。'
@@ -2172,7 +2274,10 @@ window.__ModuleLoader__.load({
               discovery: '刷新推荐失败，请稍后重试。', logout: error.code === 'credential_cleanup_failed'
                 ? '账号已退出，本机凭据清理失败，请重试清理。' : '退出登录未确认，请刷新核对账号状态。',
               begin: '获取二维码失败，请重试。', poll: '登录步骤未完成，可重新扫码或刷新重试。' };
-            emit({ ...latest, platforms, connected: recovered || !unreachable(recoveryError ?? error), error: failure(error), errorCode: error.code ?? null });
+            const failedSeedNotice = '按单曲发散找歌失败，请稍后重试。';
+            emit({ ...latest, platforms, connected: recovered || !unreachable(recoveryError ?? error), error: failure(error), errorCode: error.code ?? null,
+              ...(seedTrack ? { seedDiscoveryNotice: failedSeedNotice } : {}) });
+            if (seedTrack) scheduleSeedNoticeClear(failedSeedNotice);
             update({ login: failedLogin, ...(action === 'logout' && error.code === 'credential_cleanup_failed' ? { imported: null } : {}),
               error: failure(error), notice: notices[action], importAttempts: error.details?.attempts ?? previous.importAttempts ?? [] });
           } finally {
@@ -2181,7 +2286,7 @@ window.__ModuleLoader__.load({
             if (platformWrites.get(provider) === request) {
               platformWrites.delete(provider);
               update({ busy: false });
-              emit({ platformBusy: platformWrites.size > 0 });
+              emit({ platformBusy: platformWrites.size > 0, ...(seedTrack ? { seedDiscoveryBusy: false } : {}) });
             }
           }
         },
@@ -2229,7 +2334,7 @@ window.__ModuleLoader__.load({
           }
           finally{clearTimeout(timeout);summaryWrite=null;emit({summaryBusy:false});}
         },
-        dispose() { disposed = true; ++epoch; ++libraryEpoch; ++feedbackEpoch; ++profileEpoch; ++networkProxyEpoch; networkProxyRead?.abort(); networkProxyWrite?.abort(); profileRead?.abort(); profileRead = null; clearTimeout(profileTimer); profileTimer = null; profileRefreshQueued = false; profileDirty = false; feedbackRead?.abort(); feedbackWrite?.abort(); clearInterval(timer); clearTimeout(playbackTimer); read?.abort(); writes.forEach(request => request.abort()); libraryRead?.abort();summaryWrite?.abort();expressionWrite?.abort(); listeners.clear();
+        dispose() { disposed = true; ++epoch; ++libraryEpoch; ++feedbackEpoch; ++profileEpoch; ++networkProxyEpoch; networkProxyRead?.abort(); networkProxyWrite?.abort(); profileRead?.abort(); profileRead = null; clearTimeout(profileTimer); profileTimer = null; clearTimeout(seedNoticeTimer); seedNoticeTimer = null; profileRefreshQueued = false; profileDirty = false; feedbackRead?.abort(); feedbackWrite?.abort(); clearInterval(timer); clearTimeout(playbackTimer); read?.abort(); writes.forEach(request => request.abort()); libraryRead?.abort();summaryWrite?.abort();expressionWrite?.abort(); listeners.clear();
           for (const cancel of lyricReaders) cancel();
           lyricReaders.clear();
           visibilityListeners.clear();
@@ -2256,6 +2361,8 @@ window.__ModuleLoader__.load({
       if (type === 'sound' || type === 'muted') return h('svg', common, h('path', { d: 'M11 5 5 9H2v6h3l6 4V5Z' }),
         h('path', { d: type === 'muted' ? 'm16 9 5 6m0-6-5 6' : 'M15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14' }));
       if (type === 'grip') return h('svg', common, h('circle', { cx: 8, cy: 6, r: 1, fill: 'currentColor' }), h('circle', { cx: 16, cy: 6, r: 1, fill: 'currentColor' }), h('circle', { cx: 8, cy: 12, r: 1, fill: 'currentColor' }), h('circle', { cx: 16, cy: 12, r: 1, fill: 'currentColor' }), h('circle', { cx: 8, cy: 18, r: 1, fill: 'currentColor' }), h('circle', { cx: 16, cy: 18, r: 1, fill: 'currentColor' }));
+      if (type === 'sparkle') return h('svg', common, h('path', { d: 'M12 3.5 14 9.5 20 11.5 14 13.5 12 19.5 10 13.5 4 11.5 10 9.5 12 3.5Z', fill: 'currentColor', stroke: 'none' }),
+        h('circle', { cx: 18.5, cy: 5.5, r: 1.3, fill: 'currentColor', stroke: 'none' }));
       return h('svg', common, h('path', { d: 'M5 12h14M12 5l7 7-7 7' }));
     }
 
@@ -2845,16 +2952,26 @@ window.__ModuleLoader__.load({
             onChange: event => { if (paged) void controller.queryLibrary(event.target.value); else { setQuery(event.target.value); setPage(0); } } })),
         state.libraryError && h('div', { className: 'fm-notice', role: 'alert' }, state.libraryError,
           h('button', { type: 'button', className: 'fm-button', disabled: state.libraryBusy, onClick: () => controller.queryLibrary(query) }, '重新查询')),
+        state.seedDiscoveryNotice && h('p', { className: 'fm-feedback-note fm-seed-note', role: 'status' }, state.seedDiscoveryNotice),
         h('div', { className: 'fm-library-list' }, visible.length ? visible.map((track, index) => {
           const isCurrent = current?.track.provider === track.provider && current?.track.providerTrackId === track.providerTrackId;
-          return h('button', { type: 'button', className: 'fm-song', key: `${track.provider}:${track.providerTrackId}`,
-            'data-current': isCurrent, 'aria-label': `播放 ${track.title || track.providerTrackId} · ${track.artist || '未知艺人'}`,
-            'aria-current': isCurrent ? 'true' : undefined, disabled: blocked,
-            onClick: () => controller.command('requestTrack', track) },
-            h('span', { className: 'fm-song-index', 'aria-hidden': true }, isCurrent ? h(Svg, { type: state.snapshot?.paused ? 'pause' : 'headphones' }) : String(currentPage * 12 + index + 1).padStart(2, '0')),
-            h('span', { className: 'fm-song-copy' }, h('span', { className: 'fm-song-title' }, track.title || track.providerTrackId),
-              h('span', { className: 'fm-song-artist' }, `${track.artist || '未知艺人'} · ${track.provider === 'netease' ? '网易云音乐' : 'QQ 音乐'}`)),
-            h('span', { className: 'fm-song-duration' }, track.durationMs ? minutes(track.durationMs) : '--:--'), h(Svg, { type: 'play' }));
+          const activeProvider = state.snapshot?.musicAccount?.provider ?? state.snapshot?.playbackSource?.provider ?? null;
+          const canSeed = Boolean(state.connected && !state.platformBusy && state.snapshot?.settings?.discovery !== false
+            && (!activeProvider || track.provider === activeProvider));
+          return h('div', { className: 'fm-song-row', key: `${track.provider}:${track.providerTrackId}`, 'data-current': isCurrent },
+            h('button', { type: 'button', className: 'fm-song',
+              'data-current': isCurrent, 'aria-label': `播放 ${track.title || track.providerTrackId} · ${track.artist || '未知艺人'}`,
+              'aria-current': isCurrent ? 'true' : undefined, disabled: blocked,
+              onClick: () => controller.command('requestTrack', track) },
+              h('span', { className: 'fm-song-index', 'aria-hidden': true }, isCurrent ? h(Svg, { type: state.snapshot?.paused ? 'pause' : 'headphones' }) : String(currentPage * 12 + index + 1).padStart(2, '0')),
+              h('span', { className: 'fm-song-copy' }, h('span', { className: 'fm-song-title' }, track.title || track.providerTrackId),
+                h('span', { className: 'fm-song-artist' }, `${track.artist || '未知艺人'} · ${track.provider === 'netease' ? '网易云音乐' : 'QQ 音乐'}`)),
+              h('span', { className: 'fm-song-duration' }, track.durationMs ? minutes(track.durationMs) : '--:--'), h(Svg, { type: 'play' })),
+            h('button', { type: 'button', className: 'fm-song-seed', disabled: !canSeed,
+              'aria-label': `按 ${track.title || track.providerTrackId} 找相似歌`,
+              title: `以《${track.title || track.providerTrackId}》为种子找相似歌`,
+              onClick: () => controller.platformAction('discovery', track.provider, { seedTrack: track }) },
+              h(Svg, { type: 'sparkle' }), h('span', null, '相似')));
         }) : h('div', { className: 'fm-library-empty', role: 'status' }, state.libraryError ? '曲库查询未完成，请重试。' : waiting ? '正在查询曲库…'
           : library.total ? '没有匹配的歌曲，试试其他关键词。' : '还没有导入音乐。连接音乐平台后，点击“导入我的音乐”。')),
         h('div', { className: 'fm-library-foot' }, h('span', { role: 'status', 'aria-live': 'polite' }, state.libraryError ? '未能取得查询结果' : waiting ? '正在查询曲库…'
@@ -3239,6 +3356,32 @@ window.__ModuleLoader__.load({
       && before.accountRevision === after.accountRevision && before.connected === after.connected
       && before.platformStates === after.platformStates && before.pendingProvider === after.pendingProvider
       && before.networkProxyBusy === after.networkProxyBusy) ?? PanelPageBody;
+
+    function ReplyEvidence({ sourceText, detail, score, isAgent, resetKey }) {
+      const [open, setOpen] = React.useState(false);
+      const root = React.useRef(null);
+      React.useEffect(() => { setOpen(false); }, [resetKey]);
+      React.useEffect(() => {
+        if (!open) return undefined;
+        const onPointerDown = event => { if (!root.current?.contains(event.target)) setOpen(false); };
+        const onKeyDown = event => { if (event.key === 'Escape') setOpen(false); };
+        document.addEventListener('pointerdown', onPointerDown, true);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true);
+          document.removeEventListener('keydown', onKeyDown);
+        };
+      }, [open]);
+      return h('div', { className: 'fm-reply-evidence', ref: root, 'data-open': open },
+        h('button', { type: 'button', className: 'fm-reply-evidence-trigger', 'aria-expanded': open,
+          onClick: () => setOpen(value => !value) }, '选歌依据'),
+        open && h('div', { className: 'fm-reply-popover', role: 'region', 'aria-label': '选歌依据' },
+          h('div', { className: 'fm-reply-meta' },
+            h('span', { className: 'fm-reply-chip' }, `来源：${sourceText}`),
+            isAgent && detail && h('span', { className: 'fm-reply-chip' }, `得分 ${score?.toFixed(3)}`),
+            isAgent && detail && h('span', { className: 'fm-reply-chip' }, `近期已播 ${detail.repeatPlays ?? 0} 次`)),
+          h('p', { className: 'fm-reply-footnote' }, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')));
+    }
 
     function Panel({ controller, back }) {
       const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
@@ -3725,18 +3868,32 @@ window.__ModuleLoader__.load({
               type: 'button', key: score, className: 'fm-button fm-feedback-button', 'aria-pressed': insights?.feedback?.current === score,
               disabled: disabled || insights?.feedback?.version !== 1,
               onClick: () => controller.command('setTrackFeedback', { track: current.track, playInstanceId: current.playInstanceId, value: insights.feedback.current === score ? 0 : score }),
-            }, h('span', { 'aria-hidden': true }, mark), label))),
+            }, h('span', { 'aria-hidden': true }, mark), label)),
+            h('button', { type: 'button', className: 'fm-button fm-feedback-button fm-seed-button',
+              disabled: disabled || state.platformBusy || settings.discovery === false || (account?.provider && current.track.provider !== account.provider),
+              'aria-busy': Boolean(state.seedDiscoveryBusy),
+              title: settings.discovery === false ? '开启新歌探索后可按单曲发散' : `以《${current.track.title || current.track.providerTrackId}》为种子，找一批相似推荐`,
+              onClick: () => controller.platformAction('discovery', current.track.provider, { seedTrack: current.track }) },
+              h(Svg, { type: 'sparkle' }), state.seedDiscoveryBusy ? '正在找相似…' : '找相似')),
+          current && state.seedDiscoveryNotice && h('p', { className: 'fm-feedback-note fm-seed-note', role: 'status' }, state.seedDiscoveryNotice),
           current && (insights?.feedback?.version !== 1 || insights.feedback.current === 1 || insights.feedback.current === -1) &&
             h('p', { className: 'fm-feedback-note', role: 'status', 'data-current-feedback': insights?.feedback?.version === 1 }, insights?.feedback?.version !== 1 ? (insights ? '反馈功能需重新加载新版 Core。'
               : state.profileState === 'error' ? '偏好数据暂时不可用，播放不受影响。' : '正在读取偏好…')
               : insights.feedback.current === 1 ? '已喜欢，再次点击可撤销。' : '已少推荐，再次点击可撤销。'),
-          current && replyCurrent && insights?.explanation && h('div', { className: 'fm-reply', key: `reply:${insights.reply?.decisionId || current.playInstanceId}` },
-            h('p', { className: 'fm-label' }, '大肥鱼说'),
-            h('p', { className: 'fm-reply-text' }, insights.reply?.variants?.[state.expression?.style ?? 'current'] || insights.reply?.text || insights.explanation.variants?.[state.expression?.style ?? 'current'] || insights.explanation.text),
-            h('details', null, h('summary', null, '展开选歌依据'),
-              h('p', null, `来源：${({ llm_recommendation: '大肥鱼推荐歌单', netease_similar: '与你常听的歌相似', netease_daily: '网易云每日推荐', netease_personal_fm: '网易云私人 FM', qq_similar: '与你常听的歌相似', qq_daily: 'QQ 每日推荐', qq_personal_fm: 'QQ 私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source] ?? (current.selectedBy === 'user' ? '你点播' : '常听歌曲')}`),
-              current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('p', null, `排序得分 ${snapshot.lastSelection.score?.toFixed(3)}；近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次。`),
-              h('p', null, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')))));
+          current && replyCurrent && insights?.explanation && (() => {
+            const sourceText = ({ llm_recommendation: '大肥鱼推荐歌单', netease_similar: '与你常听的歌相似', netease_daily: '网易云每日推荐', netease_personal_fm: '网易云私人 FM', qq_similar: '与你常听的歌相似', qq_daily: 'QQ 每日推荐', qq_personal_fm: 'QQ 私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source]
+              ?? (current.selectedBy === 'user' ? '你点播' : '常听歌曲');
+            const shortSource = ({ llm_recommendation: '精选歌单', netease_similar: '相似推荐', netease_daily: '每日推荐', netease_personal_fm: '私人 FM', qq_similar: '相似推荐', qq_daily: '每日推荐', qq_personal_fm: '私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source]
+              ?? (current.selectedBy === 'user' ? '手动点播' : '常听曲库');
+            const note = companionNote(snapshot, insights, state.expression?.style ?? 'current');
+            return h('div', { className: 'fm-reply', key: `reply:${insights.reply?.decisionId || current.playInstanceId}` },
+              h('div', { className: 'fm-reply-head' },
+                h('span', { className: 'fm-label' }, h(Svg, { type: 'sparkle' }), '大肥鱼说'),
+                h('span', { className: 'fm-reply-tag' }, shortSource)),
+              h('p', { className: 'fm-reply-text' }, note?.text || insights.reply?.variants?.[state.expression?.style ?? 'current'] || insights.reply?.text || insights.explanation.variants?.[state.expression?.style ?? 'current'] || insights.explanation.text),
+              h(ReplyEvidence, { sourceText, detail: snapshot?.lastSelection?.detail, score: snapshot?.lastSelection?.score,
+                isAgent: current.selectedBy === 'agent', resetKey: current.playInstanceId }));
+          })()));
       const heroWithLyrics = () => h('div', { className: 'fm-now-layout' }, hero(),
         h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,
           motion: state.motion, transportPending: state.transportPending,

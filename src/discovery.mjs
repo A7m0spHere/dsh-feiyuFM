@@ -16,7 +16,7 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
   let enabled = false, entries = [], lastAttemptAt = null, lastSuccessAt = null, nextAttemptAt = 0;
   let state = 'disabled', reason = null, generation = 0, inflight = null, controller = null;
   let owner = null, candidateRevision = randomUUID();
-  let seedOffset=0,failureUntil=0;
+  let seedOffset=0,failureUntil=0,activeSeed=null;
   const listeners = new Set();
   const normalize = track => {
     try {
@@ -60,7 +60,7 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
     const key = accountKey(active);
     if (key === owner) return;
     owner = key; generation++; candidateRevision = randomUUID(); controller?.abort(); entries = []; lastSuccessAt = null;
-    lastAttemptAt = null; nextAttemptAt = 0; seedOffset=0;failureUntil=0;reason = null; state = enabled ? 'idle' : 'disabled';
+    lastAttemptAt = null; nextAttemptAt = 0; seedOffset=0;failureUntil=0;activeSeed=null;reason = null; state = enabled ? 'idle' : 'disabled';
     if (active) {
       inflight = null;
       controller = null;
@@ -100,7 +100,8 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
       count: enabled ? tracks.length : 0, cached: tracks.length, lastAttemptAt, lastSuccessAt, nextAttemptAt,
       reason, sources: [...new Set(tracks.map(t => t.discovery?.source).filter(Boolean))], refreshing: Boolean(inflight),
       picked, candidateRevision, candidateOwner:view.candidateOwner,
-      candidateCount: view.candidates().length, filtering: view.filtering() };
+      candidateCount: view.candidates().length, filtering: view.filtering(),
+      ...(activeSeed ? { seedTrack: activeSeed } : {}) };
   };
   const recommendations = view => {
     const filter = view.filter();
@@ -140,10 +141,18 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
     };
     return view;
   };
-  const refresh = ({ manual = false, signal = null, replenish = false } = {}) => {
+  const refresh = ({ manual = false, signal = null, replenish = false, seedTrack = null } = {}) => {
     synchronizeAccount();
     if (!enabled) return Promise.resolve({ tracks: [], attempts: [], reason: 'discovery-disabled' });
     if (!accountReady()) return Promise.resolve({ tracks: [], attempts: [], reason: 'login-required' });
+    let requestedSeed = null;
+    if (seedTrack) {
+      try { requestedSeed = normalizeTrack(seedTrack); }
+      catch { return Promise.resolve({ tracks: usable(), attempts: [], reason: 'invalid-seed' }); }
+      if (requestedSeed.provider !== playbackSourceView(store).provider) {
+        return Promise.resolve({ tracks: usable(), attempts: [], reason: 'seed-provider-mismatch' });
+      }
+    }
     if (inflight) return inflight;
     const earliest = manual && lastAttemptAt !== null ? lastAttemptAt + parameters.manualIntervalMs
       :replenish?replenishAt():nextAttemptAt;
@@ -167,7 +176,8 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
       let lastSeedSignature = null;
       const maxRounds = Math.max(1, parameters.refillRounds ?? 3);
       for (let round = 0; round < maxRounds; round++) {
-        const seeds = selectRecommendationSeeds({ store, provider, now: now(), offset: currentSeedOffset });
+        const usingRequestedSeed = round === 0 && Boolean(requestedSeed);
+        const seeds = usingRequestedSeed ? [requestedSeed] : selectRecommendationSeeds({ store, provider, now: now(), offset: currentSeedOffset });
         const seedSignature = seeds.map(trackId).join('|');
         if (round > 0 && (!seeds.length || seedSignature === lastSeedSignature)) break;
         lastSeedSignature = seedSignature;
@@ -177,7 +187,7 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
         lastResultReason = result.reason ?? null;
         if (!result.attempts.some(a => a.ok)) break;
         succeeded = true;
-        currentSeedOffset = (currentSeedOffset + seeds.length) % 1_000_000;
+        if (!usingRequestedSeed) currentSeedOffset = (currentSeedOffset + seeds.length) % 1_000_000;
         const unavailable = store?.unavailableKeys?.(now()) ?? new Set();
         const normalized = result.tracks.map(normalize).filter(Boolean).filter(track => !unavailable.has(trackId(track)));
         const unchecked = normalized.filter(track => {
@@ -240,6 +250,8 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
           reason = lastResultReason = 'refresh-failed';
         } else {
           seedOffset = currentSeedOffset; failureUntil = 0;
+          activeSeed = requestedSeed ? { provider: requestedSeed.provider, providerTrackId: requestedSeed.providerTrackId,
+            title: requestedSeed.title, artist: requestedSeed.artist ?? null, at: now() } : null;
           lastSuccessAt = now(); state = hasUsable ? 'ready' : 'empty';
           reason = hasUsable ? null : probeRemoved > 0 ? 'no-playable-candidates' : 'no-unfamiliar-candidates';
         }
@@ -297,7 +309,7 @@ export function createDiscoveryCache({ registry, store = null, now = () => Date.
       if (enabled && !inflight && now() >= nextAttemptAt && (usable().length < parameters.lowWater || entries.some(t => t.discovery.expiresAt <= now()))) void refresh();
     },
     cancel() { generation++; controller?.abort(); controller = null; inflight = null; },
-    clear() { generation++; candidateRevision = randomUUID(); controller?.abort(); entries = []; lastSuccessAt = null;lastAttemptAt=null;nextAttemptAt = 0;seedOffset=0;failureUntil=0; state = enabled ? 'idle' : 'disabled';
+    clear() { generation++; candidateRevision = randomUUID(); controller?.abort(); entries = []; lastSuccessAt = null;lastAttemptAt=null;nextAttemptAt = 0;seedOffset=0;failureUntil=0;activeSeed=null; state = enabled ? 'idle' : 'disabled';
       try { store?.removeSetting?.('discovery_filter_v1');store?.removeSetting?.(APPROVED_POOL_KEY);store?.removeSetting?.(REVIEW_KEY); } catch { /* nothing to keep */ }
       persist(); notify(); },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },

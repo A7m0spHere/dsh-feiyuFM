@@ -8,7 +8,7 @@ import { createCoreHost } from '../src/core-host.mjs';
 import { FakeProvider } from '../src/fakes.mjs';
 import { createSettingsHandler } from '../src/ui/dsh-settings.mjs';
 import { css } from '../src/ui/client/styles.mjs';
-import { lyricStreamPlan } from '../src/ui/client/presentation.mjs';
+import { lyricStreamPlan, companionNote } from '../src/ui/client/presentation.mjs';
 
 function fixture(call, storage = new Map(), layoutEffects = null, passiveEffects = null) {
   const registrations = [], effects = [], styles = [];
@@ -1573,6 +1573,96 @@ test('record drag distinguishes taps, suppresses the release click and discards 
     disc.props.onKeyDown({ key: 'ArrowRight', preventDefault() {} });
     assert.equal(f.controller.getSnapshot().widgetPosition.left, 369);
   } finally { release?.(); f.dispose(); }
+});
+
+test('main panel renders streamlined companion reply and single-track seed discovery while keeping floating drawer clean', async () => {
+  assert.deepEqual(
+    companionNote({ current: { track: { provider: 'netease', providerTrackId: '1', title: '絮雪' }, origin: { llmReason: '冷冽弦乐与清透人声' } } }, null),
+    { text: '冷冽弦乐与清透人声', kind: 'reason', label: '选歌理由' },
+  );
+  assert.deepEqual(
+    companionNote(
+      { paused: false, current: { track: { provider: 'netease', providerTrackId: '1', title: '絮雪' }, origin: { llmReason: '冷冽弦乐与清透人声' } } },
+      { reply: { variants: { concise: '平台候选经模型筛选，本地规则执行。' } } },
+      'concise',
+    ),
+    { text: '平台候选经模型筛选，本地规则执行。', kind: 'reason', label: '选歌理由' },
+  );
+  assert.deepEqual(
+    companionNote({ current: { track: { provider: 'netease', providerTrackId: '1', title: '絮雪' }, selectedBy: 'user', origin: null } }, null),
+    { text: '你点播的歌', kind: 'source', label: '推荐来源' },
+  );
+
+  const discoveryPayloads = [];
+  const current = {
+    ...snapshot(1), paused: false, status: 'playing',
+    current: {
+      playInstanceId: 'pi-seed', positionMs: 12_000, selectedBy: 'agent',
+      origin: { source: 'netease_similar', llmReason: '冷冽弦乐与清透人声，延续你最近常听的冬夜静谧感。' },
+      track: { provider: 'netease', providerTrackId: '99', title: '絮雪', artist: 'COP / 洛天依', durationMs: 232_000 },
+    },
+  };
+  const insights = {
+    feedback: { version: 1, current: 0, liked: 0, reduced: 0 },
+    explanation: { text: '来自相似推荐。' },
+    reply: { text: '来自相似推荐。' },
+  };
+  const layoutEffects = [], passiveEffects = [], cleanups = [];
+  const f = fixture(async (_channel, endpoint, payload) => {
+    if (endpoint === 'fishfm/discovery-refresh') {
+      discoveryPayloads.push(payload);
+      return { ok: true, value: { discovery: { state: 'refreshing', reason: null }, snapshot: current, insights, platforms: { netease: { installed: true, account: { status: 'authorized' } } } } };
+    }
+    return { ok: true, value: { snapshot: current, insights, platforms: { netease: { installed: true, account: { status: 'authorized' } } } } };
+  }, new Map(), layoutEffects, passiveEffects);
+  const flush = () => {
+    for (const queue of [layoutEffects, passiveEffects]) {
+      while (queue.length) {
+        const cleanup = queue.shift()();
+        if (typeof cleanup === 'function') cleanups.push(cleanup);
+      }
+    }
+  };
+  try {
+    await f.controller.refresh();
+    // Main panel displays streamlined reply card with source tag, zero-shift evidence popover, and seed discovery button.
+    assert.match(css, /\.fm-reply-popover\s*\{[^}]*position:absolute/);
+    assert.match(css, /\.fishfm\s+\.fm-now-layout\s+\.fm-companion-hero\s*\{[^}]*align-items:start/);
+    let mainNodes = all(f.render());
+    assert.ok(mainNodes.some(n => n.props.className === 'fm-reply-tag' && n.children.includes('相似推荐')));
+    assert.ok(mainNodes.some(n => n.props.className === 'fm-reply-text' && String(n.children[0]).includes('冷冽弦乐与清透人声')));
+    const evidenceBtn = mainNodes.find(n => n.props.className === 'fm-reply-evidence-trigger');
+    assert.equal(evidenceBtn.props['aria-expanded'], false);
+    assert.equal(mainNodes.find(n => n.props.className === 'fm-reply-popover'), undefined);
+    evidenceBtn.props.onClick();
+    mainNodes = all(f.render());
+    assert.ok(mainNodes.find(n => n.props.className === 'fm-reply-popover'), 'evidence opens as an overlay popover');
+    mainNodes.find(n => n.props.className === 'fm-reply-evidence-trigger').props.onClick();
+    mainNodes = all(f.render());
+    assert.equal(mainNodes.find(n => n.props.className === 'fm-reply-popover'), undefined);
+    const seedBtn = mainNodes.find(n => String(n.props.className || '').includes('fm-seed-button'));
+    assert.ok(seedBtn && !seedBtn.props.disabled);
+    await seedBtn.props.onClick();
+    assert.equal(discoveryPayloads.length, 1);
+    assert.equal(discoveryPayloads[0].seedTrack?.providerTrackId, '99');
+    mainNodes = all(f.render());
+    assert.ok(mainNodes.some(n => String(n.props.className || '').includes('fm-seed-note') && String(n.children[0]).includes('絮雪')));
+    // Seed discovery notice auto-clears after 3 seconds.
+    await new Promise(resolve => setTimeout(resolve, 3100));
+    mainNodes = all(f.render());
+    assert.equal(mainNodes.some(n => String(n.props.className || '').includes('fm-seed-note')), false);
+
+    // Floating record drawer stays minimal without the companion box.
+    const surface = f.renderOverlay();
+    surface.props.ref.current = { getBoundingClientRect: () => ({ width: 960, height: 600 }) };
+    flush();
+    all(f.renderOverlay()).find(n => n.props.className === 'fm-record').props.onClick();
+    const floatNodes = all(f.renderOverlay());
+    assert.equal(floatNodes.find(n => n.props.className === 'fm-record-companion'), undefined);
+  } finally {
+    for (const cleanup of cleanups) cleanup();
+    f.dispose();
+  }
 });
 
 test('expanded floating record shows synced current lyric with streaming reveal and timed left push for long lines', async () => {

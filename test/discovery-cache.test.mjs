@@ -124,3 +124,42 @@ test('refill rotates reference seeds, accumulates fresh candidates and persists 
   assert.equal(cache.candidates().length,9);
  }finally{cache?.close();store.close();}
 });
+
+test('explicit seedTrack drives round-0 recall without shifting seed rotation and rejects wrong provider', async () => {
+  const store = new MusicStore(), rounds = [];
+  let time = 1000, cache;
+  const references = Array.from({ length: 6 }, (_, i) => ({ ...t(i + 1), artist: `Artist ${i + 1}` }));
+  importSeedTracks({ store, provider: 'netease', source: 'playlist', tracks: references, requested: 6, now: time });
+  const registry = new ProviderRegistry({
+    providers: {
+      netease: {
+        getAccount: () => ({ status: 'authorized', accountId: 'a' }),
+        getCapabilities: () => ({ recommendation: { status: 'available' } }),
+        getDiscoveryTracks: async ({ seeds }) => {
+          rounds.push(seeds.map(track => track.providerTrackId));
+          return seeds.map(track => ({ ...track, providerTrackId: `sim-${track.providerTrackId}`, title: `Similar ${track.title}` }));
+        },
+      },
+    },
+  });
+  try {
+    cache = createDiscoveryCache({ registry, store, now: () => time });
+    cache.setEnabled(true);
+    const mismatch = await cache.refresh({ manual: true, seedTrack: { provider: 'qq', providerTrackId: 'q1', title: 'QQ Song' } });
+    assert.equal(mismatch.reason, 'seed-provider-mismatch');
+    assert.equal(rounds.length, 0);
+
+    const seed = { provider: 'netease', providerTrackId: '777', title: '絮雪', artist: 'COP' };
+    await cache.refresh({ manual: true, seedTrack: seed });
+    assert.deepEqual(rounds[0], ['777']);
+    assert.equal(cache.status().seedTrack?.providerTrackId, '777');
+    assert.equal(cache.status().seedTrack?.title, '絮雪');
+
+    const throttled = await cache.refresh({ manual: true, seedTrack: seed });
+    assert.equal(throttled.reason, 'refresh-budget');
+
+    time += 60_000;
+    await cache.refresh({ manual: true });
+    assert.equal(cache.status().seedTrack, undefined, 'a normal refresh clears explicit seed indicator');
+  } finally { cache?.close(); store.close(); }
+});

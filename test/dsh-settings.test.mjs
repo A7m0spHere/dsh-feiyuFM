@@ -443,3 +443,44 @@ test('stored QQ login verification retries through the existing authenticated po
   assert.equal(calls.find(call => call.type === 'login').step, 'restore');
   assert.equal(response.value.login.status, 'authorized');
 });
+
+test('discovery-refresh RPC validates seedTrack, strips untrusted fields and skips background filter when rejected', async () => {
+  const calls = [];
+  let filterRuns = 0;
+  let discoveryReply = { state: 'refreshing', reason: null };
+  const api = createSettingsHandler({
+    async start() {},
+    async request(message) {
+      calls.push(message);
+      if (message.type === 'discovery') return { discovery: discoveryReply };
+      return { snapshot: { revision: 1 }, platforms: {}, insights: {}, persona: {}, library: { total: 0, tracks: [] } };
+    },
+  }, { discoveryFilterRun() { filterRuns += 1; } });
+
+  const invalid = await api('fishfm/discovery-refresh', { provider: 'netease', seedTrack: { provider: 'invalid', providerTrackId: '' } });
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.error.code, 'invalid_command');
+  assert.equal(calls.length, 0);
+
+  const ok = await api('fishfm/discovery-refresh', {
+    provider: 'netease',
+    seedTrack: { provider: 'netease', providerTrackId: '777', title: '絮雪', artist: 'COP', url: 'https://evil.example/a.mp3', cookie: 'secret' },
+  });
+  assert.equal(ok.ok, true);
+  const discoveryReq = calls.find(call => call.type === 'discovery');
+  assert.equal(discoveryReq.seedTrack.providerTrackId, '777');
+  assert.equal(discoveryReq.seedTrack.url, undefined);
+  assert.equal(discoveryReq.seedTrack.cookie, undefined);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(filterRuns, 1);
+
+  discoveryReply = { state: 'ready', reason: 'refresh-budget' };
+  const throttled = await api('fishfm/discovery-refresh', {
+    provider: 'netease',
+    seedTrack: { provider: 'netease', providerTrackId: '777', title: '絮雪' },
+  });
+  assert.equal(throttled.ok, true);
+  assert.equal(throttled.value.discovery.reason, 'refresh-budget');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(filterRuns, 1, 'throttled seed refresh must not kick another background filter run');
+});

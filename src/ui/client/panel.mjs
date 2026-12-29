@@ -1,4 +1,4 @@
-import { playbackPresentation, playbackControls, discoveryPresentation, playbackNotice, lyricAccountContext } from './presentation.mjs';
+import { playbackPresentation, playbackControls, discoveryPresentation, playbackNotice, lyricAccountContext, companionNote } from './presentation.mjs';
 import React from 'react';
 import { h, modes, sourceNames, stageNames, EXPRESSION_LABELS } from './shared.mjs';
 import { Svg, StatusMark, PlaybackArtwork, VolumeControl, useProgressClock } from './components.mjs';
@@ -27,6 +27,32 @@ const RetainedPanelPage = React.memo?.(PanelPageBody, (before, after) =>
   && before.accountRevision === after.accountRevision && before.connected === after.connected
   && before.platformStates === after.platformStates && before.pendingProvider === after.pendingProvider
   && before.networkProxyBusy === after.networkProxyBusy) ?? PanelPageBody;
+
+function ReplyEvidence({ sourceText, detail, score, isAgent, resetKey }) {
+  const [open, setOpen] = React.useState(false);
+  const root = React.useRef(null);
+  React.useEffect(() => { setOpen(false); }, [resetKey]);
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = event => { if (!root.current?.contains(event.target)) setOpen(false); };
+    const onKeyDown = event => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+  return h('div', { className: 'fm-reply-evidence', ref: root, 'data-open': open },
+    h('button', { type: 'button', className: 'fm-reply-evidence-trigger', 'aria-expanded': open,
+      onClick: () => setOpen(value => !value) }, '选歌依据'),
+    open && h('div', { className: 'fm-reply-popover', role: 'region', 'aria-label': '选歌依据' },
+      h('div', { className: 'fm-reply-meta' },
+        h('span', { className: 'fm-reply-chip' }, `来源：${sourceText}`),
+        isAgent && detail && h('span', { className: 'fm-reply-chip' }, `得分 ${score?.toFixed(3)}`),
+        isAgent && detail && h('span', { className: 'fm-reply-chip' }, `近期已播 ${detail.repeatPlays ?? 0} 次`)),
+      h('p', { className: 'fm-reply-footnote' }, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')));
+}
 
 export function Panel({ controller, back }) {
   const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
@@ -513,18 +539,32 @@ export function Panel({ controller, back }) {
           type: 'button', key: score, className: 'fm-button fm-feedback-button', 'aria-pressed': insights?.feedback?.current === score,
           disabled: disabled || insights?.feedback?.version !== 1,
           onClick: () => controller.command('setTrackFeedback', { track: current.track, playInstanceId: current.playInstanceId, value: insights.feedback.current === score ? 0 : score }),
-        }, h('span', { 'aria-hidden': true }, mark), label))),
+        }, h('span', { 'aria-hidden': true }, mark), label)),
+        h('button', { type: 'button', className: 'fm-button fm-feedback-button fm-seed-button',
+          disabled: disabled || state.platformBusy || settings.discovery === false || (account?.provider && current.track.provider !== account.provider),
+          'aria-busy': Boolean(state.seedDiscoveryBusy),
+          title: settings.discovery === false ? '开启新歌探索后可按单曲发散' : `以《${current.track.title || current.track.providerTrackId}》为种子，找一批相似推荐`,
+          onClick: () => controller.platformAction('discovery', current.track.provider, { seedTrack: current.track }) },
+          h(Svg, { type: 'sparkle' }), state.seedDiscoveryBusy ? '正在找相似…' : '找相似')),
+      current && state.seedDiscoveryNotice && h('p', { className: 'fm-feedback-note fm-seed-note', role: 'status' }, state.seedDiscoveryNotice),
       current && (insights?.feedback?.version !== 1 || insights.feedback.current === 1 || insights.feedback.current === -1) &&
         h('p', { className: 'fm-feedback-note', role: 'status', 'data-current-feedback': insights?.feedback?.version === 1 }, insights?.feedback?.version !== 1 ? (insights ? '反馈功能需重新加载新版 Core。'
           : state.profileState === 'error' ? '偏好数据暂时不可用，播放不受影响。' : '正在读取偏好…')
           : insights.feedback.current === 1 ? '已喜欢，再次点击可撤销。' : '已少推荐，再次点击可撤销。'),
-      current && replyCurrent && insights?.explanation && h('div', { className: 'fm-reply', key: `reply:${insights.reply?.decisionId || current.playInstanceId}` },
-        h('p', { className: 'fm-label' }, '大肥鱼说'),
-        h('p', { className: 'fm-reply-text' }, insights.reply?.variants?.[state.expression?.style ?? 'current'] || insights.reply?.text || insights.explanation.variants?.[state.expression?.style ?? 'current'] || insights.explanation.text),
-        h('details', null, h('summary', null, '展开选歌依据'),
-          h('p', null, `来源：${({ llm_recommendation: '大肥鱼推荐歌单', netease_similar: '与你常听的歌相似', netease_daily: '网易云每日推荐', netease_personal_fm: '网易云私人 FM', qq_similar: '与你常听的歌相似', qq_daily: 'QQ 每日推荐', qq_personal_fm: 'QQ 私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source] ?? (current.selectedBy === 'user' ? '你点播' : '常听歌曲')}`),
-          current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('p', null, `排序得分 ${snapshot.lastSelection.score?.toFixed(3)}；近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次。`),
-          h('p', null, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')))));
+      current && replyCurrent && insights?.explanation && (() => {
+        const sourceText = ({ llm_recommendation: '大肥鱼推荐歌单', netease_similar: '与你常听的歌相似', netease_daily: '网易云每日推荐', netease_personal_fm: '网易云私人 FM', qq_similar: '与你常听的歌相似', qq_daily: 'QQ 每日推荐', qq_personal_fm: 'QQ 私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source]
+          ?? (current.selectedBy === 'user' ? '你点播' : '常听歌曲');
+        const shortSource = ({ llm_recommendation: '精选歌单', netease_similar: '相似推荐', netease_daily: '每日推荐', netease_personal_fm: '私人 FM', qq_similar: '相似推荐', qq_daily: '每日推荐', qq_personal_fm: '私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source]
+          ?? (current.selectedBy === 'user' ? '手动点播' : '常听曲库');
+        const note = companionNote(snapshot, insights, state.expression?.style ?? 'current');
+        return h('div', { className: 'fm-reply', key: `reply:${insights.reply?.decisionId || current.playInstanceId}` },
+          h('div', { className: 'fm-reply-head' },
+            h('span', { className: 'fm-label' }, h(Svg, { type: 'sparkle' }), '大肥鱼说'),
+            h('span', { className: 'fm-reply-tag' }, shortSource)),
+          h('p', { className: 'fm-reply-text' }, note?.text || insights.reply?.variants?.[state.expression?.style ?? 'current'] || insights.reply?.text || insights.explanation.variants?.[state.expression?.style ?? 'current'] || insights.explanation.text),
+          h(ReplyEvidence, { sourceText, detail: snapshot?.lastSelection?.detail, score: snapshot?.lastSelection?.score,
+            isAgent: current.selectedBy === 'agent', resetKey: current.playInstanceId }));
+      })()));
   const heroWithLyrics = () => h('div', { className: 'fm-now-layout' }, hero(),
     h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,
       motion: state.motion, transportPending: state.transportPending,
