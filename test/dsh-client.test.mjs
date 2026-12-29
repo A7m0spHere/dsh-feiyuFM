@@ -1581,6 +1581,14 @@ test('main panel renders streamlined companion reply and single-track seed disco
     { text: '冷冽弦乐与清透人声', kind: 'reason', label: '选歌理由' },
   );
   assert.deepEqual(
+    companionNote(
+      { paused: false, current: { track: { provider: 'netease', providerTrackId: '1', title: '絮雪' }, origin: { llmReason: '冷冽弦乐与清透人声' } } },
+      { reply: { variants: { concise: '平台候选经模型筛选，本地规则执行。' } } },
+      'concise',
+    ),
+    { text: '平台候选经模型筛选，本地规则执行。', kind: 'reason', label: '选歌理由' },
+  );
+  assert.deepEqual(
     companionNote({ current: { track: { provider: 'netease', providerTrackId: '1', title: '絮雪' }, selectedBy: 'user', origin: null } }, null),
     { text: '你点播的歌', kind: 'source', label: '推荐来源' },
   );

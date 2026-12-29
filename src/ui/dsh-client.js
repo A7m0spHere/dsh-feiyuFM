@@ -1259,15 +1259,21 @@ window.__ModuleLoader__.load({
     function companionNote(snapshot, insights, expressionStyle = 'current') {
       const current = snapshot?.current;
       if (!current?.track) return null;
-      const llmReason = typeof current.origin?.llmReason === 'string' ? current.origin.llmReason.trim() : '';
-      if (llmReason) return { text: llmReason, kind: 'reason', label: '选歌理由' };
       const replyCurrent = !insights?.reply?.decisionId || insights.reply.decisionId === current.decisionId;
+      if (replyCurrent && expressionStyle !== 'current') {
+        const styled = insights?.reply?.variants?.[expressionStyle] || insights?.explanation?.variants?.[expressionStyle] || '';
+        const firstLine = String(styled).split(/\r?\n/)[0].trim();
+        if (firstLine) return { text: firstLine, kind: 'reason', label: '选歌理由' };
+      }
+      const llmReason = typeof current.origin?.llmReason === 'string' ? current.origin.llmReason.trim() : '';
+      if (llmReason && !snapshot?.paused && !snapshot?.lastError) return { text: llmReason, kind: 'reason', label: '选歌理由' };
       if (replyCurrent) {
         const raw = insights?.reply?.variants?.[expressionStyle] || insights?.reply?.text
           || insights?.explanation?.variants?.[expressionStyle] || insights?.explanation?.text || '';
         const firstLine = String(raw).split(/\r?\n/)[0].trim();
         if (firstLine) return { text: firstLine, kind: 'reason', label: '选歌理由' };
       }
+      if (llmReason) return { text: llmReason, kind: 'reason', label: '选歌理由' };
       const sourceText = SOURCE_WHISPERS[current.origin?.source]
         ?? (current.selectedBy === 'user' ? '你点播的歌' : '从常听曲库挑选');
       return { text: sourceText, kind: 'source', label: '推荐来源' };
@@ -2196,7 +2202,9 @@ window.__ModuleLoader__.load({
               ...(action === 'import' ? { source: options.source ?? null, playlistId: options.playlistId ?? null } : {}) }, request.signal);
             if (disposed || platformWrites.get(provider) !== request) return;
             if (!result.ok) throw result.error;
+            if (action === 'logout') { clearTimeout(seedNoticeTimer); seedNoticeTimer = null; }
             if (result.value?.snapshot?.musicAccount?.revision < state.snapshot?.musicAccount?.revision) return;
+            if (seedTrack && accountRevision !== undefined && result.value?.snapshot?.musicAccount?.revision !== accountRevision) return;
             ++platformEpoch;
             if (action === 'recoverLegacy' && result.value?.snapshot?.musicAccount?.revision !== accountRevision) return;
             const value = updatesLibrary ? libraryWriteReply(result.value, libraryVersion) : result.value;
@@ -2219,6 +2227,7 @@ window.__ModuleLoader__.load({
             ) : '';
             emit({ ...projected, platforms,
               ...(updatesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}),
+              ...(action === 'logout' ? { seedDiscoveryNotice: '', seedDiscoveryBusy: false } : {}),
               ...(seedTrack ? { seedDiscoveryNotice: seedFeedback } : {}), connected: true });
             if (seedTrack && seedFeedback) scheduleSeedNoticeClear(seedFeedback);
             const notice = action === 'logout' ? `已退出${provider === 'netease' ? '网易云' : title}账号，本机凭据已删除。`
@@ -2943,6 +2952,7 @@ window.__ModuleLoader__.load({
             onChange: event => { if (paged) void controller.queryLibrary(event.target.value); else { setQuery(event.target.value); setPage(0); } } })),
         state.libraryError && h('div', { className: 'fm-notice', role: 'alert' }, state.libraryError,
           h('button', { type: 'button', className: 'fm-button', disabled: state.libraryBusy, onClick: () => controller.queryLibrary(query) }, '重新查询')),
+        state.seedDiscoveryNotice && h('p', { className: 'fm-feedback-note fm-seed-note', role: 'status' }, state.seedDiscoveryNotice),
         h('div', { className: 'fm-library-list' }, visible.length ? visible.map((track, index) => {
           const isCurrent = current?.track.provider === track.provider && current?.track.providerTrackId === track.providerTrackId;
           const activeProvider = state.snapshot?.musicAccount?.provider ?? state.snapshot?.playbackSource?.provider ?? null;

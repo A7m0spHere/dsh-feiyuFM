@@ -863,7 +863,9 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
           ...(action === 'import' ? { source: options.source ?? null, playlistId: options.playlistId ?? null } : {}) }, request.signal);
         if (disposed || platformWrites.get(provider) !== request) return;
         if (!result.ok) throw result.error;
+        if (action === 'logout') { clearTimeout(seedNoticeTimer); seedNoticeTimer = null; }
         if (result.value?.snapshot?.musicAccount?.revision < state.snapshot?.musicAccount?.revision) return;
+        if (seedTrack && accountRevision !== undefined && result.value?.snapshot?.musicAccount?.revision !== accountRevision) return;
         ++platformEpoch;
         if (action === 'recoverLegacy' && result.value?.snapshot?.musicAccount?.revision !== accountRevision) return;
         const value = updatesLibrary ? libraryWriteReply(result.value, libraryVersion) : result.value;
@@ -886,6 +888,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
         ) : '';
         emit({ ...projected, platforms,
           ...(updatesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}),
+          ...(action === 'logout' ? { seedDiscoveryNotice: '', seedDiscoveryBusy: false } : {}),
           ...(seedTrack ? { seedDiscoveryNotice: seedFeedback } : {}), connected: true });
         if (seedTrack && seedFeedback) scheduleSeedNoticeClear(seedFeedback);
         const notice = action === 'logout' ? `已退出${provider === 'netease' ? '网易云' : title}账号，本机凭据已删除。`

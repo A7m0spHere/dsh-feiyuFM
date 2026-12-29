@@ -199,15 +199,21 @@ const SOURCE_WHISPERS = {
 export function companionNote(snapshot, insights, expressionStyle = 'current') {
   const current = snapshot?.current;
   if (!current?.track) return null;
-  const llmReason = typeof current.origin?.llmReason === 'string' ? current.origin.llmReason.trim() : '';
-  if (llmReason) return { text: llmReason, kind: 'reason', label: '选歌理由' };
   const replyCurrent = !insights?.reply?.decisionId || insights.reply.decisionId === current.decisionId;
+  if (replyCurrent && expressionStyle !== 'current') {
+    const styled = insights?.reply?.variants?.[expressionStyle] || insights?.explanation?.variants?.[expressionStyle] || '';
+    const firstLine = String(styled).split(/\r?\n/)[0].trim();
+    if (firstLine) return { text: firstLine, kind: 'reason', label: '选歌理由' };
+  }
+  const llmReason = typeof current.origin?.llmReason === 'string' ? current.origin.llmReason.trim() : '';
+  if (llmReason && !snapshot?.paused && !snapshot?.lastError) return { text: llmReason, kind: 'reason', label: '选歌理由' };
   if (replyCurrent) {
     const raw = insights?.reply?.variants?.[expressionStyle] || insights?.reply?.text
       || insights?.explanation?.variants?.[expressionStyle] || insights?.explanation?.text || '';
     const firstLine = String(raw).split(/\r?\n/)[0].trim();
     if (firstLine) return { text: firstLine, kind: 'reason', label: '选歌理由' };
   }
+  if (llmReason) return { text: llmReason, kind: 'reason', label: '选歌理由' };
   const sourceText = SOURCE_WHISPERS[current.origin?.source]
     ?? (current.selectedBy === 'user' ? '你点播的歌' : '从常听曲库挑选');
   return { text: sourceText, kind: 'source', label: '推荐来源' };

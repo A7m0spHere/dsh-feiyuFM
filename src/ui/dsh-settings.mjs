@@ -271,9 +271,10 @@ export function createSettingsHandler(bridge,summaryService={current:null}) {
             catch { throw Object.assign(new Error('用于发散找歌的曲目信息无效。'), { code: 'invalid_command' }); }
           }
           const refreshed = await bridge.request({ type: 'discovery', ...(seedTrack ? { seedTrack } : {}) }, { signal, abortable: true });
+          const rejected = ['refresh-budget', 'discovery-disabled', 'login-required', 'seed-provider-mismatch', 'invalid-seed'].includes(refreshed.discovery?.reason);
           // 刷新后后台补跑一次 LLM 筛选；Core 侧的 due 判定与预算门控仍然生效，
           // 失败只影响本次筛选，绝不阻塞本响应（状态经轮询可见）。
-          if (typeof summaryService.discoveryFilterRun === 'function') {
+          if (!rejected && typeof summaryService.discoveryFilterRun === 'function') {
             setTimeout(() => { try { void Promise.resolve(summaryService.discoveryFilterRun()).catch(() => {}); } catch { /* 筛选失败不影响刷新结果 */ } }, 0);
           }
           return { ok: true, value: { discovery: refreshed.discovery, ...(await readSettingsState(bridge, signal, payload?.library)) } };

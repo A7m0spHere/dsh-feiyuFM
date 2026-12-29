@@ -26,6 +26,7 @@ export function Library({ state, controller }) {
         onChange: event => { if (paged) void controller.queryLibrary(event.target.value); else { setQuery(event.target.value); setPage(0); } } })),
     state.libraryError && h('div', { className: 'fm-notice', role: 'alert' }, state.libraryError,
       h('button', { type: 'button', className: 'fm-button', disabled: state.libraryBusy, onClick: () => controller.queryLibrary(query) }, '重新查询')),
+    state.seedDiscoveryNotice && h('p', { className: 'fm-feedback-note fm-seed-note', role: 'status' }, state.seedDiscoveryNotice),
     h('div', { className: 'fm-library-list' }, visible.length ? visible.map((track, index) => {
       const isCurrent = current?.track.provider === track.provider && current?.track.providerTrackId === track.providerTrackId;
       const activeProvider = state.snapshot?.musicAccount?.provider ?? state.snapshot?.playbackSource?.provider ?? null;
