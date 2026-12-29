@@ -1,6 +1,6 @@
 # 内部控制契约
 
-更新：2026-12-17。本文只维护内部字段、命令与边界，DSH 外部接口经 Adapter 映射；职责见 [架构](ARCHITECTURE.md)，用户行为见 [MVP](MVP.md)，实现／部署／验收状态只看 [开发状态](PROJECT_PLAN.md)。历史理由查 [决策摘要](DECISIONS.md) 与 [实验记录](spikes/README.md)。
+更新：2026-12-29。本文只维护内部字段、命令与边界，DSH 外部接口经 Adapter 映射；职责见 [架构](ARCHITECTURE.md)，用户行为见 [MVP](MVP.md)，实现／部署／验收状态只看 [开发状态](PROJECT_PLAN.md)。历史理由查 [决策摘要](DECISIONS.md) 与 [实验记录](spikes/README.md)。
 
 ## 1. 曲目、账号与资源
 
@@ -90,7 +90,7 @@ P1 引导只使用客户端状态与既有读取：`libraryReady` 表示收到�
 
 同一浏览器 profile／origin 内以 `fishfm.guide.v1` 保存 `{version:1,status}`，只含 `started/skipped/completed/existing` 枚举；`started` 在新客户端重启时重新依据使用证据判定，跳过／完成／已有使用保持静默。主动重开不覆盖既有持久化关闭记录，后续显式跳过／完成才写新状态；同源 storage 事件同步关闭，异常降级为本次内存状态。`guideVisible/guideStage` 是临时界面状态，不送入 Core 或模型；步骤跳转只切页、展开和聚焦，复用真实登录／导入／播放控件，不自动执行它们。见 [U25](spikes/U25-first-use-guide.md)。
 
-Host 协议 v1 使用 JSON-lines：启动发 `ready`，请求返回带 `id` 的 `result/error`，状态变化发 `state`，退出发 `exiting`。快照含递增 `revision`、开关、策略、队列、当前实例、暂停和错误，不含凭据或 handle。
+Host 协议 v1 使用 JSON-lines：启动发 `ready`，请求返回带 `id` 的 `result/error`，状态变化发 `state`，退出发 `exiting`。快照含递增 `revision`、开关、策略、队列、当前实例、暂停和错误，不含凭据或 handle。插件卸载经 `CoreBridge.dispose()` 标记永久停用（后续 `start()` 拒绝为 `core_disposed`），按有界超时依次发送 `shutdown`（默认 600ms）、关闭 stdin、等待退出（1600ms）并在超时后终止进程树（500ms）；`fishfm-core` 支持 `--owner-pid` 看门狗（1500ms 轮询）与 2200ms 退出兜底，收到终止信号或 stdin 关闭时取消在途平台请求并由 `PlaybackSupervisor.dispose()`（500ms/600ms/400ms）停止音频宿主。
 
 客户端所有快照入口统一拒绝较低 `revision`；相等时拒绝较低 `commandVersion`。正常 Core 重启保留存储 revision，增加 commandVersion 并恢复暂停，因此重连可接收暂停，重启前迟到响应不能覆盖它。独立 playbackEpoch 继续保护本地播放命令取代的请求。
 

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="704" viewBox="0 0 1200 704" role="img" aria-labelledby="arch-title arch-desc">
-  <title id="arch-title">肥鱼电台 FeiyuFM 0.2.0 系统架构示意图</title>
+  <title id="arch-title">肥鱼电台 FeiyuFM 系统架构示意图</title>
   <desc id="arch-desc">四层分层架构：DSH 客户端 UI 与插件适配层、独立常驻 Core 进程（状态机、发现调度与 SQLite v12 单账号归档）、Provider 平台适配层（网易云与 QQ 音乐单账号隔离）以及 Playback 匿名下载与原生后台音频宿主。</desc>
   <defs>
     <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -25,7 +25,7 @@
   <g font-family="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif">
     <!-- Header -->
     <text x="40" y="38" font-size="12" font-weight="700" letter-spacing="1.2" fill="#2864db">ARCHITECTURE · 四层解耦与独立后台进程</text>
-    <text x="40" y="70" font-size="25" font-weight="700" fill="#172235">肥鱼电台 FeiyuFM 0.2.0 系统架构</text>
+    <text x="40" y="70" font-size="25" font-weight="700" fill="#172235">肥鱼电台 FeiyuFM 系统架构</text>
 
     <!-- Header Pills -->
     <g transform="translate(766 42)">
@@ -49,7 +49,7 @@
       <rect y="18" width="548" height="14" fill="#edf2fb"/>
       <text x="16" y="21" font-size="13" font-weight="700" fill="#1e3a8a">DSH 客户端界面（src/ui/client/ → dsh-client.js）</text>
       <text x="16" y="54" font-size="12.5" fill="#172235">• 主面板四标签：正在听（人物＋逐行歌词）/ 发现记录 / 偏好与反馈 / 模块化拖拽电台设置</text>
-      <text x="16" y="75" font-size="12.5" fill="#172235">• 共用播放控制：顺滑进度条（零回弹）、常驻音量横条、悬浮控制条、可选左缘频谱</text>
+      <text x="16" y="75" font-size="12.5" fill="#172235">• 共用播放控制：顺滑进度条（零回弹）、常驻音量横条、唱片悬浮窗、可选左缘频谱</text>
       <rect x="16" y="90" width="372" height="24" rx="6" fill="#f3f6fb" stroke="#dce4f0"/>
       <text x="26" y="106" font-size="11.5" font-weight="600" fill="#475569">只读状态投影 · 绝不接触音频 URL 或平台凭据 · 切页不中断播放</text>
     </g>

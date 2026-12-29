@@ -10,9 +10,9 @@
 | --- | --- |
 | 系统 | Windows，真实播放依赖 WPF `MediaPlayer` 与命名管道；macOS 实验性适配使用 AVFoundation、Unix socket 和 Keychain，源码版已通过 Apple Silicon 静音媒体与隔离宿主验收，真实平台登录与听音待验 |
 | Node.js | `>=24.14.0 <25`；使用内置 `node:sqlite` |
-| DSH | 0.2.0 已在官方 DSH `0.2.2-rc.1` 隔离 Web profile 验证升级、迁移、RPC 与生命周期，并在 Windows 日常 DSH Desktop 验证网易云播放、切换 QQ 账号、导入与整曲播放；其他版本需验证 |
+| DSH | 0.2.2 已在 Windows 官方隔离 DSH Web `0.4.0-rc.1` 验证认证 RPC、后台播放、唱片悬浮窗与生命周期；Windows 日常 DSH Desktop 最近实测为 0.2.0（网易云播放、切换 QQ 账号、导入与整曲播放）；其他版本需验证 |
 | 网易云 | 扫码、账号校验、导入、点播、歌词跳转、进度条、音量条与自主续播已有真实验证；会员、版权与 30 秒试听限制由平台决定 |
-| QQ 音乐 | `0.2.0` 正式版提供 QQ 扫码、导入、歌词、推荐与批量可播预检，单账号隔离自动跟随当前账号，并在日常 DSH Desktop 与隔离 DSH 完成实测（不绕过平台 VIP／版权限制）；依赖第三方接口包 `@yakult-green-tea/qq-music-api@3.3.7`，受上游非商业声明约束，仅限个人学习与非商业使用（详见 [版权声明](../THIRD_PARTY_NOTICES.md)） |
+| QQ 音乐 | 支持 QQ 扫码、导入、歌词、推荐与批量可播预检，单账号隔离自动跟随当前账号，并在日常 DSH Desktop 与隔离 DSH 完成实测（不绕过平台 VIP／版权限制）；依赖第三方接口包 `@yakult-green-tea/qq-music-api@3.3.7`，受上游非商业声明约束，仅限个人学习与非商业使用（详见 [版权声明](../THIRD_PARTY_NOTICES.md)） |
 | UI | DSH 主内容区页面（从侧栏「肥鱼电台」进入）与 `shell.overlay` 悬浮窗；当前源码含顶部四个标签页与背景频谱，设置只在主面板的「电台设置」标签页；不提供独立桌面窗口或托盘 |
 | 模型 | 可选，复用 DSH 已配置的模型；歌单生成、总结和候选筛选共用预算与账本 |
 
