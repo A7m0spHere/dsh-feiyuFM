@@ -104,7 +104,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
     motion: ['full', 'reduced', 'off'].includes(readPreference(MOTION_KEY, 'full')) ? readPreference(MOTION_KEY, 'full') : 'full',
     settingsLayout: normalizeSettingsLayout(readPreference(SETTINGS_LAYOUT_KEY, null)),
   };
-  let epoch = 0, playbackEpoch = 0, libraryEpoch = 0, platformEpoch = 0, timer, playbackTimer, read, transportWrite, settingsWrite, libraryRead,summaryWrite,expressionWrite, disposed = false;
+  let epoch = 0, playbackEpoch = 0, libraryEpoch = 0, platformEpoch = 0, timer, playbackTimer, seedNoticeTimer, read, transportWrite, settingsWrite, libraryRead,summaryWrite,expressionWrite, disposed = false;
   let networkProxyEpoch = 0, networkProxyRead = null, networkProxyWrite = null;
   let volumeWrite = null, volumeQueued = null, volumeRemembered = 0.35;
   const writes = new Set();
@@ -840,6 +840,15 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
       ++platformEpoch;
       const seedTrack = action === 'discovery' ? options.seedTrack ?? null : null;
       const seedLabel = seedTrack?.title || seedTrack?.providerTrackId || '';
+      const scheduleSeedNoticeClear = expected => {
+        clearTimeout(seedNoticeTimer);
+        seedNoticeTimer = setTimeout(() => {
+          seedNoticeTimer = null;
+          if (!disposed && state.seedDiscoveryNotice === expected) emit({ seedDiscoveryNotice: '' });
+        }, 3000);
+        seedNoticeTimer.unref?.();
+      };
+      if (seedTrack) { clearTimeout(seedNoticeTimer); seedNoticeTimer = null; }
       update({ busy: true, error: '', notice: action === 'begin' ? `正在向${title}申请二维码…`
         : action === 'recoverLegacy' ? '正在恢复旧版资料…'
           : seedTrack ? `正在按《${seedLabel}》找相似歌…` : '正在读取平台资料…' });
@@ -878,6 +887,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
         emit({ ...projected, platforms,
           ...(updatesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}),
           ...(seedTrack ? { seedDiscoveryNotice: seedFeedback } : {}), connected: true });
+        if (seedTrack && seedFeedback) scheduleSeedNoticeClear(seedFeedback);
         const notice = action === 'logout' ? `已退出${provider === 'netease' ? '网易云' : title}账号，本机凭据已删除。`
           : action === 'import' ? `已读取 ${value.imported?.imported ?? 0} 首，当前曲库共 ${value.imported?.total ?? 0} 首。`
             : action === 'recoverLegacy' ? (value.legacyRestored ? '已将旧版资料恢复到当前账号。' : '没有待恢复的旧版资料。')
@@ -922,8 +932,10 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
           discovery: '刷新推荐失败，请稍后重试。', logout: error.code === 'credential_cleanup_failed'
             ? '账号已退出，本机凭据清理失败，请重试清理。' : '退出登录未确认，请刷新核对账号状态。',
           begin: '获取二维码失败，请重试。', poll: '登录步骤未完成，可重新扫码或刷新重试。' };
+        const failedSeedNotice = '按单曲发散找歌失败，请稍后重试。';
         emit({ ...latest, platforms, connected: recovered || !unreachable(recoveryError ?? error), error: failure(error), errorCode: error.code ?? null,
-          ...(seedTrack ? { seedDiscoveryNotice: '按单曲发散找歌失败，请稍后重试。' } : {}) });
+          ...(seedTrack ? { seedDiscoveryNotice: failedSeedNotice } : {}) });
+        if (seedTrack) scheduleSeedNoticeClear(failedSeedNotice);
         update({ login: failedLogin, ...(action === 'logout' && error.code === 'credential_cleanup_failed' ? { imported: null } : {}),
           error: failure(error), notice: notices[action], importAttempts: error.details?.attempts ?? previous.importAttempts ?? [] });
       } finally {
@@ -980,7 +992,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
       }
       finally{clearTimeout(timeout);summaryWrite=null;emit({summaryBusy:false});}
     },
-    dispose() { disposed = true; ++epoch; ++libraryEpoch; ++feedbackEpoch; ++profileEpoch; ++networkProxyEpoch; networkProxyRead?.abort(); networkProxyWrite?.abort(); profileRead?.abort(); profileRead = null; clearTimeout(profileTimer); profileTimer = null; profileRefreshQueued = false; profileDirty = false; feedbackRead?.abort(); feedbackWrite?.abort(); clearInterval(timer); clearTimeout(playbackTimer); read?.abort(); writes.forEach(request => request.abort()); libraryRead?.abort();summaryWrite?.abort();expressionWrite?.abort(); listeners.clear();
+    dispose() { disposed = true; ++epoch; ++libraryEpoch; ++feedbackEpoch; ++profileEpoch; ++networkProxyEpoch; networkProxyRead?.abort(); networkProxyWrite?.abort(); profileRead?.abort(); profileRead = null; clearTimeout(profileTimer); profileTimer = null; clearTimeout(seedNoticeTimer); seedNoticeTimer = null; profileRefreshQueued = false; profileDirty = false; feedbackRead?.abort(); feedbackWrite?.abort(); clearInterval(timer); clearTimeout(playbackTimer); read?.abort(); writes.forEach(request => request.abort()); libraryRead?.abort();summaryWrite?.abort();expressionWrite?.abort(); listeners.clear();
       for (const cancel of lyricReaders) cancel();
       lyricReaders.clear();
       visibilityListeners.clear();

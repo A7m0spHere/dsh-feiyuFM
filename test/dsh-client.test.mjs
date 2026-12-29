@@ -1628,6 +1628,10 @@ test('main panel renders streamlined companion reply and single-track seed disco
     assert.equal(discoveryPayloads[0].seedTrack?.providerTrackId, '99');
     mainNodes = all(f.render());
     assert.ok(mainNodes.some(n => String(n.props.className || '').includes('fm-seed-note') && String(n.children[0]).includes('絮雪')));
+    // Seed discovery notice auto-clears after 3 seconds.
+    await new Promise(resolve => setTimeout(resolve, 3100));
+    mainNodes = all(f.render());
+    assert.equal(mainNodes.some(n => String(n.props.className || '').includes('fm-seed-note')), false);
 
     // Floating record drawer stays minimal without the companion box.
     const surface = f.renderOverlay();
