@@ -13,12 +13,12 @@ function RecordProgress({ progress, durationMs }) {
 
 // The shell's overlay spans the native caption too. Measure our inset, absolutely
 // positioned surface, never the slot's potentially zero-sized wrapper.
-function useRecordPosition(controller, visible, position, expanded, collapse, setPreview) {
+function useRecordPosition(controller, visible, position, collapse, setPreview) {
   const surface = React.useRef(null);
   const [frame, setFrame] = React.useState({ width: 0, height: 0 });
   const [moving, setMoving] = React.useState(null);
   const pointer = React.useRef(null), suppressClick = React.useRef(false);
-  const place = recordPlacement(frame, moving ?? position, expanded);
+  const basePlace = recordPlacement(frame, moving ?? position);
 
   React.useLayoutEffect(() => {
     if (!visible) return undefined;
@@ -46,7 +46,7 @@ function useRecordPosition(controller, visible, position, expanded, collapse, se
     const target = event.target.closest('button') || event.currentTarget;
     try { target.setPointerCapture(event.pointerId); } catch { return; }
     pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY,
-      left: place.left, top: place.top, threshold: event.pointerType === 'touch' ? 9 : 6 };
+      left: basePlace.left, top: basePlace.top, threshold: event.pointerType === 'touch' ? 9 : 6 };
   }
   function move(event) {
     const drag = pointer.current;
@@ -84,9 +84,9 @@ function useRecordPosition(controller, visible, position, expanded, collapse, se
     if (!Object.hasOwn(keys, event.key) || pointer.current) return;
     event.preventDefault();
     const [dx, dy] = keys[event.key];
-    controller.setWidgetPosition(recordPlacement(frame, { left: place.left + dx, top: place.top + dy }));
+    controller.setWidgetPosition(recordPlacement(frame, { left: basePlace.left + dx, top: basePlace.top + dy }));
   }
-  return { surface, place, moving, nudge,
+  return { surface, frame, moving, nudge,
     handlers: { onPointerDown: start, onPointerMove: move, onPointerUp: finish, onPointerCancel: finish,
       onLostPointerCapture: finish, onClickCapture: event => {
         if (suppressClick.current && event.detail) { event.preventDefault(); event.stopPropagation(); }
@@ -99,11 +99,14 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
   const visible = state.widgetVisible && activePanelId !== 'fishfm';
   const [expanded, setExpanded] = React.useState(false);
   const [preview, setPreview] = React.useState(false);
-  const root = React.useRef(null), trigger = React.useRef(null);
+  const root = React.useRef(null), trigger = React.useRef(null), lastExpanded = React.useRef(false);
   function collapse() { setExpanded(false); setPreview(false); }
-  const { surface, place, moving, nudge, handlers } = useRecordPosition(controller, visible, state.widgetPosition, expanded, collapse, setPreview);
+  const { surface, frame, moving, nudge, handlers } = useRecordPosition(controller, visible, state.widgetPosition, collapse, setPreview);
   const shown = !moving && (preview || expanded);
+  if (shown) lastExpanded.current = expanded;
   const presence = usePresence(shown, state.motion);
+  const drawerExpanded = shown ? expanded : lastExpanded.current;
+  const place = recordPlacement(frame, moving ?? state.widgetPosition, drawerExpanded);
   const snapshot = state.snapshot, current = snapshot?.current;
   const presentation = playbackPresentation(snapshot, state.connected);
   const transport = playbackControls(state);
@@ -150,8 +153,11 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
     return { label: llm ? '重新核对歌单' : '重新找歌', onClick: () => controller.platformAction('discovery', automaticSource) };
   })();
   const { size, left, top, right, above, stacked, beside, panelWidth, offset, maxHeight, anchor } = place;
+  const originY = stacked ? (above ? '100%' : '0%')
+    : beside ? (above ? `calc(100% - ${size / 2 + Math.max(0, -anchor)}px)` : `${size / 2 + Math.max(0, -anchor)}px`)
+    : above ? `calc(100% - ${size / 2}px)` : `${size / 2}px`;
   const panelStyle = { width: panelWidth, maxHeight, left: offset, [above ? 'bottom' : 'top']: anchor,
-    '--fm-origin-x': `${size / 2 - offset}px`, '--fm-origin-y': above ? '100%' : '0%' };
+    '--fm-origin-x': `${size / 2 - offset}px`, '--fm-origin-y': originY };
   const button = (icon, label, disabled, pending, action) => h('button', {
     type: 'button', className: 'fm-float-icon', 'aria-label': label, title: label,
     disabled, 'aria-busy': state.transportPending === pending, onClick: action,
@@ -178,7 +184,7 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
               effects: state.playbackEffects, available: state.features?.artwork?.gif })))),
       h(RecordProgress, { progress, durationMs: current?.track?.durationMs })),
     presence.mounted && !moving && h('div', { id: 'fishfm-quick-controls', className: 'fm-float-drawer', style: panelStyle,
-      'data-phase': presence.phase, onAnimationEnd: presence.onAnimationEnd, 'aria-hidden': !shown,
+      'data-phase': presence.phase, 'data-expanded': drawerExpanded, onAnimationEnd: presence.onAnimationEnd, 'aria-hidden': !shown,
       ref: element => { if (element) element.inert = !shown; },
       role: expanded ? 'dialog' : 'group', 'aria-label': '音乐快捷控制' },
       h('div', { className: 'fm-record-head' },
@@ -189,7 +195,7 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
           button(transport.icon, transport.label, transport.playDisabled, 'pause',
             () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause()),
           button('next', '播放下一首', transport.nextDisabled, 'next', () => controller.command('next')))),
-      expanded && h('div', { className: 'fm-record-detail' },
+      drawerExpanded && h('div', { className: 'fm-record-detail' },
         h('div', { className: 'fm-record-section' },
           current ? h(PlaybackTimeline, { key: current.playInstanceId, controller, state, progress, playbackLabel: status })
             : h('div', { className: 'fm-record-empty' }, status),

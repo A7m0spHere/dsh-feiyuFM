@@ -394,7 +394,7 @@ export const css = `
     box-shadow:var(--fm-popup-shadow),inset 0 0 0 1px var(--fm-line);
     transform-origin:var(--fm-origin-x) var(--fm-origin-y); }
   .fm-float[data-above=true] .fm-float-drawer { flex-direction:column-reverse; }
-  .fm-float[data-expanded=true] .fm-float-drawer,.fm-float[data-side=separate] .fm-float-drawer { border-radius:20px; }
+  .fm-float-drawer[data-expanded=true],.fm-float[data-side=separate] .fm-float-drawer { border-radius:20px; }
   .fm-float[data-side=left][data-above=true] .fm-float-drawer { border-bottom-right-radius:36px; }
   .fm-float[data-side=right][data-above=true] .fm-float-drawer { border-bottom-left-radius:36px; }
   .fm-float[data-side=left][data-above=false] .fm-float-drawer { border-top-right-radius:36px; }
@@ -431,9 +431,11 @@ export const css = `
     color:var(--fm-accent-ink); font-weight:600; }
   .fm-record-foot { margin-top:7px; justify-content:space-between; }
   .fm-record-foot button { font-size:11px; }
-  .fm-float-drawer[data-phase=exit] { animation:fm-pop-out var(--fm-fast) var(--fm-ease); pointer-events:none; }
+  .fm-float-drawer[data-phase=exit] { animation:fm-pop-out var(--fm-fast) var(--fm-ease) forwards; pointer-events:none; }
   .fm-float-drawer[data-phase=enter] { animation:fm-rise var(--fm-fast) var(--fm-ease); }
   .fm-float[data-motion=full] .fm-float-drawer[data-phase=enter] { animation:fm-record-unfold 210ms var(--fm-spring); }
+  .fm-float[data-motion=full] .fm-float-drawer[data-phase=exit] { animation:fm-record-fold 180ms var(--fm-ease) forwards; }
+  .fm-float[data-motion=full] .fm-float-drawer[data-expanded=true][data-phase=exit] { animation:fm-record-fold-detail 180ms var(--fm-ease) forwards; }
   .fm-float[data-motion=full][data-expanded=true] .fm-float-drawer[data-phase=enter] { animation:fm-record-reveal 560ms var(--fm-ease); }
   .fm-float[data-motion=full] .fm-record-detail>* {
     animation:fm-record-row 260ms var(--fm-ease) calc(160ms + var(--fm-step) * 62ms) backwards; }
@@ -444,6 +446,8 @@ export const css = `
   .fm-float[data-above=true] { --fm-row-start:12px; }
   .fm-float[data-motion=full][data-above=true] .fm-record-detail>* { animation-delay:calc(346ms - var(--fm-step) * 62ms); }
   @keyframes fm-record-unfold { from { opacity:0; transform:scale(.58,.84); } }
+  @keyframes fm-record-fold { to { opacity:0; transform:scale(.58,.84); } }
+  @keyframes fm-record-fold-detail { to { opacity:0; transform:scale(.84); } }
   @keyframes fm-record-reveal { from { clip-path:circle(72px at var(--fm-origin-x) var(--fm-origin-y)); }
     to { clip-path:circle(150% at var(--fm-origin-x) var(--fm-origin-y)); } }
   @keyframes fm-record-row { from { opacity:0; transform:translateY(var(--fm-row-start,-10px)); } }
@@ -488,8 +492,9 @@ export const css = `
   @container fishfm (max-width:460px) { .fm-top{gap:8px} .fm-heading{flex:1 1 108px;gap:8px} .fm-brand{width:28px;height:28px} .fishfm h1{font-size:18px;white-space:nowrap} .fm-top-actions{width:auto;flex-shrink:0} .fm-top-actions .fm-button{padding:6px 8px;gap:5px} .fm-subtitle{display:none} .fm-hero{grid-template-columns:minmax(0,1fr) 64px;padding:12px;gap:8px} .fm-art img{width:64px;height:82px} .fm-track{font-size:18px} .fm-controls .fm-button{padding:5px 8px;min-height:32px;font-size:11px} .fm-controls .fm-feedback-actions{margin-left:0} .fm-library-search{width:100%} .fm-summary-actions .fm-button{width:100%} .fm-library-foot{flex-wrap:wrap} .fm-profile-details .fm-badge{white-space:normal} }
   @container fishfm (max-width:460px) { .fm-art{grid-row:1} .fm-controls{grid-column:1/-1} }
   @media(max-width:600px) { .fishfm{padding:12px} }
-  @media(prefers-reduced-motion:reduce) { :is(.fishfm,.fm-float) *, :is(.fishfm,.fm-float){animation:none!important;transition:none!important;scroll-behavior:auto!important} }
+  @media(prefers-reduced-motion:reduce) { :is(.fishfm,.fm-float) *, :is(.fishfm,.fm-float){animation:none!important;transition:none!important;scroll-behavior:auto!important} .fm-float-drawer[data-phase=exit]{opacity:0} }
   :is(.fishfm,.fm-float)[data-motion=off] *, :is(.fishfm,.fm-float)[data-motion=off]{animation:none!important;transition:none!important}
+  .fm-float[data-motion=off] .fm-float-drawer[data-phase=exit] { opacity:0; }
   :is(.fishfm,.fm-float)[data-motion=reduced] .fm-wave i { animation:none; }
   /* U24: companion layout; all playback and preference ownership stays in Core/controller. */
   .fishfm { padding:24px 24px 0; font-size:14px; }

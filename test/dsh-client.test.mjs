@@ -9,7 +9,7 @@ import { FakeProvider } from '../src/fakes.mjs';
 import { createSettingsHandler } from '../src/ui/dsh-settings.mjs';
 import { css } from '../src/ui/client/styles.mjs';
 
-function fixture(call, storage = new Map(), layoutEffects = null) {
+function fixture(call, storage = new Map(), layoutEffects = null, passiveEffects = null) {
   const registrations = [], effects = [], styles = [];
   const intervals = new Set();
   const windowListeners = new Map(), documentListeners = new Map();
@@ -43,7 +43,7 @@ function fixture(call, storage = new Map(), layoutEffects = null) {
       return [state[index], next => { state[index] = typeof next === 'function' ? next(state[index]) : next; }];
     },
     useRef(initial) { const index = cursor++; const state = activeHooks; if (!(index in state)) state[index] = { current: initial }; return state[index]; },
-    useMemo: create => create(), useLayoutEffect(fn) { layoutEffects?.push(fn); }, useEffect() {}, useId: () => `rate-${cursor++}`, Fragment: 'fragment',
+    useMemo: create => create(), useLayoutEffect(fn) { layoutEffects?.push(fn); }, useEffect(fn) { passiveEffects?.push(fn); }, useId: () => `rate-${cursor++}`, Fragment: 'fragment',
   };
   runInNewContext(readFileSync(new URL('../src/ui/dsh-client.js', import.meta.url), 'utf8'), {
     window: { localStorage,
@@ -1572,6 +1572,64 @@ test('record drag distinguishes taps, suppresses the release click and discards 
     disc.props.onKeyDown({ key: 'ArrowRight', preventDefault() {} });
     assert.equal(f.controller.getSnapshot().widgetPosition.left, 369);
   } finally { release?.(); f.dispose(); }
+});
+
+test('floating record drawer folds out smoothly on close without flashing back to opacity 1', () => {
+  const layoutEffects = [], passiveEffects = [], cleanups = [];
+  const f = fixture(async () => state(snapshot(1)), new Map(), layoutEffects, passiveEffects);
+  const flush = () => {
+    for (const queue of [layoutEffects, passiveEffects]) {
+      while (queue.length) {
+        const cleanup = queue.shift()();
+        if (typeof cleanup === 'function') cleanups.push(cleanup);
+      }
+    }
+  };
+  try {
+    assert.match(css, /\.fm-float-drawer\[data-phase=exit\]\s*\{[^}]*forwards/);
+    assert.match(css, /\.fm-float\[data-motion=full\]\s+\.fm-float-drawer\[data-phase=exit\]\s*\{[^}]*fm-record-fold[^}]*forwards/);
+    assert.match(css, /\.fm-float\[data-motion=full\]\s+\.fm-float-drawer\[data-expanded=true\]\[data-phase=exit\]\s*\{[^}]*fm-record-fold-detail[^}]*forwards/);
+    assert.match(css, /\.fm-float\[data-motion=off\]\s+\.fm-float-drawer\[data-phase=exit\]\s*\{[^}]*opacity:0/);
+
+    const surface = f.renderOverlay();
+    surface.props.ref.current = { getBoundingClientRect: () => ({ width: 960, height: 600 }) };
+    flush();
+
+    let floatNode = all(f.renderOverlay()).find(n => n.props.className === 'fm-float');
+    floatNode.props.onPointerEnter({ pointerType: 'mouse', buttons: 0 });
+    let drawer = all(f.renderOverlay()).find(n => n.props.className === 'fm-float-drawer');
+    flush();
+    assert.equal(drawer.props['data-phase'], 'enter');
+    assert.equal(drawer.props['data-expanded'], false);
+
+    floatNode = all(f.renderOverlay()).find(n => n.props.className === 'fm-float');
+    floatNode.props.onPointerLeave();
+    drawer = all(f.renderOverlay()).find(n => n.props.className === 'fm-float-drawer');
+    assert.equal(drawer.props['data-phase'], 'exit');
+    assert.equal(drawer.props['aria-hidden'], true);
+    const self = {};
+    drawer.props.onAnimationEnd({ target: self, currentTarget: self });
+    assert.equal(all(f.renderOverlay()).find(n => n.props.className === 'fm-float-drawer'), undefined);
+
+    // Closing an expanded drawer keeps its expanded geometry and detail mounted during exit.
+    const disc = all(f.renderOverlay()).find(n => n.props.className === 'fm-record');
+    disc.props.onClick();
+    drawer = all(f.renderOverlay()).find(n => n.props.className === 'fm-float-drawer');
+    flush();
+    assert.equal(drawer.props['data-expanded'], true);
+    assert.ok(all(drawer).some(n => n.props.className === 'fm-record-detail'));
+
+    all(f.renderOverlay()).find(n => n.props.className === 'fm-record').props.onClick();
+    drawer = all(f.renderOverlay()).find(n => n.props.className === 'fm-float-drawer');
+    assert.equal(drawer.props['data-phase'], 'exit');
+    assert.equal(drawer.props['data-expanded'], true);
+    assert.ok(all(drawer).some(n => n.props.className === 'fm-record-detail'));
+    drawer.props.onAnimationEnd({ target: self, currentTarget: self });
+    assert.equal(all(f.renderOverlay()).find(n => n.props.className === 'fm-float-drawer'), undefined);
+  } finally {
+    for (const cleanup of cleanups) cleanup();
+    f.dispose();
+  }
 });
 
 test('resetting a legacy position never resurrects the old edge or changes visibility', () => {

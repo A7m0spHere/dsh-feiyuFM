@@ -110,7 +110,7 @@ export function usePresence(open, level) {
   React.useEffect(() => {
     if (open) { setRetained(true); return undefined; }
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const duration = reduced || level === 'off' ? 0 : level === 'reduced' ? 88 : 160;
+    const duration = reduced || level === 'off' ? 0 : level === 'reduced' ? 88 : 180;
     // CSS starts on the next frame. Give its animationend event ownership;
     // the extra margin is a fallback for interrupted/disabled animations.
     const timer = setTimeout(() => setRetained(false), duration ? duration + 80 : 0);
