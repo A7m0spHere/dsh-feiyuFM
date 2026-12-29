@@ -8,7 +8,7 @@
 
 | 问题 | 取舍与原因 | 依据 |
 |---|---|---|
-| 插件如何接入 | DSH 主面板和悬浮条取代独立 Tauri 窗口与桌宠。插件管理器或 CLI 负责注册，复用宿主认证 RPC 和资源路由，避免修改宿主、手写 profile 或新增监听端口。优先用隔离 profile 验证。 | [U3](spikes/U3-dsh-settings.md)、[U4](spikes/U4-quick-login.md)、[桌面探针](spikes/P0-05-desktop.md)、[U5](spikes/U5-official-desktop.md)、[交付说明](DELIVERY.md) |
+| 插件如何接入 | DSH 主面板和唱片悬浮窗取代独立 Tauri 窗口与桌宠。悬浮窗可自由摆放，取消强制吸边和专用手柄，避免手柄进入宿主窗口拖动区后失去操作入口。插件管理器或 CLI 负责注册，复用宿主认证 RPC 和资源路由，避免修改宿主、手写 profile 或新增监听端口。优先用隔离 profile 验证。 | [U3](spikes/U3-dsh-settings.md)、[U4](spikes/U4-quick-login.md)、[桌面探针](spikes/P0-05-desktop.md)、[U5](spikes/U5-official-desktop.md)、[交付说明](DELIVERY.md) |
 | 谁拥有播放状态 | 关闭面板仍要续播。独立 Node Core 管队列和决策，Provider 管平台，Playback 管音频。ESM、`node:test` 与 `node:sqlite` 复用宿主运行时能力。 | [P0-01](spikes/P0-01-dsh.md)、[P0-06](spikes/P0-06-local-data.md)、[架构](ARCHITECTURE.md) |
 | 源码和发行包为何不同 | 改名为 `dsh-feiyufm` 后保留原命令、RPC、环境变量和数据路径，便于原地升级。源码声明 bundle 会让 pnpm 跳过依赖解析，因此仅临时发行树加标记，核对锁定依赖后发布已验 tgz。 | [0.1.0](releases/0.1.0.md)、[P0-07](spikes/P0-07-initial-state.md)、[脚本](../scripts/README.md) |
 | 如何区分原创与第三方许可 | 原创内容从 MIT 改用 MITNC-1.0，以排除 Anthropic 等第 2 条所列对象。第三方内容保留各自条款。npm 仍指向统一声明，授权范围与署名由人工核对，生成器仅更新依赖清单。 | [许可原文](../LICENSE)、[第三方声明](../THIRD_PARTY_NOTICES.md) |
@@ -70,7 +70,7 @@
 |---|---|---|
 | 主面板保留什么 | 陪伴视图聚焦歌曲、理由和底栏控制，模型配置与用量移入设置。第四个标签页取代抽屉和重复入口，保留草稿。请求即时显示等待，暂停可抢占。沿用 PHL 视觉和本地单文件构建。 | [U7](spikes/U7-phl-ui-motion.md)、[U15](spikes/U15-balanced-layout.md)、[N22](spikes/N22-platform-first-recommendations.md)、[U23](spikes/U23-controls-and-panel.md)、[U24](spikes/U24-companion-player.md) |
 | 初始化失败怎么办 | 状态分项返回，曲库独立超时与重试，避免阻塞登录入口。引导复用实际控件，数据未知时等待，老用户默认静默。 | [P0-07](spikes/P0-07-initial-state.md)、[P0-08](spikes/P0-08-client-state-ordering.md)、[U25](spikes/U25-first-use-guide.md) |
-| 哪些变化应触发重绘 | 整面板曾每 200ms 重绘。进度条订阅时间，歌词订阅行号，定位保留暂停，窄屏歌词下移。隐藏页保留草稿并退订进度，悬浮条隐藏时停止计时。播放版本未变时也要检查平台和曲库版本。 | [U26](spikes/U26-console-lyrics.md)、[U27](spikes/U27-companion-horizontal-layout.md)、[提案对照](design/README.md)、[架构](ARCHITECTURE.md)、[浏览器记录](archive/README.md)、[U28](spikes/U28-ui-refresh.md) |
+| 哪些变化应触发重绘 | 整面板曾每 200ms 重绘。进度条订阅时间，歌词订阅行号，定位保留暂停，窄屏歌词下移。隐藏页保留草稿并退订进度，悬浮窗隐藏时停止计时。播放版本未变时也要检查平台和曲库版本。 | [U26](spikes/U26-console-lyrics.md)、[U27](spikes/U27-companion-horizontal-layout.md)、[提案对照](design/README.md)、[架构](ARCHITECTURE.md)、[浏览器记录](archive/README.md)、[U28](spikes/U28-ui-refresh.md) |
 | 展示能否影响选曲 | 发现记录只投影当前有效批次，按 `modelCallId` 关联经历，有声听过须达到实测阈值。表达采用结构化预设与独立版本，避免引入自由指令，仅改本地说明，不进入模型事实。 | [U19](spikes/U19-recent-discoveries-prototype.md)、[U20](spikes/U20-expression-style-prototype.md) |
 | 频谱为何用模拟输入 | DSH 缺少会话背景插槽，WPF 协议没有音频样本。用 `shell.overlay` 测量留白，局部 Canvas 绘制左锚横条，鲸鱼共用字符矩阵。固定步长独立于帧率，短暂切歌不重置冷却。 | [U22](spikes/U22-ascii-spectrum-backdrop.md)、[频谱测试](../test/spectrum-backdrop.test.mjs) |
 | 彩蛋如何交付 | GIF、静态衍生图和六张 doll PNG 随包提供，取代本机提取方案。左右开关无文字、无悬停说明，默认关闭，同步本机偏好并保留无障碍语义。打包不改变授权范围。 | [U12](spikes/U12-playback-dolls.md)、[U13](spikes/U13-easter-review-fixes.md)、[第三方声明](../THIRD_PARTY_NOTICES.md) |

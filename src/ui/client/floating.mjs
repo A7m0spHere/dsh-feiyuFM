@@ -1,233 +1,207 @@
-import { playbackPresentation, playbackControls, popupPlacement, playbackNotice } from './presentation.mjs';
+import { playbackPresentation, playbackControls, recordPlacement, playbackNotice } from './presentation.mjs';
 import React from 'react';
 import { h, modes, useOverlayState } from './shared.mjs';
-import { Svg, SwipeHandle, usePresence, StatusMark, PlaybackArtwork, useProgressClock } from './components.mjs';
+import { Svg, usePresence, PlaybackArtwork, VolumeControl, useProgressClock } from './components.mjs';
 import { PlaybackTimeline } from './timeline.mjs';
-function FloatingProgress({ progress, durationMs }) {
+
+function RecordProgress({ progress, durationMs }) {
   const positionMs = React.useSyncExternalStore(progress.subscribe, progress.read);
-  const ratio = Math.min(1, Math.max(0, positionMs / durationMs));
-  return h('div', { className: 'fm-float-progress', 'aria-hidden': true },
-    h('i', { style: { transform: `scaleX(${ratio})` } }));
+  const ratio = durationMs > 0 ? Math.min(1, Math.max(0, positionMs / durationMs)) : 0;
+  return h('svg', { className: 'fm-record-progress', viewBox: '0 0 72 72', 'aria-hidden': true },
+    h('circle', { cx: 36, cy: 36, r: 34.5, pathLength: 1, strokeDasharray: '1 1', strokeDashoffset: 1 - ratio }));
+}
+
+// The shell's overlay spans the native caption too. Measure our inset, absolutely
+// positioned surface, never the slot's potentially zero-sized wrapper.
+function useRecordPosition(controller, visible, position, expanded, collapse, setPreview) {
+  const surface = React.useRef(null);
+  const [frame, setFrame] = React.useState({ width: 0, height: 0 });
+  const [moving, setMoving] = React.useState(null);
+  const pointer = React.useRef(null), suppressClick = React.useRef(false);
+  const place = recordPlacement(frame, moving ?? position, expanded);
+
+  React.useLayoutEffect(() => {
+    if (!visible) return undefined;
+    const element = surface.current;
+    const measure = () => {
+      const { width, height } = element.getBoundingClientRect();
+      setFrame({ width, height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    const cancel = () => { pointer.current = null; setMoving(null); };
+    window.addEventListener('blur', cancel);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('blur', cancel);
+      cancel();
+    };
+  }, [visible]);
+
+  function start(event) {
+    if (pointer.current || event.isPrimary === false || event.button !== 0) return;
+    suppressClick.current = false;
+    if (event.target.closest('.fm-record-detail')) return;
+    const target = event.target.closest('button') || event.currentTarget;
+    try { target.setPointerCapture(event.pointerId); } catch { return; }
+    pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY,
+      left: place.left, top: place.top, threshold: event.pointerType === 'touch' ? 9 : 6 };
+  }
+  function move(event) {
+    const drag = pointer.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!drag.next) {
+      if (Math.hypot(dx, dy) < drag.threshold) return;
+      // A transport button may disappear as we drag. Capture on the stable
+      // parent before collapsing it, and ignore the old target's lost capture.
+      event.currentTarget.setPointerCapture(event.pointerId);
+      suppressClick.current = true;
+      collapse();
+    }
+    const { left, top } = recordPlacement(frame, { left: drag.left + dx, top: drag.top + dy });
+    drag.next = { left, top };
+    setMoving(drag.next);
+  }
+  function finish(event) {
+    const drag = pointer.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    if (event.type === 'lostpointercapture' && event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    pointer.current = null;
+    setMoving(null);
+    if (event.type === 'pointerup' && drag.next) {
+      controller.setWidgetPosition(drag.next);
+      // A captured mouse still over the disc gets no new pointerenter on drop.
+      const hit = document.elementFromPoint(event.clientX, event.clientY);
+      if (event.pointerType === 'mouse' && hit?.closest('.fm-record')) setPreview(true);
+    }
+  }
+  function nudge(event) {
+    const step = event.shiftKey ? 1 : 12;
+    const keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step],
+      ArrowDown: [0, step], Home: [0, -frame.height], End: [0, frame.height] };
+    if (!Object.hasOwn(keys, event.key) || pointer.current) return;
+    event.preventDefault();
+    const [dx, dy] = keys[event.key];
+    controller.setWidgetPosition(recordPlacement(frame, { left: place.left + dx, top: place.top + dy }));
+  }
+  return { surface, place, moving, nudge,
+    handlers: { onPointerDown: start, onPointerMove: move, onPointerUp: finish, onPointerCancel: finish,
+      onLostPointerCapture: finish, onClickCapture: event => {
+        if (suppressClick.current && event.detail) { event.preventDefault(); event.stopPropagation(); }
+      } } };
 }
 
 export function FloatingPlayer({ controller, layout, usePanelInfo }) {
   const activePanelId = typeof usePanelInfo === 'function' ? usePanelInfo(info => info.activePanelId) : null;
   const state = useOverlayState(controller, activePanelId, 'widgetVisible');
+  const visible = state.widgetVisible && activePanelId !== 'fishfm';
   const [expanded, setExpanded] = React.useState(false);
-  const [menuOpen, setMenuOpen] = React.useState(false);
-  const [dragPosition, setDragPosition] = React.useState(null);
-  const [popup, setPopup] = React.useState({ side: 'above', maxHeight: 340 });
-  const drawerPresence = usePresence(expanded, state.motion);
-  const menuPresence = usePresence(menuOpen, state.motion);
-  const rootRef = React.useRef(null);
-  const triggerRef = React.useRef(null);
-  const priorFocus = React.useRef(null);
-  const drag = React.useRef(null);
-  // Slot entries may add a zero-size wrapper. Position against the shell's
-  // actual overlay frame, which owns absolute positioning and edge docking.
-  const frameRect = () => {
-    const root = rootRef.current;
-    return (root?.closest?.('[data-shell-overlay]') ?? root?.parentElement)?.getBoundingClientRect();
-  };
-  const snapshot = state.snapshot;
-  const current = snapshot?.current;
-  const playing = snapshot?.status === 'playing';
-  const paused = snapshot?.paused === true;
-  const settings = snapshot?.settings || {};
-  const mode = !settings.listening ? (settings.humanPlayback ? 'manual' : 'off') : !settings.humanPlayback ? 'silent' : settings.strategy === 'focus' ? 'focus' : 'normal';
+  const [preview, setPreview] = React.useState(false);
+  const root = React.useRef(null), trigger = React.useRef(null);
+  function collapse() { setExpanded(false); setPreview(false); }
+  const { surface, place, moving, nudge, handlers } = useRecordPosition(controller, visible, state.widgetPosition, expanded, collapse, setPreview);
+  const shown = !moving && (preview || expanded);
+  const presence = usePresence(shown, state.motion);
+  const snapshot = state.snapshot, current = snapshot?.current;
   const presentation = playbackPresentation(snapshot, state.connected);
   const transport = playbackControls(state);
-  const visible = state.widgetVisible && activePanelId !== 'fishfm';
   const progress = useProgressClock(current, visible && presentation.active && !snapshot?.seekPending);
-  const image = presentation.art;
-  const blocked = !state.connected || state.busy;
-  function openDrawer() { priorFocus.current = document.activeElement; setMenuOpen(false); setExpanded(true); }
-  function openMenu() { priorFocus.current = document.activeElement; setExpanded(false); setMenuOpen(true); }
-  function closeOverlay() { setExpanded(false); setMenuOpen(false); }
+  const settings = snapshot?.settings || {};
+  const mode = !settings.listening ? (settings.humanPlayback ? 'manual' : 'off') : !settings.humanPlayback ? 'silent' : settings.strategy === 'focus' ? 'focus' : 'normal';
+  const song = current?.track?.title || '肥鱼电台';
+  const artist = current?.track?.artist;
+  const status = transport.message || (!current && state.connected && snapshot?.status === 'idle' ? '当前没有播放曲目' : presentation.label);
+  function close() {
+    trigger.current?.focus({ preventScroll: true });
+    collapse();
+  }
+  function openSettings() {
+    collapse();
+    controller.requestSettings(true);
+    layout.selectPanel('fishfm');
+  }
   React.useEffect(() => {
-    if (!visible) {
-      priorFocus.current = null;
-      if (expanded || menuOpen) closeOverlay();
-      return undefined;
-    }
-    if (!expanded && !menuOpen) { priorFocus.current?.focus?.(); return undefined; }
-    const onKeyDown = event => {
-      if (event.key === 'Escape') { event.preventDefault(); closeOverlay(); }
-      if (menuOpen && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-        const items = Array.from(rootRef.current?.querySelectorAll('.fm-float-menu button:not(:disabled)') ?? []);
-        if (!items.length) return;
-        event.preventDefault();
-        const currentIndex = items.indexOf(document.activeElement);
-        const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-          : event.key === 'ArrowDown' ? (currentIndex + 1) % items.length : (currentIndex - 1 + items.length) % items.length;
-        items[index]?.focus();
-      }
+    if (!visible) { collapse(); return undefined; }
+    if (!shown) return undefined;
+    const outside = event => { if (!root.current?.contains(event.target)) collapse(); };
+    const escape = event => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (root.current?.contains(document.activeElement)) { event.preventDefault(); close(); }
+      else collapse();
     };
-    const onOutside = event => { if (!rootRef.current?.contains(event.target)) closeOverlay(); };
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('pointerdown', onOutside, true);
-    const focusTarget = rootRef.current?.querySelector(expanded ? '.fm-drawer-close' : '.fm-float-menu button');
-    focusTarget?.focus?.();
-    return () => { document.removeEventListener('keydown', onKeyDown); document.removeEventListener('pointerdown', onOutside, true); };
-  }, [visible, expanded, menuOpen]);
-  React.useEffect(() => {
-    if (!visible || (!expanded && !menuOpen)) return undefined;
-    const reposition = () => {
-      const frame = frameRect(), rect = rootRef.current?.getBoundingClientRect();
-      if (frame && rect) setPopup(popupPlacement(frame, rect, menuOpen ? 440 : 320));
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', escape);
     };
-    reposition();
-    window.addEventListener('resize', reposition);
-    return () => window.removeEventListener('resize', reposition);
-  }, [visible, expanded, menuOpen, state.widgetPosition]);
-  React.useEffect(() => {
-    if (!visible) return undefined;
-    const keepInFrame = () => {
-      const root = rootRef.current;
-      const position = controller.getSnapshot().widgetPosition;
-      const frame = frameRect();
-      const rect = root?.getBoundingClientRect();
-      if (!position || !frame || !rect || frame.height <= 0) return;
-      const top = Math.max(4, Math.min(position.top, frame.height - rect.height - 4));
-      if (top !== position.top) controller.setWidgetPosition({ edge: position.edge, top });
-    };
-    keepInFrame();
-    window.addEventListener('resize', keepInFrame);
-    return () => window.removeEventListener('resize', keepInFrame);
-  }, [controller, visible]);
-  function dragStart(event) {
-    if (event.button !== undefined && event.button !== 0) return;
-    const root = rootRef.current;
-    const rect = root?.getBoundingClientRect();
-    const frame = frameRect();
-    if (!rect || !frame) return;
-    drag.current = { startX: event.clientX, startY: event.clientY, left: rect.left - frame.left, top: rect.top - frame.top,
-      width: rect.width, height: rect.height, frameWidth: frame.width, frameHeight: frame.height };
-    closeOverlay();
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* PointerCapture is optional */ }
-    event.preventDefault();
-  }
-  function dragMove(event) {
-    if (!drag.current) return;
-    const next = drag.current;
-    next.left = Math.max(4, Math.min(next.frameWidth - next.width - 4, next.left + event.clientX - next.startX));
-    next.top = Math.max(4, Math.min(next.frameHeight - next.height - 4, next.top + event.clientY - next.startY));
-    next.startX = event.clientX; next.startY = event.clientY;
-    setDragPosition({ left: next.left, top: next.top });
-  }
-  function dragEnd() {
-    if (!drag.current) return;
-    const next = drag.current;
-    const edge = next.left + next.width / 2 < next.frameWidth / 2 ? 'left' : 'right';
-    controller.setWidgetPosition({ edge, top: Math.max(4, Math.min(next.top, next.frameHeight - next.height - 4)) });
-    drag.current = null;
-    setDragPosition(null);
-  }
-  function nudge(event) {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const frame = frameRect();
-    const rect = rootRef.current?.getBoundingClientRect();
-    if (!frame || !rect) return;
-    let edge = state.widgetPosition?.edge ?? 'right';
-    let top = state.widgetPosition?.top ?? frame.height - rect.height - 18;
-    if (event.key === 'ArrowLeft') edge = 'left';
-    if (event.key === 'ArrowRight') edge = 'right';
-    if (event.key === 'ArrowUp') top -= 16;
-    if (event.key === 'ArrowDown') top += 16;
-    if (event.key === 'Home') top = 4;
-    if (event.key === 'End') top = frame.height - rect.height - 4;
-    controller.setWidgetPosition({ edge, top: Math.max(4, Math.min(frame.height - rect.height - 4, top)) });
-  }
+  }, [visible, shown]);
   if (!visible) return null;
-  const position = state.widgetPosition;
-  const style = dragPosition
-    ? { left: `${dragPosition.left}px`, top: `${dragPosition.top}px`, right: 'auto', bottom: 'auto' }
-    : position?.edge === 'left'
-      ? { left: '16px', right: 'auto', top: `${position.top}px`, bottom: 'auto' }
-      : position?.edge === 'right'
-        ? { right: '16px', left: 'auto', top: `${position.top}px`, bottom: 'auto' }
-        : { right: '16px', bottom: '16px', left: 'auto', top: 'auto' };
-  // 未配置推荐模型时「重新找歌」不会生效：悬浮条直接引导打开主面板的电台设置。
+
   const automaticSource = snapshot?.musicAccount?.provider ?? snapshot?.playbackSource?.provider ?? 'netease';
   const errorAction = (() => {
     if (state.errorCode !== 'no_candidates') return { label: state.connected ? '刷新状态' : '重新连接', onClick: controller.refresh };
-    const mode = state.insights?.recommendationMode;
-    if (mode !== 'llm' && state.persona && !state.persona.recommendationRoute?.model) {
-      return { label: '打开电台设置', onClick: () => layout.selectPanel('fishfm') };
-    }
-    if (mode === 'llm') return { label: '重新核对歌单', onClick: () => controller.platformAction('discovery', automaticSource) };
-    return { label: '重新找歌', onClick: () => controller.platformAction('discovery', automaticSource) };
+    const llm = state.insights?.recommendationMode === 'llm';
+    if (!llm && state.persona && !state.persona.recommendationRoute?.model) return { label: '打开电台设置', onClick: openSettings };
+    return { label: llm ? '重新核对歌单' : '重新找歌', onClick: () => controller.platformAction('discovery', automaticSource) };
   })();
-  return h('div', { ref: rootRef, className: 'fm-float', style: { ...style, '--fm-pop-max': `${popup.maxHeight}px` },
-    'data-motion': state.motion || 'full', 'data-dragging': Boolean(dragPosition), 'data-pop-side': popup.side,
-    'data-edge': dragPosition ? 'right' : position?.edge || 'right' },
-    drawerPresence.mounted && h('div', { id: 'fishfm-quick-controls', className: 'fm-float-drawer', role: 'dialog',
-      'data-phase': drawerPresence.phase, onAnimationEnd: drawerPresence.onAnimationEnd,
-      'aria-hidden': expanded ? undefined : true, ref: element => { if (element) element.inert = !expanded; },
-      'aria-label': '音乐快捷控制', 'aria-modal': false },
-      h(SwipeHandle, { onClose: () => setExpanded(false) }),
-      h('div', { className: 'fm-float-drawer-head' }, h('span', { className: 'fm-float-drawer-label' }, 'FISHFM / 快捷控制'),
-        h('button', { type: 'button', className: 'fm-float-icon fm-drawer-close', 'aria-label': '收起快捷控制', onClick: closeOverlay }, h(Svg, { type: 'close' }))),
-      h('div', { className: 'fm-float-drawer-body' },
-        current ? h(React.Fragment, null,
-          h('div', { className: 'fm-float-track' }, h('strong', null, current.track?.title || '正在播放'), h('span', null, current.track?.artist || '未知艺人')),
-          h(PlaybackTimeline, { key: current.playInstanceId, controller, state, progress,
-            playbackLabel: playing ? '正在播放' : paused ? '已暂停' : '等待音乐' }))
-          : h('div', { className: 'fm-float-empty' }, snapshot ? '当前没有播放曲目。可以打开电台设置或导入音乐。' : state.connected ? '正在读取播放状态…' : '本地音乐服务暂时无法连接。'),
-        state.error && h('div', { className: 'fm-notice', 'data-error': true, role: 'alert' }, state.error,
-          ' ', h('button', { className: 'fm-button', type: 'button', disabled: state.busy,
-            onClick: errorAction.onClick },
-            errorAction.label)),
-        snapshot?.lastError && h('div', { className: 'fm-notice', role: 'status' }, playbackNotice(snapshot)),
-        h('div', { className: 'fm-float-controls' },
-          h('button', { type: 'button', className: 'fm-button', disabled: transport.previousDisabled,
-            'aria-label': '播放上一首', 'aria-busy': state.transportPending === 'previous',
-            onClick: () => controller.command('previous') }, h(Svg, { type: 'prev' }), transport.previousLabel),
-          h('button', { type: 'button', className: 'fm-button fm-primary', disabled: transport.playDisabled,
-            'aria-label': transport.label, 'aria-busy': state.transportPending === 'pause',
-            onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { key: transport.icon, type: transport.icon }), transport.label),
-          h('button', { type: 'button', className: 'fm-button', disabled: transport.nextDisabled,
-            'aria-label': '播放下一首', 'aria-busy': state.transportPending === 'next', onClick: () => controller.command('next') }, h(Svg, { type: 'next' }), transport.nextLabel)))),
-    menuPresence.mounted && h('div', { className: 'fm-float-menu', role: 'menu', 'aria-label': '音乐快捷菜单',
-      'data-phase': menuPresence.phase, onAnimationEnd: menuPresence.onAnimationEnd,
-      'aria-hidden': menuOpen ? undefined : true, ref: element => { if (element) element.inert = !menuOpen; } },
-      h('div', { className: 'fm-menu-section' }, '快捷模式'),
-      modes.map(([id, title]) => h('button', { type: 'button', key: id, role: 'menuitemradio', 'aria-checked': mode === id, disabled: blocked,
-        onClick: () => { closeOverlay(); controller.command('setMode', id); } }, h('span', null, title), mode === id && h('span', { className: 'fm-menu-check', 'aria-hidden': true }, '✓'))),
-      h('div', { className: 'fm-menu-sep' }),
-      h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': Boolean(settings.listening), disabled: blocked,
-        onClick: () => controller.command('setListening', !settings.listening) }, h('span', null, 'DeepSeek 自主听歌'), h('span', { className: 'fm-menu-check' }, settings.listening ? '✓' : '')),
-      h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': Boolean(settings.humanPlayback), disabled: blocked,
-        onClick: () => controller.command('setHumanPlayback', !settings.humanPlayback) }, h('span', null, '电脑输出声音'), h('span', { className: 'fm-menu-check' }, settings.humanPlayback ? '✓' : '')),
-      h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': Boolean(settings.discovery), disabled: blocked,
-        onClick: () => controller.command('setDiscovery', !settings.discovery) }, h('span', null, '探索新音乐'), h('span', { className: 'fm-menu-check' }, settings.discovery ? '✓' : '')),
-      h('div', { className: 'fm-menu-sep' }),
-      h('button', { type: 'button', role: 'menuitem', onClick: () => { closeOverlay(); layout.selectPanel('fishfm'); } }, h('span', null, '打开肥鱼电台设置'), h(Svg, { type: 'arrow' })),
-      h('button', { type: 'button', role: 'menuitem', onClick: () => { controller.setWidgetVisible(false); closeOverlay(); } }, h('span', null, '隐藏悬浮条'), h('span', null, '×')),
-      h('div', { className: 'fm-float-hint' }, `当前模式：${modes.find(([id]) => id === mode)?.[1] || '手动点播'}`)),
-    h('div', { className: 'fm-float-pill' },
-      h('button', { type: 'button', className: 'fm-float-handle', 'aria-label': '拖动悬浮条；使用方向键移动并吸附边缘', title: '方向键移动；Home 顶部，End 底部',
-        onPointerDown: dragStart, onPointerMove: dragMove, onPointerUp: dragEnd, onPointerCancel: dragEnd, onKeyDown: nudge }, h(Svg, { type: 'grip' })),
-      h('button', { ref: triggerRef, type: 'button', className: 'fm-float-trigger', 'aria-expanded': expanded, 'aria-controls': 'fishfm-quick-controls',
-        onClick: () => expanded ? closeOverlay() : openDrawer() },
-          h('span', { className: 'fm-float-art', 'aria-hidden': true }, h(PlaybackArtwork, { art: image, active: presentation.active, motion: state.motion,
-            effects: state.playbackEffects, available: state.features?.artwork?.gif })),
-        h('span', { className: 'fm-float-copy' }, h('span', { className: 'fm-float-title' }, current?.track?.title || '肥鱼电台 · 待命'),
-          h('span', { className: 'fm-float-artist' }, current?.track?.artist || (state.connected ? '点击展开快捷控制' : '连接本地音乐服务中')),
-          h('span', { className: 'fm-float-status', role: 'status' }, h(StatusMark, { active: presentation.active }), transport.message || presentation.label))),
-      h('div', { className: 'fm-float-actions' },
-        h('button', { type: 'button', className: 'fm-float-icon', 'aria-label': '播放上一首', title: transport.previousLabel,
-          'aria-busy': state.transportPending === 'previous', disabled: transport.previousDisabled,
-          onClick: () => controller.command('previous') }, h(Svg, { type: 'prev' })),
-        h('button', { type: 'button', className: 'fm-float-icon', 'aria-label': transport.label, title: transport.label,
-          'aria-busy': state.transportPending === 'pause', disabled: transport.playDisabled,
-          onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { key: transport.icon, type: transport.icon })),
-        h('button', { type: 'button', className: 'fm-float-icon', 'aria-label': '播放下一首', title: transport.nextLabel,
-          'aria-busy': state.transportPending === 'next', disabled: transport.nextDisabled,
-          onClick: () => controller.command('next') }, h(Svg, { type: 'next' })),
-        h('button', { type: 'button', className: 'fm-float-icon fm-float-more', 'aria-label': '更多音乐设置',
-        'aria-haspopup': 'menu', 'aria-expanded': menuOpen, onClick: () => menuOpen ? closeOverlay() : openMenu() }, h(Svg, { type: 'more' }))),
-      current?.track?.durationMs > 0 && h(FloatingProgress, { key: current.playInstanceId, progress, durationMs: current.track.durationMs })),
-  );
+  const { size, left, top, right, above, stacked, beside, panelWidth, offset, maxHeight, anchor } = place;
+  const panelStyle = { width: panelWidth, maxHeight, left: offset, [above ? 'bottom' : 'top']: anchor,
+    '--fm-origin-x': `${size / 2 - offset}px`, '--fm-origin-y': above ? '100%' : '0%' };
+  const button = (icon, label, disabled, pending, action) => h('button', {
+    type: 'button', className: 'fm-float-icon', 'aria-label': label, title: label,
+    disabled, 'aria-busy': state.transportPending === pending, onClick: action,
+  }, h(Svg, { type: icon, key: icon }));
+
+  return h('div', { className: 'fm-record-surface', ref: surface },
+    h('div', { className: 'fm-float', ref: root, style: { left, top, width: size, height: size, visibility: size ? 'visible' : 'hidden' },
+      'data-motion': state.motion || 'full', 'data-dragging': Boolean(moving), 'data-expanded': expanded,
+      'data-side': stacked || beside ? 'separate' : right ? 'right' : 'left', 'data-above': above,
+      ...handlers,
+      onPointerEnter: event => { if (event.pointerType !== 'touch' && !moving && !event.buttons) setPreview(true); },
+      onPointerLeave: () => { if (!root.current?.querySelector(':focus-visible')) setPreview(false); },
+      onBlur: event => { if (!event.currentTarget.contains(event.relatedTarget)) setPreview(false); },
+    },
+    h('button', { type: 'button', ref: trigger, className: 'fm-record', 'aria-expanded': expanded,
+      'aria-controls': 'fishfm-quick-controls', 'aria-label': `${song} · ${artist ? artist + ' · ' : ''}${status}，${expanded ? '收起' : '展开'}快捷控制，方向键移动`,
+      'data-playing': presentation.active, 'data-alert': Boolean(state.error || snapshot?.lastError),
+      onFocus: event => { if (event.target.matches(':focus-visible')) setPreview(true); },
+      onKeyDown: nudge, onClick: () => expanded ? close() : setExpanded(true) },
+      h('span', { className: 'fm-record-turn', 'aria-hidden': true },
+        h('span', { className: 'fm-record-pressing' },
+          h('span', { className: 'fm-record-label' },
+            h(PlaybackArtwork, { art: presentation.art, active: presentation.active, motion: state.motion,
+              effects: state.playbackEffects, available: state.features?.artwork?.gif })))),
+      h(RecordProgress, { progress, durationMs: current?.track?.durationMs })),
+    presence.mounted && !moving && h('div', { id: 'fishfm-quick-controls', className: 'fm-float-drawer', style: panelStyle,
+      'data-phase': presence.phase, onAnimationEnd: presence.onAnimationEnd, 'aria-hidden': !shown,
+      ref: element => { if (element) element.inert = !shown; },
+      role: expanded ? 'dialog' : 'group', 'aria-label': '音乐快捷控制' },
+      h('div', { className: 'fm-record-head' },
+        h('div', { className: 'fm-record-song', title: [song, artist, status].filter(Boolean).join(' · ') },
+          h('strong', null, song), artist && h('span', null, artist)),
+        h('div', { className: 'fm-float-actions' },
+          button('prev', '播放上一首', transport.previousDisabled, 'previous', () => controller.command('previous')),
+          button(transport.icon, transport.label, transport.playDisabled, 'pause',
+            () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause()),
+          button('next', '播放下一首', transport.nextDisabled, 'next', () => controller.command('next')))),
+      expanded && h('div', { className: 'fm-record-detail' },
+        h('div', { className: 'fm-record-section' },
+          current ? h(PlaybackTimeline, { key: current.playInstanceId, controller, state, progress, playbackLabel: status })
+            : h('div', { className: 'fm-record-empty' }, status),
+          state.error && h('div', { className: 'fm-notice', 'data-error': true, role: 'alert' }, state.error, ' ',
+            h('button', { className: 'fm-button', type: 'button', disabled: state.busy, onClick: errorAction.onClick }, errorAction.label)),
+          snapshot?.lastError && h('div', { className: 'fm-notice', role: 'status' }, playbackNotice(snapshot))),
+        h(VolumeControl, { controller, state }),
+        h('div', { className: 'fm-record-modes', role: 'group', 'aria-label': mode === 'manual' ? '听歌方式，当前仅手动点播' : '听歌方式' },
+          modes.map(([id, name, desc]) => h('button', { type: 'button', key: id, title: desc, disabled: !state.connected || state.busy,
+            'aria-pressed': mode === id, onClick: () => controller.command('setMode', id) }, name))),
+        h('div', { className: 'fm-record-foot' },
+          h('button', { type: 'button', onClick: openSettings }, '电台设置'),
+          h('button', { type: 'button', onClick: () => { collapse(); controller.setWidgetVisible(false); } }, '隐藏悬浮窗'),
+          h('button', { type: 'button', 'aria-label': '收起快捷控制', onClick: close }, '收起'))))));
 }

@@ -88,19 +88,18 @@ window.__ModuleLoader__.load({
       }
       :is(.fishfm,.fm-float):not([data-motion=full]) .fm-primary:after { display:none; }
       @media(prefers-reduced-motion:reduce) { .fm-primary:after { display:none; } }
-      .fm-widget-pref[aria-pressed=true] { color:var(--fm-accent-ink); background:var(--fm-accent-soft); }
       .fm-hero { display:grid; grid-template-columns:minmax(0,1fr) 88px; align-items:center; gap:10px 14px;
         padding:16px; margin-bottom:12px; background:var(--fm-surface); border:1px solid var(--fm-line);
         border-radius:12px; box-shadow:var(--fm-shadow); animation:fm-rise var(--fm-page) var(--fm-ease) both; }
       .fm-art { grid-column:2; grid-row:1 / span 2; display:grid; place-items:center;
         background:transparent; }
       .fm-art img { width:88px; height:106px; object-fit:contain; animation:fm-swap var(--fm-base) var(--fm-ease); }
-      .fm-art picture,.fm-float-art picture { display:block; width:100%; }
+      .fm-art picture { display:block; width:100%; }
       .fm-hero-copy { grid-column:1; grid-row:1; min-width:0; }
-      .fm-live,.fm-float-status { display:flex; align-items:center; gap:7px; color:var(--fm-muted); font-size:11px; }
-      .fm-dot,.fm-float-dot { display:inline-block; width:6px; height:6px; flex:none;
+      .fm-live { display:flex; align-items:center; gap:7px; color:var(--fm-muted); font-size:11px; }
+      .fm-dot { display:inline-block; width:6px; height:6px; flex:none;
         border-radius:50%; background:var(--fm-ok); }
-      .fm-dot[data-off=true],.fm-float-dot[data-off=true] { background:var(--fm-warn); }
+      .fm-dot[data-off=true] { background:var(--fm-warn); }
       .fm-track { margin:6px 0 3px!important; font-size:22px; font-weight:650;
         letter-spacing:-.5px; line-height:1.3; overflow-wrap:anywhere; }
       .fm-artist { color:var(--fm-muted); font-size:12px; }
@@ -352,7 +351,6 @@ window.__ModuleLoader__.load({
         margin-top:8px; color:var(--fm-faint); font-size:10px; }
       .fm-library-pages { display:flex; align-items:center; gap:7px; }
       .fm-library-pages .fm-button { min-height:28px; padding:3px 8px; font-size:11px; }
-      .fm-float { position:absolute; z-index:25; pointer-events:auto; width:310px; max-width:calc(100% - 24px); }
       .fm-spectrum-bg { position:absolute; z-index:1; overflow:hidden; pointer-events:none;
         contain:strict; }
       .fm-spectrum-bg:not([data-ready]) { display:none; }
@@ -365,55 +363,100 @@ window.__ModuleLoader__.load({
       :is([data-ds-dark-theme],.dark,[data-theme=dark]) .fm-spectrum-bg canvas { color:#b8b8b8; opacity:.48; }
       .fm-spectrum-bg[data-active=false] canvas { opacity:.26; }
       :is([data-ds-dark-theme],.dark,[data-theme=dark]) .fm-spectrum-bg[data-active=false] canvas { opacity:.24; }
-      .fm-float-pill { display:flex; align-items:center; gap:6px; padding:6px;
-        border:1px solid var(--fm-line); border-radius:11px; background:var(--fm-raised); box-shadow:var(--fm-popup-shadow); }
-      .fm-float-art { display:grid; place-items:center; width:34px; height:38px; flex:none;
-        background:transparent; }
-      .fm-float-art img { display:block; width:34px; height:38px; object-fit:contain; animation:fm-swap var(--fm-fast) var(--fm-ease); }
-      .fm-float-trigger { display:flex; align-items:center; gap:8px; min-width:0; flex:1; padding:0;
-        border:0; background:transparent; color:inherit; text-align:left; }
-      .fm-float-copy { display:block; min-width:0; flex:1; }
-      .fm-float-title,.fm-float-artist { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-      .fm-float-title { font-size:11px; font-weight:550; line-height:1.35; }
-      .fm-float-artist { margin-top:2px; color:var(--fm-muted); font-size:10px; line-height:1.35; }
-      .fm-float-status { margin-top:2px; font-size:9px; line-height:1.3; }
-      .fm-float-actions { display:flex; align-items:center; gap:2px; }
-      .fm-float-icon,.fm-float-handle { display:grid; place-items:center; width:29px; height:29px;
-        flex:none; padding:0; border:0; border-radius:6px; background:transparent; color:var(--fm-muted);
-        transition:background var(--fm-fast) var(--fm-ease),transform var(--fm-press) var(--fm-ease); }
-      .fm-float-icon:hover,.fm-float-handle:hover { background:var(--fm-hover); color:var(--fm-accent-ink); }
-      .fm-float-handle { width:17px; touch-action:none; cursor:grab!important; }
-      .fm-float-handle:active { cursor:grabbing!important; }
-      .fm-float-handle svg { width:13px; height:13px; }
-      .fm-float-drawer,.fm-float-menu { position:absolute; right:0; bottom:calc(100% + 9px);
-        border:1px solid var(--fm-line); border-radius:10px; background:var(--fm-raised);
-        box-shadow:var(--fm-popup-shadow); transform-origin:bottom right;
-        animation:fm-pop-in var(--fm-base) var(--fm-ease) both; }
-      .fm-float[data-edge=left] :is(.fm-float-drawer,.fm-float-menu) { left:0; right:auto; transform-origin:bottom left; }
-      .fm-float[data-pop-side=below] :is(.fm-float-drawer,.fm-float-menu) { top:calc(100% + 9px); bottom:auto; transform-origin:top right; }
-      .fm-float[data-edge=left][data-pop-side=below] :is(.fm-float-drawer,.fm-float-menu) { transform-origin:top left; }
-      :is(.fm-float-drawer,.fm-float-menu)[data-phase=exit] { animation:fm-pop-out var(--fm-fast) var(--fm-ease) both; pointer-events:none; }
-      .fm-float-drawer { width:min(330px,calc(100vw - 28px)); overflow:hidden; max-height:var(--fm-pop-max,70vh); }
-      .fm-float-drawer-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 12px 7px; }
-      .fm-float-drawer-label { color:var(--fm-muted); font-size:10px; font-weight:550; }
-      .fm-float-drawer-body { padding:0 12px 13px; overflow:auto; max-height:calc(var(--fm-pop-max,70vh) - 52px); }
-      .fm-float-track { padding:5px 0 0; }
-      .fm-float-track strong { display:block; font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
-      .fm-float-track span { display:block; margin-top:3px; color:var(--fm-muted); font-size:11px; }
-      .fm-float-controls { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:13px; }
-      .fm-float-empty { padding:8px 0; color:var(--fm-muted); font-size:11px; }
-      .fm-float-menu { z-index:3; width:220px; padding:5px; max-height:var(--fm-pop-max,70vh); overflow:auto; }
-      .fm-float-menu button { display:flex; align-items:center; justify-content:space-between; gap:10px;
-        width:100%; min-height:33px; padding:6px 9px; border:0; border-radius:5px;
-        background:transparent; color:var(--fm-ink); text-align:left; font-size:11px; }
-      .fm-float-menu button:hover,.fm-float-menu button:focus-visible { background:var(--fm-hover); }
-      .fm-menu-section { padding:6px 9px 4px; color:var(--fm-faint); font-size:9px; }
-      .fm-menu-check { color:var(--fm-accent-ink); font-weight:600; }
-      .fm-menu-sep { height:1px; margin:5px 4px; background:var(--fm-line); }
-      .fm-float-hint { padding:6px 8px 3px; color:var(--fm-faint); font-size:9px; }
-      .fm-handle { display:grid; place-items:center; width:100%; height:24px; padding:0;
-        border:0; background:transparent; touch-action:none; cursor:grab!important; }
-      .fm-handle-bar { width:30px; height:3px; border-radius:9px; background:var(--fm-line-strong); }
+      /* Native caption and macOS traffic lights are part of shell.overlay. The full
+         measurement surface must not intercept clicks or become a no-drag region. */
+      .fm-record-surface { position:absolute; z-index:25; pointer-events:none!important; inset:8px;
+        top:calc(8px + var(--dsh-frame-overlay-top,var(--dsh-frame-top-clearance,0px))); }
+      .fm-float { position:absolute; border-radius:50%; pointer-events:auto; user-select:none; }
+      /* DSH applies squircle corners to controls, even at 50% radius. */
+      .fm-float,.fm-float .fm-record,.fm-record *,.fm-float .fm-float-icon { corner-shape:round; }
+      .fm-record,.fm-float-drawer { -webkit-app-region:no-drag; }
+      .fm-float button.fm-record { position:absolute; inset:0; z-index:2; padding:0; border:0; border-radius:50%;
+        touch-action:none; cursor:grab; background:#10131b; box-shadow:0 5px 13px #11182d35,0 1px 3px #10131b48,
+          inset 0 0 0 1px #ffffff38; }
+      .fm-float[data-dragging=true] .fm-record { cursor:grabbing; box-shadow:0 9px 22px #11182d50; }
+      .fm-record * { pointer-events:none; }
+      .fm-record-turn,.fm-record-pressing,.fm-record-progress { position:absolute; inset:0; width:100%; height:100%; border-radius:50%; }
+      .fm-record-pressing { display:grid; place-items:center; overflow:hidden;
+        background:radial-gradient(circle,transparent 47%,#0003 49%,transparent 51% 55%,#0005 56%,transparent 57% 63%,#0007 64%,transparent 65%),
+          repeating-radial-gradient(circle,#ffffff13 0 .5px,#0002 1px 1.75px),
+          conic-gradient(from 18deg,#141720,#383c49 11%,#11141e 18%,#151722 35%,#454d5a 43%,#161925 49%,#0e1118 62%,#2a3042 72%,#62687a 81%,#151824 91%,#141720);
+        box-shadow:inset 0 0 0 3px #10121b,inset 0 0 0 4px #ffffff22; }
+      .fm-record-label { display:grid; place-items:center; width:51%; height:51%; overflow:hidden; border-radius:50%;
+        background:linear-gradient(145deg,#edf8ff,#98cbff); box-shadow:0 0 0 2px #111521,0 0 0 3px #ffffff40; }
+      .fm-record-label picture,.fm-record-label img { width:100%; height:100%; display:block; min-height:0; object-fit:cover;
+        object-position:50% 32%; -webkit-user-drag:none; }
+      .fm-record-label picture { transform:scale(1.15); }
+      .fm-record-progress { transform:rotate(-90deg); fill:none; stroke:#7bbcff; stroke-width:2.2; stroke-linecap:round; }
+      .fm-record-progress circle { transition:stroke-dashoffset 200ms linear; }
+      .fm-record[data-alert=true]:after { content:''; position:absolute; right:2px; top:5px; width:9px; height:9px;
+        background:var(--fm-warn); border-radius:50%; box-shadow:0 0 0 2px var(--fm-raised); }
+      @keyframes fm-record-spin { to { transform:rotate(1turn); } }
+      .fm-float[data-motion=full] .fm-record-pressing { animation:fm-record-spin 14s linear infinite paused; }
+      .fm-float[data-motion=full] .fm-record[data-playing=true] .fm-record-pressing { animation-play-state:running; }
+      .fm-float[data-motion=full][data-expanded=true] .fm-record-turn { animation:fm-record-spin 620ms cubic-bezier(.38,.02,.14,1); }
+      .fm-float-drawer { position:absolute; display:flex; flex-direction:column; pointer-events:auto;
+        border-radius:36px; color:var(--fm-ink); background:var(--fm-raised);
+        box-shadow:var(--fm-popup-shadow),inset 0 0 0 1px var(--fm-line);
+        transform-origin:var(--fm-origin-x) var(--fm-origin-y); }
+      .fm-float[data-above=true] .fm-float-drawer { flex-direction:column-reverse; }
+      .fm-float[data-expanded=true] .fm-float-drawer,.fm-float[data-side=separate] .fm-float-drawer { border-radius:20px; }
+      .fm-float[data-side=left][data-above=true] .fm-float-drawer { border-bottom-right-radius:36px; }
+      .fm-float[data-side=right][data-above=true] .fm-float-drawer { border-bottom-left-radius:36px; }
+      .fm-float[data-side=left][data-above=false] .fm-float-drawer { border-top-right-radius:36px; }
+      .fm-float[data-side=right][data-above=false] .fm-float-drawer { border-top-left-radius:36px; }
+      .fm-record-head { flex:none; display:flex; align-items:center; justify-content:center; flex-direction:column;
+        height:72px; gap:3px; padding:0 16px; touch-action:none; cursor:grab; }
+      .fm-float[data-side=right] .fm-record-head { padding-left:82px; }
+      .fm-float[data-side=left] .fm-record-head { padding-right:82px; }
+      .fm-record-song { display:flex; width:100%; align-items:baseline; justify-content:center; gap:6px; line-height:18px; }
+      .fm-record-song>* { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .fm-record-song strong { font-size:13px; font-weight:600; }
+      .fm-record-song span { flex-shrink:2; font-size:11px; color:var(--fm-muted); }
+      .fm-float-actions { display:flex; align-items:center; justify-content:space-evenly; width:100%; max-width:158px; }
+      .fm-float-actions .fm-float-icon { display:grid; place-items:center; padding:0; width:34px; height:34px;
+        border-radius:50%; color:var(--fm-ink); border:0; background:none; touch-action:none; }
+      .fm-float-icon:disabled { pointer-events:none; }
+      .fm-float-actions .fm-float-icon:hover { background:var(--fm-hover); }
+      .fm-float-actions .fm-float-icon:nth-child(2) { color:var(--fm-on-accent); background:var(--fm-accent); }
+      .fm-float-actions .fm-float-icon:nth-child(2):hover { background:var(--fm-accent-hover); }
+      .fm-record-detail { padding:10px 16px; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+      .fm-record-detail .fm-volume { width:100%; grid-template-columns:auto minmax(0,1fr) 34px; margin:4px 0 7px; }
+      .fm-record-detail .fm-volume-mute { min-height:32px; min-width:28px; padding:4px; }
+      .fm-record-detail .fm-seek { margin:0; }
+      .fm-record-detail .fm-seek-tooltip { top:calc(50% + 6px); bottom:auto; }
+      .fm-record-detail .fm-time,.fm-record-empty { color:var(--fm-muted); font-size:11px; }
+      .fm-record-detail .fm-time span:last-child { white-space:nowrap; }
+      .fm-record-modes,.fm-record-foot { display:flex; align-items:center; gap:3px; flex-wrap:wrap; }
+      .fm-record-modes { background:var(--fm-sunken); border-radius:10px; padding:3px; }
+      .fm-record-modes button,.fm-record-foot button { padding:5px; border:0; border-radius:7px; font-size:12px;
+        background:none; color:var(--fm-muted); white-space:nowrap; }
+      .fm-record-modes button { flex:1; }
+      .fm-record-modes button:hover,.fm-record-foot button:hover { color:var(--fm-accent-ink); background:var(--fm-hover); }
+      .fm-record-modes button[aria-pressed=true] { background:var(--fm-raised); box-shadow:var(--fm-card-shadow);
+        color:var(--fm-accent-ink); font-weight:600; }
+      .fm-record-foot { margin-top:7px; justify-content:space-between; }
+      .fm-record-foot button { font-size:11px; }
+      .fm-float-drawer[data-phase=exit] { animation:fm-pop-out var(--fm-fast) var(--fm-ease); pointer-events:none; }
+      .fm-float-drawer[data-phase=enter] { animation:fm-rise var(--fm-fast) var(--fm-ease); }
+      .fm-float[data-motion=full] .fm-float-drawer[data-phase=enter] { animation:fm-record-unfold 210ms var(--fm-spring); }
+      .fm-float[data-motion=full][data-expanded=true] .fm-float-drawer[data-phase=enter] { animation:fm-record-reveal 560ms var(--fm-ease); }
+      .fm-float[data-motion=full] .fm-record-detail>* {
+        animation:fm-record-row 260ms var(--fm-ease) calc(160ms + var(--fm-step) * 62ms) backwards; }
+      .fm-record-detail>*:nth-child(1) { --fm-step:0; }
+      .fm-record-detail>*:nth-child(2) { --fm-step:1; }
+      .fm-record-detail>*:nth-child(3) { --fm-step:2; }
+      .fm-record-detail>*:nth-child(4) { --fm-step:3; }
+      .fm-float[data-above=true] { --fm-row-start:12px; }
+      .fm-float[data-motion=full][data-above=true] .fm-record-detail>* { animation-delay:calc(346ms - var(--fm-step) * 62ms); }
+      @keyframes fm-record-unfold { from { opacity:0; transform:scale(.58,.84); } }
+      @keyframes fm-record-reveal { from { clip-path:circle(72px at var(--fm-origin-x) var(--fm-origin-y)); }
+        to { clip-path:circle(150% at var(--fm-origin-x) var(--fm-origin-y)); } }
+      @keyframes fm-record-row { from { opacity:0; transform:translateY(var(--fm-row-start,-10px)); } }
+      @media (pointer:coarse) {
+        .fm-float-actions .fm-float-icon { width:44px; height:44px; }
+        .fm-record-modes button,.fm-record-foot button { min-height:40px; }
+      }
       .fm-feedback-filters { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
       .fm-feedback-filters .fm-library-search { flex:1 1 140px; min-width:0; width:auto; }
       .fm-feedback-filters select { max-width:100%; }
@@ -441,8 +484,6 @@ window.__ModuleLoader__.load({
       @keyframes fm-pop-in { from{opacity:0;transform:translateY(var(--fm-motion-shift)) scale(.97)} to{opacity:1;transform:none} }
       @keyframes fm-pop-out { from{opacity:1;transform:none} to{opacity:0;transform:translateY(var(--fm-motion-shift)) scale(.98)} }
       @keyframes fm-wave { from{transform:scaleY(.35)} to{transform:scaleY(1)} }
-      @keyframes fm-settle { from{transform:scale(.985)} to{transform:scale(1)} }
-      .fm-float[data-dragging=false] .fm-float-pill { animation:fm-settle var(--fm-base) var(--fm-ease); }
       @container fishfm (max-width:640px) { .fm-settings-content{grid-template-columns:1fr;gap:16px} .fm-settings-shell>summary .fm-disclosure-meta{margin-left:auto;font-size:10px} }
       @container fishfm (max-width:460px) {
         .fm-top-actions{flex:1 1 100%;min-width:0;max-width:100%;flex-wrap:wrap}
@@ -452,7 +493,7 @@ window.__ModuleLoader__.load({
       @container fishfm (max-width:740px) { .fm-grid,.fm-management{grid-template-columns:1fr;gap:12px} .fm-hero{grid-template-columns:minmax(0,1fr) 80px;padding:14px;gap:10px} .fm-art img{width:80px;height:96px} .fm-track{font-size:21px} }
       @container fishfm (max-width:460px) { .fm-top{gap:8px} .fm-heading{flex:1 1 108px;gap:8px} .fm-brand{width:28px;height:28px} .fishfm h1{font-size:18px;white-space:nowrap} .fm-top-actions{width:auto;flex-shrink:0} .fm-top-actions .fm-button{padding:6px 8px;gap:5px} .fm-subtitle{display:none} .fm-hero{grid-template-columns:minmax(0,1fr) 64px;padding:12px;gap:8px} .fm-art img{width:64px;height:82px} .fm-track{font-size:18px} .fm-controls .fm-button{padding:5px 8px;min-height:32px;font-size:11px} .fm-controls .fm-feedback-actions{margin-left:0} .fm-library-search{width:100%} .fm-summary-actions .fm-button{width:100%} .fm-library-foot{flex-wrap:wrap} .fm-profile-details .fm-badge{white-space:normal} }
       @container fishfm (max-width:460px) { .fm-art{grid-row:1} .fm-controls{grid-column:1/-1} }
-      @media(max-width:600px) { .fishfm{padding:12px} .fm-float{width:290px} }
+      @media(max-width:600px) { .fishfm{padding:12px} }
       @media(prefers-reduced-motion:reduce) { :is(.fishfm,.fm-float) *, :is(.fishfm,.fm-float){animation:none!important;transition:none!important;scroll-behavior:auto!important} }
       :is(.fishfm,.fm-float)[data-motion=off] *, :is(.fishfm,.fm-float)[data-motion=off]{animation:none!important;transition:none!important}
       :is(.fishfm,.fm-float)[data-motion=reduced] .fm-wave i { animation:none; }
@@ -708,13 +749,13 @@ window.__ModuleLoader__.load({
       /* Only newly visible content enters. Keep the dock, focus and form state in place. */
       .fm-wrap > [data-fm-page]:not([hidden]) {
         transition:opacity var(--fm-fast) ease-out,transform var(--fm-base) var(--fm-ease); }
-      .fm-dock-track, :is(.fm-transport,.fm-float-actions,.fm-float-controls) svg { transition:opacity var(--fm-fast) ease-out,transform var(--fm-fast) var(--fm-ease); }
+      .fm-dock-track, :is(.fm-transport,.fm-float-actions) svg { transition:opacity var(--fm-fast) ease-out,transform var(--fm-fast) var(--fm-ease); }
       @starting-style {
         .fm-wrap > [data-fm-page]:not([hidden]) { opacity:.5; }
         .fishfm[data-motion=full] .fm-wrap > [data-fm-page]:not([hidden]) {
           transform:translateY(5px); }
         .fm-dock-track { opacity:.35; }
-        :is(.fishfm,.fm-float)[data-motion=full] :is(.fm-transport,.fm-float-actions,.fm-float-controls) svg {
+        :is(.fishfm,.fm-float)[data-motion=full] :is(.fm-transport,.fm-float-actions) svg {
           opacity:.45; transform:scale(.78); }
       }
       @media(prefers-reduced-motion:reduce) {
@@ -779,17 +820,6 @@ window.__ModuleLoader__.load({
       .fm-volume-slider::-webkit-slider-runnable-track { height:4px; transition:height 140ms ease; }
       .fm-volume-slider:hover::-webkit-slider-runnable-track { height:6px; }
       .fm-volume-slider:hover::-webkit-slider-thumb { margin-top:-3px; }
-      .fm-float-pill { position:relative; overflow:hidden; border-radius:13px;
-        background:color-mix(in srgb,var(--fm-raised) 92%,transparent);
-        backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-        box-shadow:var(--fm-popup-shadow),var(--fm-inner-rim); }
-      .fm-float-progress { position:absolute; left:0; right:0; bottom:0; height:2px;
-        background:color-mix(in srgb,var(--fm-line) 65%,transparent); pointer-events:none; }
-      .fm-float-progress>i { display:block; height:100%; transform-origin:left; transition:transform 200ms linear; background:var(--fm-accent); border-radius:0 2px 2px 0; }
-      .fm-float-drawer { border-radius:13px; background:color-mix(in srgb,var(--fm-raised) 95%,transparent);
-        backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
-      .fm-float-controls { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
-      .fm-float-controls .fm-button { padding:6px 8px; white-space:nowrap; }
       .fm-discover-page .fm-discoveries-card { padding:6px 18px 14px; }
       .fm-discover-page .fm-discoveries-card>summary .fm-label::before { content:none; }
       .fm-badge[data-tone=info] { color:var(--fm-accent-ink); background:var(--fm-accent-soft);
@@ -1076,11 +1106,29 @@ window.__ModuleLoader__.load({
       return '新歌推荐暂时不可用；先播常听的歌曲。';
     }
 
-    function popupPlacement(frame, bar, requestedHeight = 340) {
-      const above = Math.max(0, bar.top - frame.top - 12);
-      const below = Math.max(0, frame.bottom - bar.bottom - 12);
-      const side = above >= requestedHeight || above >= below ? 'above' : 'below';
-      return { side, maxHeight: Math.max(0, Math.min(requestedHeight, side === 'above' ? above : below)) };
+    // All coordinates are relative to the usable overlay, after native window insets.
+    const RECORD_SIZE = 72;
+    function recordPlacement({ width, height }, position, expanded = false) {
+      const size = Math.max(0, Math.min(RECORD_SIZE, width, height));
+      const maxX = width - size, maxY = height - size;
+      const clamp = (value, limit) => Math.max(0, Math.min(limit, value));
+      // v1 kept only edge and top. Preserve that initial side without docking future moves.
+      const left = clamp(Number.isFinite(position?.left) ? position.left : position?.edge === 'left' ? 8 : maxX - 8, maxX);
+      const top = clamp(Number.isFinite(position?.top) ? position.top : maxY - 8, maxY);
+      const right = left <= maxX / 2, above = top > maxY / 2;
+      const room = right ? width - left : left + size;
+      const vertical = above ? top : maxY - top;
+      // A short window can fit more of the controls beside the record. In a
+      // narrow, tall window put them above/below it instead, leaving the disc put.
+      const beside = expanded && vertical + size < 244 && room - size >= 232;
+      const stacked = room < 232 && (vertical >= 244 || (room < 190 && vertical >= 128));
+      const panelWidth = Math.min(expanded ? 294 : 244, stacked ? width : beside ? room - size : room);
+      const offset = stacked ? clamp(left + (size - panelWidth) / 2, width - panelWidth) - left
+        : right ? (beside ? size : 0) : (beside ? 0 : size) - panelWidth;
+      const maxHeight = beside ? Math.min(260, height) : vertical + (stacked ? 0 : size);
+      const inset = beside ? (above ? height - top - size : top) : 0;
+      const anchor = stacked ? size : -Math.min(inset, Math.max(0, maxHeight - size - vertical));
+      return { left, top, size, right, above, stacked, beside, panelWidth, offset, maxHeight, anchor };
     }
 
     // src/ui/client/guide.mjs
@@ -1145,12 +1193,12 @@ window.__ModuleLoader__.load({
 
     // src/ui/client/controller.mjs
     const WIDGET_VISIBLE_KEY = 'fishfm.widget.visible.v1';
-    const WIDGET_POSITION_KEY = 'fishfm.widget.position.v1';
+    const WIDGET_POSITION_KEY = 'fishfm.widget.position.v2';
     const MOTION_KEY = 'fishfm.motion.v1';
     const PLAYBACK_EFFECTS_KEY = 'fishfm.playback.effects.v1';
     const SPECTRUM_VISIBLE_KEY = 'fishfm.spectrum.visible.v1';
     const SETTINGS_LAYOUT_KEY = 'fishfm.settings.layout.v1';
-    const DEFAULT_SETTINGS_ORDER = ['modes', 'library', 'model', 'network', 'interface'];
+    const DEFAULT_SETTINGS_ORDER = ['modes', 'library', 'model', 'network', 'interface', 'widget'];
     const WIDE_SETTINGS_TILES = new Set(['library', 'interface']);
     const normalizeSettingsLayout = raw => {
       const seen = new Set();
@@ -1226,7 +1274,8 @@ window.__ModuleLoader__.load({
         login: null, imported: null, importAttempts: [], library: { total: 0, tracks: [] },
         profileState: 'idle', profileError: '',
         widgetVisible: readPreference(WIDGET_VISIBLE_KEY, true) !== false,
-        widgetPosition: readPreference(WIDGET_POSITION_KEY, null),
+        widgetPosition: readPreference(WIDGET_POSITION_KEY, readPreference('fishfm.widget.position.v1', null)),
+        settingsRequested: false,
         playbackEffects: readPreference(PLAYBACK_EFFECTS_KEY, false) === true,
         spectrumVisible: readPreference(SPECTRUM_VISIBLE_KEY, true) !== false,
         motion: ['full', 'reduced', 'off'].includes(readPreference(MOTION_KEY, 'full')) ? readPreference(MOTION_KEY, 'full') : 'full',
@@ -1804,6 +1853,7 @@ window.__ModuleLoader__.load({
             if (libraryRead === controller) { libraryRead = null; emit({ libraryBusy: false }); }
           }
         },
+        requestSettings(requested) { emit({ settingsRequested: requested }); },
         setWidgetVisible(visible) {
           const next = Boolean(visible);
           writePreference(WIDGET_VISIBLE_KEY, next);
@@ -1815,8 +1865,8 @@ window.__ModuleLoader__.load({
           emit({ spectrumVisible: next });
         },
         setWidgetPosition(position) {
-          const next = position && ['left', 'right'].includes(position.edge) && Number.isFinite(position.top)
-            ? { edge: position.edge, top: Math.round(position.top) } : null;
+          const next = Number.isFinite(position?.left) && Number.isFinite(position?.top)
+            ? { left: Math.round(position.left), top: Math.round(position.top) } : null;
           writePreference(WIDGET_POSITION_KEY, next);
           emit({ widgetPosition: next });
         },
@@ -2199,46 +2249,6 @@ window.__ModuleLoader__.load({
       }, [open, level]);
       return { mounted: open || retained, phase: open ? 'enter' : 'exit',
         onAnimationEnd: event => { if (!open && event.target === event.currentTarget) setRetained(false); } };
-    }
-
-    // Adapted from dsh-api-dashboard v1.4.5 client/client.js:92-135 under MIT.
-    // Pointer-driven downward swipe closes the quick-control drawer; Escape and
-    // the close button remain available to keyboard users.
-    function SwipeHandle({ onClose }) {
-      const st = React.useRef({ y0: 0, dy: 0, t0: 0, drawer: null, dragging: false });
-      const setT = (el, dy, anim) => {
-        if (!el) return;
-        el.style.transition = anim ? 'transform var(--fm-base) var(--fm-ease)' : 'none';
-        el.style.transform = dy > 0 ? `translateY(${dy}px)` : '';
-      };
-      const down = (e) => {
-        const s = st.current;
-        s.y0 = e.clientY; s.dy = 0; s.t0 = Date.now(); s.dragging = true;
-        s.drawer = e.currentTarget.closest('.fm-float-drawer');
-        if (s.drawer) s.drawer.style.transition = 'none';
-        try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* PointerCapture is optional */ }
-      };
-      const move = (e) => {
-        const s = st.current;
-        if (!s.dragging) return;
-        s.dy = Math.max(0, e.clientY - s.y0);
-        setT(s.drawer, s.dy, false);
-      };
-      const end = () => {
-        const s = st.current;
-        if (!s.dragging) return;
-        s.dragging = false;
-        const elapsed = Math.max(1, Date.now() - s.t0);
-        const fast = s.dy > 24 && s.dy / elapsed > .55;
-        if (s.dy > 72 || fast) {
-          // The shared presence transition owns exit and its reduced-motion timing.
-          if (s.drawer) { s.drawer.style.transition = ''; s.drawer.style.transform = ''; }
-          onClose();
-        } else setT(s.drawer, 0, true);
-      };
-      return h('button', { type: 'button', className: 'fm-handle', 'aria-label': '向下滑动或按下收起快捷控制', title: '向下滑动收起',
-        onPointerDown: down, onPointerMove: move, onPointerUp: end, onPointerCancel: end,
-        onClick: (e) => { if (e.detail === 0) onClose(); } }, h('span', { className: 'fm-handle-bar' }));
     }
 
     // src/ui/client/timeline.mjs
@@ -3074,8 +3084,8 @@ window.__ModuleLoader__.load({
       // first frame only renders the visible tab instead of all four.
       const [mountedViews, setMountedViews] = React.useState(() => new Set([view]));
       const settingsLayout = state.settingsLayout ?? {
-        order: ['modes', 'library', 'model', 'network', 'interface'],
-        sizes: { modes: 'compact', library: 'compact', model: 'compact', network: 'compact', interface: 'compact' },
+        order: ['modes', 'library', 'model', 'network', 'interface', 'widget'],
+        sizes: {},
         autoFill: true,
       };
       const autoFill = settingsLayout.autoFill !== false;
@@ -3341,7 +3351,7 @@ window.__ModuleLoader__.load({
           title: '界面与指南',
           pill: `${motionText} · 频谱${state.spectrumVisible ? '开' : '关'}`,
           pillTone: 'neutral',
-          sub: `表达「${exprText}」 · 悬浮条${state.widgetVisible ? '显示' : '隐藏'} · 使用指南`,
+          sub: `表达「${exprText}」 · 使用指南`,
           canWide: true,
           body: h('div', { className: 'fm-tile-wide-grid' },
             h('div', null,
@@ -3361,11 +3371,25 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', id: `${rateId}-spectrum`, className: 'fm-toggle', role: 'switch',
                   'aria-label': '背景频谱', 'aria-checked': Boolean(state.spectrumVisible),
                   onClick: () => controller.setSpectrumVisible(!state.spectrumVisible) }, h('span'))),
-              h('p', { className: 'fm-note' }, '对话区左缘的 ASCII 频谱背景；模拟观感，非音频测量，随窗口与会话宽度自适应。'),
-              h('div', { className: 'fm-widget-note' }, h(Svg, { type: 'grip' }),
-                h('span', null, state.widgetVisible ? '离开面板后显示，可拖动吸附。' : '悬浮条已隐藏，可随时显示。'), h('button', { type: 'button', className: 'fm-button fm-widget-pref',
-                  'aria-pressed': state.widgetVisible, 'aria-label': '显示或隐藏悬浮条',
-                  onClick: () => controller.setWidgetVisible(!state.widgetVisible) }, state.widgetVisible ? '隐藏' : '显示')))),
+              h('p', { className: 'fm-note' }, '对话区左缘的 ASCII 频谱背景；模拟观感，非音频测量，随窗口与会话宽度自适应。'))),
+        },
+        widget: {
+          title: '悬浮窗',
+          pill: state.widgetVisible ? '已开启' : '已关闭',
+          pillTone: state.widgetVisible ? 'accent' : 'neutral',
+          sub: '离开电台后，在 DSH 内显示可拖动的唱片',
+          canWide: false,
+          body: h(React.Fragment, null,
+            h('div', { className: 'fm-motion-row' },
+              h('label', { htmlFor: `${rateId}-widget` }, '显示唱片悬浮窗'),
+              h('button', { id: `${rateId}-widget`, type: 'button', role: 'switch', className: 'fm-toggle',
+                'aria-label': '显示唱片悬浮窗', 'aria-checked': state.widgetVisible,
+                onClick: () => controller.setWidgetVisible(!state.widgetVisible) }, h('span'))),
+            h('p', { className: 'fm-note' }, '悬停可切歌，点击可调进度、音量和听歌方式。拖动唱片可自由摆放。'),
+            h('div', { className: 'fm-widget-note' },
+              h('span', null, state.widgetPosition ? '位置保存在本机' : '默认位于右下角'),
+              h('button', { type: 'button', className: 'fm-button', disabled: !state.widgetPosition,
+                onClick: () => controller.setWidgetPosition(null) }, '重置位置'))),
         },
       });
       const allExpanded = settingsLayout.order.every(id => (settingsLayout.sizes?.[id] || 'compact') !== 'compact');
@@ -3460,6 +3484,11 @@ window.__ModuleLoader__.load({
         setMountedViews(current => current.has(value) ? current : new Set(current).add(value));
         if (loadProfile) controller.ensureProfile();
       };
+      React.useLayoutEffect(() => {
+        if (!state.settingsRequested) return;
+        controller.requestSettings(false);
+        selectView('settings');
+      }, [controller, state.settingsRequested]);
       const guideStep = step => {
         controller.setGuideStage(step);
         selectView(step === 'listen' ? 'listen' : 'settings', false);
@@ -3566,233 +3595,206 @@ window.__ModuleLoader__.load({
     }
 
     // src/ui/client/floating.mjs
-    function FloatingProgress({ progress, durationMs }) {
+    function RecordProgress({ progress, durationMs }) {
       const positionMs = React.useSyncExternalStore(progress.subscribe, progress.read);
-      const ratio = Math.min(1, Math.max(0, positionMs / durationMs));
-      return h('div', { className: 'fm-float-progress', 'aria-hidden': true },
-        h('i', { style: { transform: `scaleX(${ratio})` } }));
+      const ratio = durationMs > 0 ? Math.min(1, Math.max(0, positionMs / durationMs)) : 0;
+      return h('svg', { className: 'fm-record-progress', viewBox: '0 0 72 72', 'aria-hidden': true },
+        h('circle', { cx: 36, cy: 36, r: 34.5, pathLength: 1, strokeDasharray: '1 1', strokeDashoffset: 1 - ratio }));
+    }
+
+    // The shell's overlay spans the native caption too. Measure our inset, absolutely
+    // positioned surface, never the slot's potentially zero-sized wrapper.
+    function useRecordPosition(controller, visible, position, expanded, collapse, setPreview) {
+      const surface = React.useRef(null);
+      const [frame, setFrame] = React.useState({ width: 0, height: 0 });
+      const [moving, setMoving] = React.useState(null);
+      const pointer = React.useRef(null), suppressClick = React.useRef(false);
+      const place = recordPlacement(frame, moving ?? position, expanded);
+
+      React.useLayoutEffect(() => {
+        if (!visible) return undefined;
+        const element = surface.current;
+        const measure = () => {
+          const { width, height } = element.getBoundingClientRect();
+          setFrame({ width, height });
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        const cancel = () => { pointer.current = null; setMoving(null); };
+        window.addEventListener('blur', cancel);
+        return () => {
+          observer.disconnect();
+          window.removeEventListener('blur', cancel);
+          cancel();
+        };
+      }, [visible]);
+
+      function start(event) {
+        if (pointer.current || event.isPrimary === false || event.button !== 0) return;
+        suppressClick.current = false;
+        if (event.target.closest('.fm-record-detail')) return;
+        const target = event.target.closest('button') || event.currentTarget;
+        try { target.setPointerCapture(event.pointerId); } catch { return; }
+        pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY,
+          left: place.left, top: place.top, threshold: event.pointerType === 'touch' ? 9 : 6 };
+      }
+      function move(event) {
+        const drag = pointer.current;
+        if (!drag || drag.id !== event.pointerId) return;
+        const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+        if (!drag.next) {
+          if (Math.hypot(dx, dy) < drag.threshold) return;
+          // A transport button may disappear as we drag. Capture on the stable
+          // parent before collapsing it, and ignore the old target's lost capture.
+          event.currentTarget.setPointerCapture(event.pointerId);
+          suppressClick.current = true;
+          collapse();
+        }
+        const { left, top } = recordPlacement(frame, { left: drag.left + dx, top: drag.top + dy });
+        drag.next = { left, top };
+        setMoving(drag.next);
+      }
+      function finish(event) {
+        const drag = pointer.current;
+        if (!drag || drag.id !== event.pointerId) return;
+        if (event.type === 'lostpointercapture' && event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        pointer.current = null;
+        setMoving(null);
+        if (event.type === 'pointerup' && drag.next) {
+          controller.setWidgetPosition(drag.next);
+          // A captured mouse still over the disc gets no new pointerenter on drop.
+          const hit = document.elementFromPoint(event.clientX, event.clientY);
+          if (event.pointerType === 'mouse' && hit?.closest('.fm-record')) setPreview(true);
+        }
+      }
+      function nudge(event) {
+        const step = event.shiftKey ? 1 : 12;
+        const keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step],
+          ArrowDown: [0, step], Home: [0, -frame.height], End: [0, frame.height] };
+        if (!Object.hasOwn(keys, event.key) || pointer.current) return;
+        event.preventDefault();
+        const [dx, dy] = keys[event.key];
+        controller.setWidgetPosition(recordPlacement(frame, { left: place.left + dx, top: place.top + dy }));
+      }
+      return { surface, place, moving, nudge,
+        handlers: { onPointerDown: start, onPointerMove: move, onPointerUp: finish, onPointerCancel: finish,
+          onLostPointerCapture: finish, onClickCapture: event => {
+            if (suppressClick.current && event.detail) { event.preventDefault(); event.stopPropagation(); }
+          } } };
     }
 
     function FloatingPlayer({ controller, layout, usePanelInfo }) {
       const activePanelId = typeof usePanelInfo === 'function' ? usePanelInfo(info => info.activePanelId) : null;
       const state = useOverlayState(controller, activePanelId, 'widgetVisible');
+      const visible = state.widgetVisible && activePanelId !== 'fishfm';
       const [expanded, setExpanded] = React.useState(false);
-      const [menuOpen, setMenuOpen] = React.useState(false);
-      const [dragPosition, setDragPosition] = React.useState(null);
-      const [popup, setPopup] = React.useState({ side: 'above', maxHeight: 340 });
-      const drawerPresence = usePresence(expanded, state.motion);
-      const menuPresence = usePresence(menuOpen, state.motion);
-      const rootRef = React.useRef(null);
-      const triggerRef = React.useRef(null);
-      const priorFocus = React.useRef(null);
-      const drag = React.useRef(null);
-      // Slot entries may add a zero-size wrapper. Position against the shell's
-      // actual overlay frame, which owns absolute positioning and edge docking.
-      const frameRect = () => {
-        const root = rootRef.current;
-        return (root?.closest?.('[data-shell-overlay]') ?? root?.parentElement)?.getBoundingClientRect();
-      };
-      const snapshot = state.snapshot;
-      const current = snapshot?.current;
-      const playing = snapshot?.status === 'playing';
-      const paused = snapshot?.paused === true;
-      const settings = snapshot?.settings || {};
-      const mode = !settings.listening ? (settings.humanPlayback ? 'manual' : 'off') : !settings.humanPlayback ? 'silent' : settings.strategy === 'focus' ? 'focus' : 'normal';
+      const [preview, setPreview] = React.useState(false);
+      const root = React.useRef(null), trigger = React.useRef(null);
+      function collapse() { setExpanded(false); setPreview(false); }
+      const { surface, place, moving, nudge, handlers } = useRecordPosition(controller, visible, state.widgetPosition, expanded, collapse, setPreview);
+      const shown = !moving && (preview || expanded);
+      const presence = usePresence(shown, state.motion);
+      const snapshot = state.snapshot, current = snapshot?.current;
       const presentation = playbackPresentation(snapshot, state.connected);
       const transport = playbackControls(state);
-      const visible = state.widgetVisible && activePanelId !== 'fishfm';
       const progress = useProgressClock(current, visible && presentation.active && !snapshot?.seekPending);
-      const image = presentation.art;
-      const blocked = !state.connected || state.busy;
-      function openDrawer() { priorFocus.current = document.activeElement; setMenuOpen(false); setExpanded(true); }
-      function openMenu() { priorFocus.current = document.activeElement; setExpanded(false); setMenuOpen(true); }
-      function closeOverlay() { setExpanded(false); setMenuOpen(false); }
+      const settings = snapshot?.settings || {};
+      const mode = !settings.listening ? (settings.humanPlayback ? 'manual' : 'off') : !settings.humanPlayback ? 'silent' : settings.strategy === 'focus' ? 'focus' : 'normal';
+      const song = current?.track?.title || '肥鱼电台';
+      const artist = current?.track?.artist;
+      const status = transport.message || (!current && state.connected && snapshot?.status === 'idle' ? '当前没有播放曲目' : presentation.label);
+      function close() {
+        trigger.current?.focus({ preventScroll: true });
+        collapse();
+      }
+      function openSettings() {
+        collapse();
+        controller.requestSettings(true);
+        layout.selectPanel('fishfm');
+      }
       React.useEffect(() => {
-        if (!visible) {
-          priorFocus.current = null;
-          if (expanded || menuOpen) closeOverlay();
-          return undefined;
-        }
-        if (!expanded && !menuOpen) { priorFocus.current?.focus?.(); return undefined; }
-        const onKeyDown = event => {
-          if (event.key === 'Escape') { event.preventDefault(); closeOverlay(); }
-          if (menuOpen && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-            const items = Array.from(rootRef.current?.querySelectorAll('.fm-float-menu button:not(:disabled)') ?? []);
-            if (!items.length) return;
-            event.preventDefault();
-            const currentIndex = items.indexOf(document.activeElement);
-            const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-              : event.key === 'ArrowDown' ? (currentIndex + 1) % items.length : (currentIndex - 1 + items.length) % items.length;
-            items[index]?.focus();
-          }
+        if (!visible) { collapse(); return undefined; }
+        if (!shown) return undefined;
+        const outside = event => { if (!root.current?.contains(event.target)) collapse(); };
+        const escape = event => {
+          if (event.key !== 'Escape' || event.defaultPrevented) return;
+          if (root.current?.contains(document.activeElement)) { event.preventDefault(); close(); }
+          else collapse();
         };
-        const onOutside = event => { if (!rootRef.current?.contains(event.target)) closeOverlay(); };
-        document.addEventListener('keydown', onKeyDown);
-        document.addEventListener('pointerdown', onOutside, true);
-        const focusTarget = rootRef.current?.querySelector(expanded ? '.fm-drawer-close' : '.fm-float-menu button');
-        focusTarget?.focus?.();
-        return () => { document.removeEventListener('keydown', onKeyDown); document.removeEventListener('pointerdown', onOutside, true); };
-      }, [visible, expanded, menuOpen]);
-      React.useEffect(() => {
-        if (!visible || (!expanded && !menuOpen)) return undefined;
-        const reposition = () => {
-          const frame = frameRect(), rect = rootRef.current?.getBoundingClientRect();
-          if (frame && rect) setPopup(popupPlacement(frame, rect, menuOpen ? 440 : 320));
+        document.addEventListener('pointerdown', outside, true);
+        document.addEventListener('focusin', outside);
+        document.addEventListener('keydown', escape);
+        return () => {
+          document.removeEventListener('pointerdown', outside, true);
+          document.removeEventListener('focusin', outside);
+          document.removeEventListener('keydown', escape);
         };
-        reposition();
-        window.addEventListener('resize', reposition);
-        return () => window.removeEventListener('resize', reposition);
-      }, [visible, expanded, menuOpen, state.widgetPosition]);
-      React.useEffect(() => {
-        if (!visible) return undefined;
-        const keepInFrame = () => {
-          const root = rootRef.current;
-          const position = controller.getSnapshot().widgetPosition;
-          const frame = frameRect();
-          const rect = root?.getBoundingClientRect();
-          if (!position || !frame || !rect || frame.height <= 0) return;
-          const top = Math.max(4, Math.min(position.top, frame.height - rect.height - 4));
-          if (top !== position.top) controller.setWidgetPosition({ edge: position.edge, top });
-        };
-        keepInFrame();
-        window.addEventListener('resize', keepInFrame);
-        return () => window.removeEventListener('resize', keepInFrame);
-      }, [controller, visible]);
-      function dragStart(event) {
-        if (event.button !== undefined && event.button !== 0) return;
-        const root = rootRef.current;
-        const rect = root?.getBoundingClientRect();
-        const frame = frameRect();
-        if (!rect || !frame) return;
-        drag.current = { startX: event.clientX, startY: event.clientY, left: rect.left - frame.left, top: rect.top - frame.top,
-          width: rect.width, height: rect.height, frameWidth: frame.width, frameHeight: frame.height };
-        closeOverlay();
-        try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* PointerCapture is optional */ }
-        event.preventDefault();
-      }
-      function dragMove(event) {
-        if (!drag.current) return;
-        const next = drag.current;
-        next.left = Math.max(4, Math.min(next.frameWidth - next.width - 4, next.left + event.clientX - next.startX));
-        next.top = Math.max(4, Math.min(next.frameHeight - next.height - 4, next.top + event.clientY - next.startY));
-        next.startX = event.clientX; next.startY = event.clientY;
-        setDragPosition({ left: next.left, top: next.top });
-      }
-      function dragEnd() {
-        if (!drag.current) return;
-        const next = drag.current;
-        const edge = next.left + next.width / 2 < next.frameWidth / 2 ? 'left' : 'right';
-        controller.setWidgetPosition({ edge, top: Math.max(4, Math.min(next.top, next.frameHeight - next.height - 4)) });
-        drag.current = null;
-        setDragPosition(null);
-      }
-      function nudge(event) {
-        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
-        event.preventDefault();
-        const frame = frameRect();
-        const rect = rootRef.current?.getBoundingClientRect();
-        if (!frame || !rect) return;
-        let edge = state.widgetPosition?.edge ?? 'right';
-        let top = state.widgetPosition?.top ?? frame.height - rect.height - 18;
-        if (event.key === 'ArrowLeft') edge = 'left';
-        if (event.key === 'ArrowRight') edge = 'right';
-        if (event.key === 'ArrowUp') top -= 16;
-        if (event.key === 'ArrowDown') top += 16;
-        if (event.key === 'Home') top = 4;
-        if (event.key === 'End') top = frame.height - rect.height - 4;
-        controller.setWidgetPosition({ edge, top: Math.max(4, Math.min(frame.height - rect.height - 4, top)) });
-      }
+      }, [visible, shown]);
       if (!visible) return null;
-      const position = state.widgetPosition;
-      const style = dragPosition
-        ? { left: `${dragPosition.left}px`, top: `${dragPosition.top}px`, right: 'auto', bottom: 'auto' }
-        : position?.edge === 'left'
-          ? { left: '16px', right: 'auto', top: `${position.top}px`, bottom: 'auto' }
-          : position?.edge === 'right'
-            ? { right: '16px', left: 'auto', top: `${position.top}px`, bottom: 'auto' }
-            : { right: '16px', bottom: '16px', left: 'auto', top: 'auto' };
-      // 未配置推荐模型时「重新找歌」不会生效：悬浮条直接引导打开主面板的电台设置。
+
       const automaticSource = snapshot?.musicAccount?.provider ?? snapshot?.playbackSource?.provider ?? 'netease';
       const errorAction = (() => {
         if (state.errorCode !== 'no_candidates') return { label: state.connected ? '刷新状态' : '重新连接', onClick: controller.refresh };
-        const mode = state.insights?.recommendationMode;
-        if (mode !== 'llm' && state.persona && !state.persona.recommendationRoute?.model) {
-          return { label: '打开电台设置', onClick: () => layout.selectPanel('fishfm') };
-        }
-        if (mode === 'llm') return { label: '重新核对歌单', onClick: () => controller.platformAction('discovery', automaticSource) };
-        return { label: '重新找歌', onClick: () => controller.platformAction('discovery', automaticSource) };
+        const llm = state.insights?.recommendationMode === 'llm';
+        if (!llm && state.persona && !state.persona.recommendationRoute?.model) return { label: '打开电台设置', onClick: openSettings };
+        return { label: llm ? '重新核对歌单' : '重新找歌', onClick: () => controller.platformAction('discovery', automaticSource) };
       })();
-      return h('div', { ref: rootRef, className: 'fm-float', style: { ...style, '--fm-pop-max': `${popup.maxHeight}px` },
-        'data-motion': state.motion || 'full', 'data-dragging': Boolean(dragPosition), 'data-pop-side': popup.side,
-        'data-edge': dragPosition ? 'right' : position?.edge || 'right' },
-        drawerPresence.mounted && h('div', { id: 'fishfm-quick-controls', className: 'fm-float-drawer', role: 'dialog',
-          'data-phase': drawerPresence.phase, onAnimationEnd: drawerPresence.onAnimationEnd,
-          'aria-hidden': expanded ? undefined : true, ref: element => { if (element) element.inert = !expanded; },
-          'aria-label': '音乐快捷控制', 'aria-modal': false },
-          h(SwipeHandle, { onClose: () => setExpanded(false) }),
-          h('div', { className: 'fm-float-drawer-head' }, h('span', { className: 'fm-float-drawer-label' }, 'FISHFM / 快捷控制'),
-            h('button', { type: 'button', className: 'fm-float-icon fm-drawer-close', 'aria-label': '收起快捷控制', onClick: closeOverlay }, h(Svg, { type: 'close' }))),
-          h('div', { className: 'fm-float-drawer-body' },
-            current ? h(React.Fragment, null,
-              h('div', { className: 'fm-float-track' }, h('strong', null, current.track?.title || '正在播放'), h('span', null, current.track?.artist || '未知艺人')),
-              h(PlaybackTimeline, { key: current.playInstanceId, controller, state, progress,
-                playbackLabel: playing ? '正在播放' : paused ? '已暂停' : '等待音乐' }))
-              : h('div', { className: 'fm-float-empty' }, snapshot ? '当前没有播放曲目。可以打开电台设置或导入音乐。' : state.connected ? '正在读取播放状态…' : '本地音乐服务暂时无法连接。'),
-            state.error && h('div', { className: 'fm-notice', 'data-error': true, role: 'alert' }, state.error,
-              ' ', h('button', { className: 'fm-button', type: 'button', disabled: state.busy,
-                onClick: errorAction.onClick },
-                errorAction.label)),
-            snapshot?.lastError && h('div', { className: 'fm-notice', role: 'status' }, playbackNotice(snapshot)),
-            h('div', { className: 'fm-float-controls' },
-              h('button', { type: 'button', className: 'fm-button', disabled: transport.previousDisabled,
-                'aria-label': '播放上一首', 'aria-busy': state.transportPending === 'previous',
-                onClick: () => controller.command('previous') }, h(Svg, { type: 'prev' }), transport.previousLabel),
-              h('button', { type: 'button', className: 'fm-button fm-primary', disabled: transport.playDisabled,
-                'aria-label': transport.label, 'aria-busy': state.transportPending === 'pause',
-                onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { key: transport.icon, type: transport.icon }), transport.label),
-              h('button', { type: 'button', className: 'fm-button', disabled: transport.nextDisabled,
-                'aria-label': '播放下一首', 'aria-busy': state.transportPending === 'next', onClick: () => controller.command('next') }, h(Svg, { type: 'next' }), transport.nextLabel)))),
-        menuPresence.mounted && h('div', { className: 'fm-float-menu', role: 'menu', 'aria-label': '音乐快捷菜单',
-          'data-phase': menuPresence.phase, onAnimationEnd: menuPresence.onAnimationEnd,
-          'aria-hidden': menuOpen ? undefined : true, ref: element => { if (element) element.inert = !menuOpen; } },
-          h('div', { className: 'fm-menu-section' }, '快捷模式'),
-          modes.map(([id, title]) => h('button', { type: 'button', key: id, role: 'menuitemradio', 'aria-checked': mode === id, disabled: blocked,
-            onClick: () => { closeOverlay(); controller.command('setMode', id); } }, h('span', null, title), mode === id && h('span', { className: 'fm-menu-check', 'aria-hidden': true }, '✓'))),
-          h('div', { className: 'fm-menu-sep' }),
-          h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': Boolean(settings.listening), disabled: blocked,
-            onClick: () => controller.command('setListening', !settings.listening) }, h('span', null, 'DeepSeek 自主听歌'), h('span', { className: 'fm-menu-check' }, settings.listening ? '✓' : '')),
-          h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': Boolean(settings.humanPlayback), disabled: blocked,
-            onClick: () => controller.command('setHumanPlayback', !settings.humanPlayback) }, h('span', null, '电脑输出声音'), h('span', { className: 'fm-menu-check' }, settings.humanPlayback ? '✓' : '')),
-          h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': Boolean(settings.discovery), disabled: blocked,
-            onClick: () => controller.command('setDiscovery', !settings.discovery) }, h('span', null, '探索新音乐'), h('span', { className: 'fm-menu-check' }, settings.discovery ? '✓' : '')),
-          h('div', { className: 'fm-menu-sep' }),
-          h('button', { type: 'button', role: 'menuitem', onClick: () => { closeOverlay(); layout.selectPanel('fishfm'); } }, h('span', null, '打开肥鱼电台设置'), h(Svg, { type: 'arrow' })),
-          h('button', { type: 'button', role: 'menuitem', onClick: () => { controller.setWidgetVisible(false); closeOverlay(); } }, h('span', null, '隐藏悬浮条'), h('span', null, '×')),
-          h('div', { className: 'fm-float-hint' }, `当前模式：${modes.find(([id]) => id === mode)?.[1] || '手动点播'}`)),
-        h('div', { className: 'fm-float-pill' },
-          h('button', { type: 'button', className: 'fm-float-handle', 'aria-label': '拖动悬浮条；使用方向键移动并吸附边缘', title: '方向键移动；Home 顶部，End 底部',
-            onPointerDown: dragStart, onPointerMove: dragMove, onPointerUp: dragEnd, onPointerCancel: dragEnd, onKeyDown: nudge }, h(Svg, { type: 'grip' })),
-          h('button', { ref: triggerRef, type: 'button', className: 'fm-float-trigger', 'aria-expanded': expanded, 'aria-controls': 'fishfm-quick-controls',
-            onClick: () => expanded ? closeOverlay() : openDrawer() },
-              h('span', { className: 'fm-float-art', 'aria-hidden': true }, h(PlaybackArtwork, { art: image, active: presentation.active, motion: state.motion,
-                effects: state.playbackEffects, available: state.features?.artwork?.gif })),
-            h('span', { className: 'fm-float-copy' }, h('span', { className: 'fm-float-title' }, current?.track?.title || '肥鱼电台 · 待命'),
-              h('span', { className: 'fm-float-artist' }, current?.track?.artist || (state.connected ? '点击展开快捷控制' : '连接本地音乐服务中')),
-              h('span', { className: 'fm-float-status', role: 'status' }, h(StatusMark, { active: presentation.active }), transport.message || presentation.label))),
-          h('div', { className: 'fm-float-actions' },
-            h('button', { type: 'button', className: 'fm-float-icon', 'aria-label': '播放上一首', title: transport.previousLabel,
-              'aria-busy': state.transportPending === 'previous', disabled: transport.previousDisabled,
-              onClick: () => controller.command('previous') }, h(Svg, { type: 'prev' })),
-            h('button', { type: 'button', className: 'fm-float-icon', 'aria-label': transport.label, title: transport.label,
-              'aria-busy': state.transportPending === 'pause', disabled: transport.playDisabled,
-              onClick: () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause() }, h(Svg, { key: transport.icon, type: transport.icon })),
-            h('button', { type: 'button', className: 'fm-float-icon', 'aria-label': '播放下一首', title: transport.nextLabel,
-              'aria-busy': state.transportPending === 'next', disabled: transport.nextDisabled,
-              onClick: () => controller.command('next') }, h(Svg, { type: 'next' })),
-            h('button', { type: 'button', className: 'fm-float-icon fm-float-more', 'aria-label': '更多音乐设置',
-            'aria-haspopup': 'menu', 'aria-expanded': menuOpen, onClick: () => menuOpen ? closeOverlay() : openMenu() }, h(Svg, { type: 'more' }))),
-          current?.track?.durationMs > 0 && h(FloatingProgress, { key: current.playInstanceId, progress, durationMs: current.track.durationMs })),
-      );
+      const { size, left, top, right, above, stacked, beside, panelWidth, offset, maxHeight, anchor } = place;
+      const panelStyle = { width: panelWidth, maxHeight, left: offset, [above ? 'bottom' : 'top']: anchor,
+        '--fm-origin-x': `${size / 2 - offset}px`, '--fm-origin-y': above ? '100%' : '0%' };
+      const button = (icon, label, disabled, pending, action) => h('button', {
+        type: 'button', className: 'fm-float-icon', 'aria-label': label, title: label,
+        disabled, 'aria-busy': state.transportPending === pending, onClick: action,
+      }, h(Svg, { type: icon, key: icon }));
+
+      return h('div', { className: 'fm-record-surface', ref: surface },
+        h('div', { className: 'fm-float', ref: root, style: { left, top, width: size, height: size, visibility: size ? 'visible' : 'hidden' },
+          'data-motion': state.motion || 'full', 'data-dragging': Boolean(moving), 'data-expanded': expanded,
+          'data-side': stacked || beside ? 'separate' : right ? 'right' : 'left', 'data-above': above,
+          ...handlers,
+          onPointerEnter: event => { if (event.pointerType !== 'touch' && !moving && !event.buttons) setPreview(true); },
+          onPointerLeave: () => { if (!root.current?.querySelector(':focus-visible')) setPreview(false); },
+          onBlur: event => { if (!event.currentTarget.contains(event.relatedTarget)) setPreview(false); },
+        },
+        h('button', { type: 'button', ref: trigger, className: 'fm-record', 'aria-expanded': expanded,
+          'aria-controls': 'fishfm-quick-controls', 'aria-label': `${song} · ${artist ? artist + ' · ' : ''}${status}，${expanded ? '收起' : '展开'}快捷控制，方向键移动`,
+          'data-playing': presentation.active, 'data-alert': Boolean(state.error || snapshot?.lastError),
+          onFocus: event => { if (event.target.matches(':focus-visible')) setPreview(true); },
+          onKeyDown: nudge, onClick: () => expanded ? close() : setExpanded(true) },
+          h('span', { className: 'fm-record-turn', 'aria-hidden': true },
+            h('span', { className: 'fm-record-pressing' },
+              h('span', { className: 'fm-record-label' },
+                h(PlaybackArtwork, { art: presentation.art, active: presentation.active, motion: state.motion,
+                  effects: state.playbackEffects, available: state.features?.artwork?.gif })))),
+          h(RecordProgress, { progress, durationMs: current?.track?.durationMs })),
+        presence.mounted && !moving && h('div', { id: 'fishfm-quick-controls', className: 'fm-float-drawer', style: panelStyle,
+          'data-phase': presence.phase, onAnimationEnd: presence.onAnimationEnd, 'aria-hidden': !shown,
+          ref: element => { if (element) element.inert = !shown; },
+          role: expanded ? 'dialog' : 'group', 'aria-label': '音乐快捷控制' },
+          h('div', { className: 'fm-record-head' },
+            h('div', { className: 'fm-record-song', title: [song, artist, status].filter(Boolean).join(' · ') },
+              h('strong', null, song), artist && h('span', null, artist)),
+            h('div', { className: 'fm-float-actions' },
+              button('prev', '播放上一首', transport.previousDisabled, 'previous', () => controller.command('previous')),
+              button(transport.icon, transport.label, transport.playDisabled, 'pause',
+                () => transport.action === 'pause' ? controller.command('pause') : controller.playOrPause()),
+              button('next', '播放下一首', transport.nextDisabled, 'next', () => controller.command('next')))),
+          expanded && h('div', { className: 'fm-record-detail' },
+            h('div', { className: 'fm-record-section' },
+              current ? h(PlaybackTimeline, { key: current.playInstanceId, controller, state, progress, playbackLabel: status })
+                : h('div', { className: 'fm-record-empty' }, status),
+              state.error && h('div', { className: 'fm-notice', 'data-error': true, role: 'alert' }, state.error, ' ',
+                h('button', { className: 'fm-button', type: 'button', disabled: state.busy, onClick: errorAction.onClick }, errorAction.label)),
+              snapshot?.lastError && h('div', { className: 'fm-notice', role: 'status' }, playbackNotice(snapshot))),
+            h(VolumeControl, { controller, state }),
+            h('div', { className: 'fm-record-modes', role: 'group', 'aria-label': mode === 'manual' ? '听歌方式，当前仅手动点播' : '听歌方式' },
+              modes.map(([id, name, desc]) => h('button', { type: 'button', key: id, title: desc, disabled: !state.connected || state.busy,
+                'aria-pressed': mode === id, onClick: () => controller.command('setMode', id) }, name))),
+            h('div', { className: 'fm-record-foot' },
+              h('button', { type: 'button', onClick: openSettings }, '电台设置'),
+              h('button', { type: 'button', onClick: () => { collapse(); controller.setWidgetVisible(false); } }, '隐藏悬浮窗'),
+              h('button', { type: 'button', 'aria-label': '收起快捷控制', onClick: close }, '收起'))))));
     }
 
     // src/ui/client/spectrum-bars.mjs

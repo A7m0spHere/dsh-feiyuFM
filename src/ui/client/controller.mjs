@@ -2,12 +2,12 @@ import { sourceNames, EXPRESSION_LABELS } from './shared.mjs';
 import { playbackControls, recommendationFeedback } from './presentation.mjs';
 import { GUIDE_KEY, storedGuideStatus, firstUseDecision } from './guide.mjs';
 const WIDGET_VISIBLE_KEY = 'fishfm.widget.visible.v1';
-const WIDGET_POSITION_KEY = 'fishfm.widget.position.v1';
+const WIDGET_POSITION_KEY = 'fishfm.widget.position.v2';
 const MOTION_KEY = 'fishfm.motion.v1';
 const PLAYBACK_EFFECTS_KEY = 'fishfm.playback.effects.v1';
 const SPECTRUM_VISIBLE_KEY = 'fishfm.spectrum.visible.v1';
 const SETTINGS_LAYOUT_KEY = 'fishfm.settings.layout.v1';
-const DEFAULT_SETTINGS_ORDER = ['modes', 'library', 'model', 'network', 'interface'];
+const DEFAULT_SETTINGS_ORDER = ['modes', 'library', 'model', 'network', 'interface', 'widget'];
 const WIDE_SETTINGS_TILES = new Set(['library', 'interface']);
 const normalizeSettingsLayout = raw => {
   const seen = new Set();
@@ -83,7 +83,8 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
     login: null, imported: null, importAttempts: [], library: { total: 0, tracks: [] },
     profileState: 'idle', profileError: '',
     widgetVisible: readPreference(WIDGET_VISIBLE_KEY, true) !== false,
-    widgetPosition: readPreference(WIDGET_POSITION_KEY, null),
+    widgetPosition: readPreference(WIDGET_POSITION_KEY, readPreference('fishfm.widget.position.v1', null)),
+    settingsRequested: false,
     playbackEffects: readPreference(PLAYBACK_EFFECTS_KEY, false) === true,
     spectrumVisible: readPreference(SPECTRUM_VISIBLE_KEY, true) !== false,
     motion: ['full', 'reduced', 'off'].includes(readPreference(MOTION_KEY, 'full')) ? readPreference(MOTION_KEY, 'full') : 'full',
@@ -661,6 +662,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
         if (libraryRead === controller) { libraryRead = null; emit({ libraryBusy: false }); }
       }
     },
+    requestSettings(requested) { emit({ settingsRequested: requested }); },
     setWidgetVisible(visible) {
       const next = Boolean(visible);
       writePreference(WIDGET_VISIBLE_KEY, next);
@@ -672,8 +674,8 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
       emit({ spectrumVisible: next });
     },
     setWidgetPosition(position) {
-      const next = position && ['left', 'right'].includes(position.edge) && Number.isFinite(position.top)
-        ? { edge: position.edge, top: Math.round(position.top) } : null;
+      const next = Number.isFinite(position?.left) && Number.isFinite(position?.top)
+        ? { left: Math.round(position.left), top: Math.round(position.top) } : null;
       writePreference(WIDGET_POSITION_KEY, next);
       emit({ widgetPosition: next });
     },

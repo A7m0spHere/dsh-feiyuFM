@@ -54,8 +54,8 @@ export function Panel({ controller, back }) {
   // first frame only renders the visible tab instead of all four.
   const [mountedViews, setMountedViews] = React.useState(() => new Set([view]));
   const settingsLayout = state.settingsLayout ?? {
-    order: ['modes', 'library', 'model', 'network', 'interface'],
-    sizes: { modes: 'compact', library: 'compact', model: 'compact', network: 'compact', interface: 'compact' },
+    order: ['modes', 'library', 'model', 'network', 'interface', 'widget'],
+    sizes: {},
     autoFill: true,
   };
   const autoFill = settingsLayout.autoFill !== false;
@@ -321,7 +321,7 @@ export function Panel({ controller, back }) {
       title: '界面与指南',
       pill: `${motionText} · 频谱${state.spectrumVisible ? '开' : '关'}`,
       pillTone: 'neutral',
-      sub: `表达「${exprText}」 · 悬浮条${state.widgetVisible ? '显示' : '隐藏'} · 使用指南`,
+      sub: `表达「${exprText}」 · 使用指南`,
       canWide: true,
       body: h('div', { className: 'fm-tile-wide-grid' },
         h('div', null,
@@ -341,11 +341,25 @@ export function Panel({ controller, back }) {
             h('button', { type: 'button', id: `${rateId}-spectrum`, className: 'fm-toggle', role: 'switch',
               'aria-label': '背景频谱', 'aria-checked': Boolean(state.spectrumVisible),
               onClick: () => controller.setSpectrumVisible(!state.spectrumVisible) }, h('span'))),
-          h('p', { className: 'fm-note' }, '对话区左缘的 ASCII 频谱背景；模拟观感，非音频测量，随窗口与会话宽度自适应。'),
-          h('div', { className: 'fm-widget-note' }, h(Svg, { type: 'grip' }),
-            h('span', null, state.widgetVisible ? '离开面板后显示，可拖动吸附。' : '悬浮条已隐藏，可随时显示。'), h('button', { type: 'button', className: 'fm-button fm-widget-pref',
-              'aria-pressed': state.widgetVisible, 'aria-label': '显示或隐藏悬浮条',
-              onClick: () => controller.setWidgetVisible(!state.widgetVisible) }, state.widgetVisible ? '隐藏' : '显示')))),
+          h('p', { className: 'fm-note' }, '对话区左缘的 ASCII 频谱背景；模拟观感，非音频测量，随窗口与会话宽度自适应。'))),
+    },
+    widget: {
+      title: '悬浮窗',
+      pill: state.widgetVisible ? '已开启' : '已关闭',
+      pillTone: state.widgetVisible ? 'accent' : 'neutral',
+      sub: '离开电台后，在 DSH 内显示可拖动的唱片',
+      canWide: false,
+      body: h(React.Fragment, null,
+        h('div', { className: 'fm-motion-row' },
+          h('label', { htmlFor: `${rateId}-widget` }, '显示唱片悬浮窗'),
+          h('button', { id: `${rateId}-widget`, type: 'button', role: 'switch', className: 'fm-toggle',
+            'aria-label': '显示唱片悬浮窗', 'aria-checked': state.widgetVisible,
+            onClick: () => controller.setWidgetVisible(!state.widgetVisible) }, h('span'))),
+        h('p', { className: 'fm-note' }, '悬停可切歌，点击可调进度、音量和听歌方式。拖动唱片可自由摆放。'),
+        h('div', { className: 'fm-widget-note' },
+          h('span', null, state.widgetPosition ? '位置保存在本机' : '默认位于右下角'),
+          h('button', { type: 'button', className: 'fm-button', disabled: !state.widgetPosition,
+            onClick: () => controller.setWidgetPosition(null) }, '重置位置'))),
     },
   });
   const allExpanded = settingsLayout.order.every(id => (settingsLayout.sizes?.[id] || 'compact') !== 'compact');
@@ -440,6 +454,11 @@ export function Panel({ controller, back }) {
     setMountedViews(current => current.has(value) ? current : new Set(current).add(value));
     if (loadProfile) controller.ensureProfile();
   };
+  React.useLayoutEffect(() => {
+    if (!state.settingsRequested) return;
+    controller.requestSettings(false);
+    selectView('settings');
+  }, [controller, state.settingsRequested]);
   const guideStep = step => {
     controller.setGuideStage(step);
     selectView(step === 'listen' ? 'listen' : 'settings', false);

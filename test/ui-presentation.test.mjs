@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterLibrary, playbackPresentation, playbackControls, popupPlacement, discoveryPresentation, playbackNotice } from '../src/ui/client/presentation.mjs';
+import { filterLibrary, playbackPresentation, playbackControls, recordPlacement, discoveryPresentation, playbackNotice } from '../src/ui/client/presentation.mjs';
 
 test('media open and download failures have specific playback notices', () => {
   assert.match(playbackNotice({ lastError: { code: 'media_failed' } }), /本机播放器/);
@@ -75,11 +75,30 @@ test('library search handles title, artist and platform id without changing inpu
   assert.deepEqual(filterLibrary([{ providerTrackId: '44' }], 'undefined'), []);
 });
 
-test('popovers flip below a top-docked bar and constrain their height to available space', () => {
-  const frame = { top: 60, bottom: 760 };
-  assert.deepEqual(popupPlacement(frame, { top: 64, bottom: 138 }, 440), { side: 'below', maxHeight: 440 });
-  assert.deepEqual(popupPlacement(frame, { top: 670, bottom: 744 }, 440), { side: 'above', maxHeight: 440 });
-  assert.deepEqual(popupPlacement({ top: 0, bottom: 200 }, { top: 60, bottom: 135 }, 440), { side: 'below', maxHeight: 53 });
+test('record and controls fit the safe surface on resize, at corners and in narrow windows', () => {
+  for (const [width, height] of [[840, 620], [340, 480], [270, 420], [740, 216]]) {
+    for (const left of [-200, 0, 90, width / 2 - 36, width + 500]) {
+      for (const top of [-20, 40, height / 2, height + 50]) {
+        for (const expanded of [true, false]) {
+          const p = recordPlacement({ width, height }, { left, top }, expanded);
+          assert.ok(p.left >= 0 && p.left + p.size <= width);
+          assert.ok(p.top >= 0 && p.top + p.size <= height);
+          const x = p.left + p.offset;
+          const y = p.top + (p.above ? p.size - p.maxHeight - p.anchor : p.anchor);
+          assert.ok(x >= 0 && x + p.panelWidth <= width);
+          assert.ok(y >= 0 && y + p.maxHeight <= height);
+          assert.ok(p.maxHeight >= 128 && p.panelWidth >= 190);
+        }
+      }
+    }
+  }
+  const frame = { width: 820, height: 650 };
+  const p = recordPlacement(frame, { left: 307, top: 257 }, true);
+  assert.equal(p.left, 307);
+  assert.equal(p.top, 257);
+  assert.equal(recordPlacement(frame, { edge: 'left', top: 200 }).left, 8);
+  assert.equal(recordPlacement(frame, { edge: 'right', top: 200 }).left, 740);
+  assert.equal(recordPlacement(frame, { top: Infinity, left: NaN }).top, 570);
 });
 
 test('progress interpolates from the last server anchor while playing and never overruns the track', () => {

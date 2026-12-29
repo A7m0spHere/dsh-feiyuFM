@@ -130,9 +130,27 @@ export function discoveryPresentation(snapshot) {
   return '新歌推荐暂时不可用；先播常听的歌曲。';
 }
 
-export function popupPlacement(frame, bar, requestedHeight = 340) {
-  const above = Math.max(0, bar.top - frame.top - 12);
-  const below = Math.max(0, frame.bottom - bar.bottom - 12);
-  const side = above >= requestedHeight || above >= below ? 'above' : 'below';
-  return { side, maxHeight: Math.max(0, Math.min(requestedHeight, side === 'above' ? above : below)) };
+// All coordinates are relative to the usable overlay, after native window insets.
+export const RECORD_SIZE = 72;
+export function recordPlacement({ width, height }, position, expanded = false) {
+  const size = Math.max(0, Math.min(RECORD_SIZE, width, height));
+  const maxX = width - size, maxY = height - size;
+  const clamp = (value, limit) => Math.max(0, Math.min(limit, value));
+  // v1 kept only edge and top. Preserve that initial side without docking future moves.
+  const left = clamp(Number.isFinite(position?.left) ? position.left : position?.edge === 'left' ? 8 : maxX - 8, maxX);
+  const top = clamp(Number.isFinite(position?.top) ? position.top : maxY - 8, maxY);
+  const right = left <= maxX / 2, above = top > maxY / 2;
+  const room = right ? width - left : left + size;
+  const vertical = above ? top : maxY - top;
+  // A short window can fit more of the controls beside the record. In a
+  // narrow, tall window put them above/below it instead, leaving the disc put.
+  const beside = expanded && vertical + size < 244 && room - size >= 232;
+  const stacked = room < 232 && (vertical >= 244 || (room < 190 && vertical >= 128));
+  const panelWidth = Math.min(expanded ? 294 : 244, stacked ? width : beside ? room - size : room);
+  const offset = stacked ? clamp(left + (size - panelWidth) / 2, width - panelWidth) - left
+    : right ? (beside ? size : 0) : (beside ? 0 : size) - panelWidth;
+  const maxHeight = beside ? Math.min(260, height) : vertical + (stacked ? 0 : size);
+  const inset = beside ? (above ? height - top - size : top) : 0;
+  const anchor = stacked ? size : -Math.min(inset, Math.max(0, maxHeight - size - vertical));
+  return { left, top, size, right, above, stacked, beside, panelWidth, offset, maxHeight, anchor };
 }

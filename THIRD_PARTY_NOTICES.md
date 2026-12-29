@@ -82,7 +82,7 @@ SOFTWARE.
 
 ## dsh-api-dashboard — MIT
 
-The downward-swipe close behavior in `src/ui/client/components.mjs`'s `SwipeHandle` (bundled into `src/ui/dsh-client.js`) is adapted from `client/client.js` lines 92–135 of [`dsh-api-dashboard` v1.4.5, commit `3792f1547bce222260eeeca015c6e13b7d5f466e`](https://github.com/133563825as-ai/dsh-api-dashboard/blob/3792f1547bce222260eeeca015c6e13b7d5f466e/client/client.js). The panel and card styling were implemented for FeiyuFM; no images, provider code, or account features were copied. The upstream project is MIT-licensed.
+Earlier versions included a downward-swipe component (removed with the circular player) adapted from `client/client.js` lines 92–135 of [`dsh-api-dashboard` v1.4.5, commit `3792f1547bce222260eeeca015c6e13b7d5f466e`](https://github.com/133563825as-ai/dsh-api-dashboard/blob/3792f1547bce222260eeeca015c6e13b7d5f466e/client/client.js). The panel and card styling were implemented for FeiyuFM; no images, provider code, or account features were copied. The upstream project is MIT-licensed.
 
 ```text
 MIT License

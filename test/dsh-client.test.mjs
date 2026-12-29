@@ -9,11 +9,12 @@ import { FakeProvider } from '../src/fakes.mjs';
 import { createSettingsHandler } from '../src/ui/dsh-settings.mjs';
 import { css } from '../src/ui/client/styles.mjs';
 
-function fixture(call, storage = new Map()) {
+function fixture(call, storage = new Map(), layoutEffects = null) {
   const registrations = [], effects = [], styles = [];
   const intervals = new Set();
   const windowListeners = new Map(), documentListeners = new Map();
   const document = {
+    elementFromPoint: () => null,
     hidden: false, activeElement: { focus() {} }, createElement: () => ({ dataset: {}, remove() { styles.pop(); } }),
     head: { appendChild(el) { styles.push(el); } },
     addEventListener(name, fn) { if (!documentListeners.has(name)) documentListeners.set(name, new Set()); documentListeners.get(name).add(fn); },
@@ -42,7 +43,7 @@ function fixture(call, storage = new Map()) {
       return [state[index], next => { state[index] = typeof next === 'function' ? next(state[index]) : next; }];
     },
     useRef(initial) { const index = cursor++; const state = activeHooks; if (!(index in state)) state[index] = { current: initial }; return state[index]; },
-    useMemo: create => create(), useLayoutEffect() {}, useEffect() {}, useId: () => `rate-${cursor++}`, Fragment: 'fragment',
+    useMemo: create => create(), useLayoutEffect(fn) { layoutEffects?.push(fn); }, useEffect() {}, useId: () => `rate-${cursor++}`, Fragment: 'fragment',
   };
   runInNewContext(readFileSync(new URL('../src/ui/dsh-client.js', import.meta.url), 'utf8'), {
     window: { localStorage,
@@ -50,7 +51,7 @@ function fixture(call, storage = new Map()) {
       removeEventListener(name, handler) { windowListeners.get(name)?.delete(handler); },
       __ModuleLoader__: { load(value) { bundle = value.factory(name => { assert.equal(name, 'react'); return React; }); } } },
     document,
-    AbortController, setTimeout, clearTimeout,
+    AbortController, setTimeout, clearTimeout, ResizeObserver: class { observe() {} disconnect() {} },
     setInterval(fn) { intervals.add(fn); return fn; }, clearInterval(fn) { intervals.delete(fn); },
   });
   bundle.apply({ connection: { rpc: { call } }, layout: { selectPanel() {} },
@@ -1358,7 +1359,7 @@ test('failed writes are visible and block further changes until a successful ref
   } finally { off(); f.dispose(); }
 });
 
-test('floating music control shares Core actions and its menu opens the full settings panel', async () => {
+test('record hover and expansion share transport, modes and a direct link to settings', async () => {
   const calls = [];
   let selected = null;
   const f = fixture(async (channel, endpoint, payload) => {
@@ -1372,7 +1373,13 @@ test('floating music control shares Core actions and its menu opens the full set
   try {
     await tick();
     let nodes = all(f.renderOverlay());
-    assert.ok(nodes.some(n => n.children.includes('肥鱼电台 · 待命')) || nodes.some(n => n.children.includes('Rain')));
+    assert.ok(nodes.some(n => n.props['aria-label']?.includes('Rain')));
+    const root = nodes.find(n => n.props.className === 'fm-float');
+    assert.ok(!nodes.some(n => n.props.className === 'fm-float-actions'));
+    root.props.onPointerEnter({ pointerType: 'mouse' });
+    nodes = all(f.renderOverlay());
+    assert.ok(nodes.some(n => n.props['aria-label'] === '播放下一首'));
+    assert.ok(!nodes.some(n => n.props['aria-label'] === '音量'));
     nodes.find(n => n.props['aria-expanded'] === false && n.props['aria-controls'] === 'fishfm-quick-controls').props.onClick();
     nodes = all(f.renderOverlay());
     assert.ok(nodes.some(n => n.props.role === 'dialog' && n.props['aria-label'] === '音乐快捷控制'));
@@ -1382,12 +1389,12 @@ test('floating music control shares Core actions and its menu opens the full set
     assert.equal(calls.at(-1).endpoint, 'fishfm/command');
     assert.equal(calls.at(-1).payload.type, 'resume');
 
-    nodes.find(n => n.props['aria-label'] === '收起快捷控制').props.onClick();
-    nodes = all(f.renderOverlay());
-    nodes.find(n => n.props['aria-label'] === '更多音乐设置').props.onClick();
-    nodes = all(f.renderOverlay());
-    assert.ok(nodes.some(n => n.props.role === 'menu' && n.props['aria-label'] === '音乐快捷菜单'));
-    nodes.find(n => n.props.role === 'menuitem' && n.children.some(child => child?.children?.includes('打开肥鱼电台设置'))).props.onClick();
+    assert.ok(nodes.some(n => n.props['aria-label'] === '音量'));
+    await nodes.find(n => n.type === 'button' && n.children.includes('专注')).props.onClick();
+    assert.equal(calls.at(-1).payload.type, 'setMode');
+    assert.equal(calls.at(-1).payload.value, 'focus');
+    nodes.find(n => n.children.includes('电台设置')).props.onClick();
+    assert.equal(f.controller.getSnapshot().settingsRequested, true);
     assert.equal(selected, 'fishfm');
   } finally { off(); f.dispose(); }
 });
@@ -1459,53 +1466,73 @@ test('a QR detection failure retries the existing attempt without starting anoth
   } finally { off(); f.dispose(); }
 });
 
-test('floating visibility and the docked edge survive a renderer remount', () => {
+test('record visibility and free placement survive a renderer remount', () => {
   const storage = new Map();
   const first = fixture(async () => state(snapshot(1)), storage);
   first.controller.setWidgetVisible(false);
-  first.controller.setWidgetPosition({ edge: 'left', top: 285 });
+  first.controller.setWidgetPosition({ left: 374, top: 285 });
   assert.equal(first.controller.getSnapshot().widgetVisible, false);
   first.dispose();
   const second = fixture(async () => state(snapshot(1)), storage);
   try {
     assert.equal(second.controller.getSnapshot().widgetVisible, false);
-    assert.equal(second.controller.getSnapshot().widgetPosition.edge, 'left');
+    assert.equal(second.controller.getSnapshot().widgetPosition.left, 374);
     assert.equal(second.controller.getSnapshot().widgetPosition.top, 285);
     assert.equal(second.renderOverlay(), null, 'a hidden overlay stays hidden after remount');
   } finally { second.dispose(); }
 });
 
-test('dragging docks the floating bar to an edge and arrow keys move it accessibly', () => {
-  const f = fixture(async () => state(snapshot(1)));
+test('record drag distinguishes taps, suppresses the release click and discards cancelled movement', () => {
+  const effects = [];
+  const f = fixture(async () => state(snapshot(1)), new Map(), effects);
+  const target = { closest() { return null; }, setPointerCapture() {}, hasPointerCapture() { return true; } };
+  const pointer = (type, x, y) => ({ type, pointerId: 1, pointerType: 'touch', button: 0,
+    clientX: x, clientY: y, target, currentTarget: target });
+  let release;
   try {
-    const root = f.renderOverlay();
-    const frame = { left: 0, top: 0, width: 1000, height: 700 };
-    const rect = { left: 800, top: 500, width: 320, height: 80 };
-    root.props.ref.current = {
-      parentElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) },
-      closest(selector) { assert.equal(selector, '[data-shell-overlay]'); return { getBoundingClientRect: () => frame }; },
-      getBoundingClientRect: () => rect,
+    const surface = f.renderOverlay();
+    surface.props.ref.current = { getBoundingClientRect: () => ({ width: 960, height: 600 }) };
+    release = effects[0]();
+    const props = all(f.renderOverlay()).find(n => n.props.className === 'fm-float').props;
+    const drag = (x, y, cancel = false) => {
+      props.onPointerDown(pointer('pointerdown', 900, 540));
+      props.onPointerMove(pointer('pointermove', x, y));
+      if (cancel) props.onPointerCancel(pointer('pointercancel', x, y));
+      else props.onPointerUp(pointer('pointerup', x, y));
     };
-    const handle = all(root).find(node => node.props['aria-label']?.startsWith('拖动悬浮条'));
-    let prevented = false;
-    handle.props.onPointerDown({ button: 0, pointerId: 1, clientX: 810, clientY: 515,
-      currentTarget: { setPointerCapture() {} }, preventDefault() { prevented = true; } });
-    handle.props.onPointerMove({ clientX: 100, clientY: 300 });
-    handle.props.onPointerUp();
-    assert.equal(prevented, true);
-    assert.equal(f.controller.getSnapshot().widgetPosition.edge, 'left');
-    assert.equal(f.controller.getSnapshot().widgetPosition.top, 285);
+    drag(895, 538);
+    assert.equal(f.controller.getSnapshot().widgetPosition, null);
+    props.onClickCapture({ detail: 1, preventDefault: () => assert.fail('tap suppressed') });
+    drag(120, 40, true);
+    assert.equal(f.controller.getSnapshot().widgetPosition, null);
+    drag(377, 325);
+    assert.deepEqual({ ...f.controller.getSnapshot().widgetPosition }, { left: 357, top: 305 });
+    let suppressed = false;
+    props.onClickCapture({ detail: 1, preventDefault() {}, stopPropagation() { suppressed = true; } });
+    assert.equal(suppressed, true);
+    const disc = all(f.renderOverlay()).find(n => n.props.className === 'fm-record');
+    disc.props.onKeyDown({ key: 'ArrowRight', preventDefault() {} });
+    assert.equal(f.controller.getSnapshot().widgetPosition.left, 369);
+  } finally { release?.(); f.dispose(); }
+});
 
-    const docked = f.renderOverlay();
-    assert.equal(docked.props.style.left, '16px');
-    assert.equal(docked.props.style.top, '285px');
-    const dockedHandle = all(docked).find(node => node.props['aria-label']?.startsWith('拖动悬浮条'));
-    let preventedArrow = false;
-    dockedHandle.props.onKeyDown({ key: 'ArrowDown', preventDefault() { preventedArrow = true; } });
-    assert.equal(preventedArrow, true);
-    assert.equal(f.controller.getSnapshot().widgetPosition.edge, 'left');
-    assert.equal(f.controller.getSnapshot().widgetPosition.top, 301);
+test('resetting a legacy position never resurrects the old edge or changes visibility', () => {
+  const storage = new Map([['fishfm.widget.position.v1', JSON.stringify({ edge: 'left', top: 5000 })]]);
+  const make = () => fixture(async () => state(snapshot(1)), storage);
+  const f = make();
+  try {
+    assert.equal(f.controller.getSnapshot().widgetPosition.top, 5000);
+    all(f.render()).find(n => n.type === 'button' && n.children.includes('电台设置')).props.onClick();
+    const widget = () => all(all(f.render()).find(n => n.props['data-tile-id'] === 'widget'));
+    widget().find(n => n.props['aria-label'] === '显示唱片悬浮窗').props.onClick();
+    widget().find(n => n.children.includes('重置位置')).props.onClick();
+    assert.equal(f.renderOverlay(), null);
   } finally { f.dispose(); }
+  const restored = make();
+  try {
+    assert.equal(restored.controller.getSnapshot().widgetPosition, null);
+    assert.equal(restored.controller.getSnapshot().widgetVisible, false);
+  } finally { restored.dispose(); }
 });
 
 test('unknown core errors keep the service online while only core loss marks it offline', async () => {
@@ -2354,7 +2381,7 @@ test('modular settings layout consolidates modes/preferences, toolbar menu, and 
     await f.controller.refresh();
     all(f.render()).find(n => n.type === 'button' && n.children.includes('电台设置')).props.onClick();
     const tiles = () => all(f.render()).filter(n => n.props['data-tile-id']);
-    assert.deepEqual(tiles().map(n => n.props['data-tile-id']), ['modes', 'library', 'model', 'network', 'interface']);
+    assert.deepEqual(tiles().map(n => n.props['data-tile-id']), ['modes', 'library', 'model', 'network', 'interface', 'widget']);
     assert.ok(tiles().every(n => n.props['data-size'] === 'compact'));
     assert.equal(all(f.render()).some(n => n.props.className === 'fm-fixed-tag'), false, 'non-interactive fixed-width badge is removed');
 
@@ -2381,7 +2408,7 @@ test('modular settings layout consolidates modes/preferences, toolbar menu, and 
 
     // Legacy preferences tile migrates cleanly into modes without dropping order.
     f.controller.setSettingsLayout({ order: ['network', 'preferences', 'modes'], sizes: { modes: 'compact', preferences: 'standard', network: 'standard' } });
-    assert.deepEqual([...f.controller.getSnapshot().settingsLayout.order], ['network', 'modes', 'library', 'model', 'interface']);
+    assert.deepEqual([...f.controller.getSnapshot().settingsLayout.order], ['network', 'modes', 'library', 'model', 'interface', 'widget']);
     assert.equal(f.controller.getSnapshot().settingsLayout.sizes.modes, 'standard', 'legacy expanded preferences promotes merged modes tile');
     assert.equal(f.controller.getSnapshot().settingsLayout.sizes.network, 'standard');
 
@@ -2399,7 +2426,7 @@ test('modular settings layout consolidates modes/preferences, toolbar menu, and 
     const tileHead = id => all(tiles().find(n => n.props['data-tile-id'] === id)).find(n => n.props.className === 'fm-tile-head');
     assert.equal(tileHead('modes').props.draggable, true);
     tileHead('modes').props.onDragStart({ target: { closest: () => null }, dataTransfer: { setData() {}, effectAllowed: '' } });
-    const lastTile = () => tiles().find(n => n.props['data-tile-id'] === 'interface');
+    const lastTile = () => tiles().at(-1);
     lastTile().props.onDragOver({ preventDefault() {}, dataTransfer: {} });
     assert.equal(lastTile().props['data-drop-target'], true);
     // Crossing into a child element inside the tile must not flicker off drop target.
@@ -2433,7 +2460,7 @@ test('modular settings layout consolidates modes/preferences, toolbar menu, and 
       all(restored.render()).find(n => n.type === 'button' && n.children.includes('电台设置')).props.onClick();
       all(restored.render()).find(n => n.type === 'button' && n.props['aria-haspopup'] === 'menu' && n.children.includes('布局')).props.onClick();
       all(restored.render()).find(n => n.props.role === 'menuitem' && n.children.includes('恢复默认布局')).props.onClick();
-      assert.deepEqual([...restored.controller.getSnapshot().settingsLayout.order], ['modes', 'library', 'model', 'network', 'interface']);
+      assert.deepEqual([...restored.controller.getSnapshot().settingsLayout.order], ['modes', 'library', 'model', 'network', 'interface', 'widget']);
       assert.equal(restored.controller.getSnapshot().settingsLayout.sizes.network, 'compact');
       assert.equal(restored.controller.getSnapshot().settingsLayout.autoFill, true);
     } finally { restored.dispose(); }
