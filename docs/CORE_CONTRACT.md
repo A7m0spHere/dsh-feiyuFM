@@ -143,7 +143,7 @@ UI 经宿主认证 `/api` 调用；完整白名单见 [dsh-settings.mjs](../src/
 | `fishfm/lyrics` | `{track:{provider,providerTrackId}}`，只允许当前曲目；独立只读请求返回 `lyrics`，不返回或改写播放快照 |
 | `fishfm/login-start/login-poll/logout` | `provider=netease / qq` 指定扫码、账号确认与退出，省略时沿用网易云。扫码确认使用本次 attemptId，写操作携带快照 accountRevision |
 | `fishfm/import/playlists` | 接受同一 `provider`，来源导入与账号歌单保留数量／尝试轨迹 |
-| `fishfm/discovery-refresh` | 后台刷新状态，可补跑一次有预算的筛选 |
+| `fishfm/discovery-refresh` | 后台刷新状态，可补跑一次有预算的筛选；可选携带当前账号平台的 `seedTrack` 作为首轮唯一高优种子发散召回，不移动常规种子轮换游标，沿用 1 分钟手动节流与账号隔离 |
 | `fishfm/persona-summary/persona-recommendations` | 旧展示总结 / 平台召回后模型筛选；后者不生成歌名 |
 | `fishfm/persona-budget/persona-output/persona-automatic` | 预算、输出上限与自动更新设置 |
 | `fishfm/expression-style` | 独立表达配置，参数和版本规则见第 8 节；不返回播放快照 |

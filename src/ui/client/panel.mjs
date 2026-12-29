@@ -28,6 +28,32 @@ const RetainedPanelPage = React.memo?.(PanelPageBody, (before, after) =>
   && before.platformStates === after.platformStates && before.pendingProvider === after.pendingProvider
   && before.networkProxyBusy === after.networkProxyBusy) ?? PanelPageBody;
 
+function ReplyEvidence({ sourceText, detail, score, isAgent, resetKey }) {
+  const [open, setOpen] = React.useState(false);
+  const root = React.useRef(null);
+  React.useEffect(() => { setOpen(false); }, [resetKey]);
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = event => { if (!root.current?.contains(event.target)) setOpen(false); };
+    const onKeyDown = event => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+  return h('div', { className: 'fm-reply-evidence', ref: root, 'data-open': open },
+    h('button', { type: 'button', className: 'fm-reply-evidence-trigger', 'aria-expanded': open,
+      onClick: () => setOpen(value => !value) }, '选歌依据'),
+    open && h('div', { className: 'fm-reply-popover', role: 'region', 'aria-label': '选歌依据' },
+      h('div', { className: 'fm-reply-meta' },
+        h('span', { className: 'fm-reply-chip' }, `来源：${sourceText}`),
+        isAgent && detail && h('span', { className: 'fm-reply-chip' }, `得分 ${score?.toFixed(3)}`),
+        isAgent && detail && h('span', { className: 'fm-reply-chip' }, `近期已播 ${detail.repeatPlays ?? 0} 次`)),
+      h('p', { className: 'fm-reply-footnote' }, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')));
+}
+
 export function Panel({ controller, back }) {
   const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const snapshot = state.snapshot;
@@ -536,12 +562,8 @@ export function Panel({ controller, back }) {
             h('span', { className: 'fm-label' }, h(Svg, { type: 'sparkle' }), '大肥鱼说'),
             h('span', { className: 'fm-reply-tag' }, shortSource)),
           h('p', { className: 'fm-reply-text' }, note?.text || insights.reply?.variants?.[state.expression?.style ?? 'current'] || insights.reply?.text || insights.explanation.variants?.[state.expression?.style ?? 'current'] || insights.explanation.text),
-          h('details', { className: 'fm-reply-evidence' }, h('summary', null, '选歌依据'),
-            h('div', { className: 'fm-reply-meta' },
-              h('span', { className: 'fm-reply-chip' }, `来源：${sourceText}`),
-              current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('span', { className: 'fm-reply-chip' }, `得分 ${snapshot.lastSelection.score?.toFixed(3)}`),
-              current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('span', { className: 'fm-reply-chip' }, `近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次`)),
-            h('p', { className: 'fm-reply-footnote' }, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')));
+          h(ReplyEvidence, { sourceText, detail: snapshot?.lastSelection?.detail, score: snapshot?.lastSelection?.score,
+            isAgent: current.selectedBy === 'agent', resetKey: current.playInstanceId }));
       })()));
   const heroWithLyrics = () => h('div', { className: 'fm-now-layout' }, hero(),
     h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,

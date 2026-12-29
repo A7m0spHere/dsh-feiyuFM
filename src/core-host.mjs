@@ -1201,8 +1201,8 @@ export function createCoreHost({
         case 'discovery': {
           requireFacade();
           let seedTrack = null;
-          if (msg.seedTrack !== undefined && msg.seedTrack !== null) {
-            try { seedTrack = normalizeTrack(msg.seedTrack); }
+          if (message.seedTrack !== undefined && message.seedTrack !== null) {
+            try { seedTrack = normalizeTrack(message.seedTrack); }
             catch {
               send({ type: 'error', id, error: { code: 'invalid_command', message: '用于发散找歌的曲目信息无效。' } });
               return;

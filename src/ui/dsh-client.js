@@ -747,6 +747,7 @@ window.__ModuleLoader__.load({
       }
       @container fishfm (max-width:560px) {
         .fishfm .fm-now-layout .fm-companion-hero { grid-template-columns:100px minmax(0,1fr);gap:16px;padding:12px 0; }
+        .fishfm .fm-now-layout .fm-companion-hero .fm-art { padding-top:4px; }
         .fishfm .fm-now-layout .fm-companion-hero .fm-art img { width:100px;height:122px; }
         .fishfm .fm-now-layout .fm-companion-hero .fm-track { font-size:24px; }
         .fishfm .fm-now-layout .fm-companion-hero .fm-feedback-actions { margin-top:14px; }
@@ -814,13 +815,16 @@ window.__ModuleLoader__.load({
       @media(prefers-reduced-motion:reduce) {
         .fm-tab-ink,.fm-setting-tile { transform:none!important; }
       }
-      .fm-now-layout { margin:8px 0 22px; }
+      .fm-now-layout { margin:8px 0 22px; overflow:visible; }
+      .fishfm .fm-now-layout .fm-companion-hero { align-items:start; overflow:visible; }
+      .fishfm .fm-now-layout .fm-companion-hero .fm-art { padding-top:12px; }
       .fm-companion-hero .fm-feedback-button { border-radius:999px; padding:6px 14px;
         box-shadow:0 1px 2px hsl(222 44% 22% / .04); }
-      .fishfm .fm-now-layout .fm-companion-hero .fm-reply { position:relative; margin-top:16px; padding:10px 14px 9px 15px;
+      .fishfm .fm-now-layout .fm-companion-hero .fm-reply { position:relative; z-index:4; margin-top:16px; padding:10px 14px 9px 15px;
         border-left:0; border-radius:12px;
         background:linear-gradient(135deg,color-mix(in srgb,var(--fm-accent) 5.5%,var(--fm-surface)),color-mix(in srgb,var(--fm-surface) 74%,transparent));
         box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fm-line) 68%,transparent); }
+      .fishfm .fm-now-layout .fm-companion-hero .fm-reply:has(.fm-reply-evidence[data-open=true]) { z-index:16; }
       .fishfm .fm-now-layout .fm-companion-hero .fm-reply:before { content:''; position:absolute; left:0; top:10px; bottom:10px;
         width:2.5px; border-radius:2px;
         background:linear-gradient(180deg,var(--fm-accent),color-mix(in srgb,var(--fm-accent) 22%,transparent)); }
@@ -833,17 +837,21 @@ window.__ModuleLoader__.load({
         background:color-mix(in srgb,var(--fm-accent) 7%,var(--fm-sunken)); }
       .fishfm .fm-companion-hero .fm-reply-text { display:block; margin:0; font-size:13.5px; line-height:1.65; color:var(--fm-ink); }
       .fm-companion-hero .fm-reply .fm-reply-evidence { margin-top:6px; font-size:11.5px; color:var(--fm-muted); }
-      .fm-reply-evidence > summary { display:inline-flex; align-items:center; gap:4px; list-style:none; cursor:pointer;
-        color:var(--fm-faint); font-size:11px; transition:color var(--fm-fast) var(--fm-ease); }
-      .fm-reply-evidence > summary::-webkit-details-marker { display:none; }
-      .fm-reply-evidence > summary:after { content:'▾'; font-size:10px; transition:transform var(--fm-fast) var(--fm-ease); }
-      .fm-reply-evidence[open] > summary:after { transform:rotate(180deg); }
-      .fm-reply-evidence > summary:hover { color:var(--fm-accent-ink); }
-      .fm-reply-meta { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+      .fm-reply-evidence-trigger { display:inline-flex; align-items:center; gap:4px; padding:1px 0; border:0; background:none;
+        color:var(--fm-faint); font-size:11px; text-decoration:none; transition:color var(--fm-fast) var(--fm-ease); }
+      .fm-reply-evidence-trigger:after { content:'▾'; font-size:10px; transition:transform var(--fm-fast) var(--fm-ease); }
+      .fm-reply-evidence[data-open=true] .fm-reply-evidence-trigger { color:var(--fm-accent-ink); }
+      .fm-reply-evidence[data-open=true] .fm-reply-evidence-trigger:after { transform:rotate(180deg); }
+      .fm-reply-evidence-trigger:hover { color:var(--fm-accent-ink); }
+      .fm-reply-popover { position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:18;
+        padding:10px 12px; border-radius:10px; background:var(--fm-raised);
+        border:1px solid var(--fm-line); box-shadow:var(--fm-popup-shadow);
+        animation:fm-pop-in var(--fm-fast) var(--fm-ease); }
+      .fm-reply-meta { display:flex; flex-wrap:wrap; gap:5px; }
       .fm-reply-chip { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px;
         font-size:10.5px; color:var(--fm-muted); background:var(--fm-sunken);
         border:1px solid color-mix(in srgb,var(--fm-line) 75%,transparent); }
-      .fm-reply-footnote { margin:6px 0 0!important; font-size:10.5px; line-height:1.45; color:var(--fm-faint); }
+      .fm-reply-footnote { margin:7px 0 0!important; font-size:10.5px; line-height:1.45; color:var(--fm-faint); }
       .fm-lyrics { padding-left:26px; }
       .fm-lyric-option { padding:3px 10px; border-radius:999px; border:1px solid var(--fm-line);
         background:var(--fm-surface); font-size:11px; transition:all var(--fm-fast) var(--fm-ease); }
@@ -3339,6 +3347,32 @@ window.__ModuleLoader__.load({
       && before.platformStates === after.platformStates && before.pendingProvider === after.pendingProvider
       && before.networkProxyBusy === after.networkProxyBusy) ?? PanelPageBody;
 
+    function ReplyEvidence({ sourceText, detail, score, isAgent, resetKey }) {
+      const [open, setOpen] = React.useState(false);
+      const root = React.useRef(null);
+      React.useEffect(() => { setOpen(false); }, [resetKey]);
+      React.useEffect(() => {
+        if (!open) return undefined;
+        const onPointerDown = event => { if (!root.current?.contains(event.target)) setOpen(false); };
+        const onKeyDown = event => { if (event.key === 'Escape') setOpen(false); };
+        document.addEventListener('pointerdown', onPointerDown, true);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+          document.removeEventListener('pointerdown', onPointerDown, true);
+          document.removeEventListener('keydown', onKeyDown);
+        };
+      }, [open]);
+      return h('div', { className: 'fm-reply-evidence', ref: root, 'data-open': open },
+        h('button', { type: 'button', className: 'fm-reply-evidence-trigger', 'aria-expanded': open,
+          onClick: () => setOpen(value => !value) }, '选歌依据'),
+        open && h('div', { className: 'fm-reply-popover', role: 'region', 'aria-label': '选歌依据' },
+          h('div', { className: 'fm-reply-meta' },
+            h('span', { className: 'fm-reply-chip' }, `来源：${sourceText}`),
+            isAgent && detail && h('span', { className: 'fm-reply-chip' }, `得分 ${score?.toFixed(3)}`),
+            isAgent && detail && h('span', { className: 'fm-reply-chip' }, `近期已播 ${detail.repeatPlays ?? 0} 次`)),
+          h('p', { className: 'fm-reply-footnote' }, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')));
+    }
+
     function Panel({ controller, back }) {
       const state = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
       const snapshot = state.snapshot;
@@ -3847,12 +3881,8 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'fm-label' }, h(Svg, { type: 'sparkle' }), '大肥鱼说'),
                 h('span', { className: 'fm-reply-tag' }, shortSource)),
               h('p', { className: 'fm-reply-text' }, note?.text || insights.reply?.variants?.[state.expression?.style ?? 'current'] || insights.reply?.text || insights.explanation.variants?.[state.expression?.style ?? 'current'] || insights.explanation.text),
-              h('details', { className: 'fm-reply-evidence' }, h('summary', null, '选歌依据'),
-                h('div', { className: 'fm-reply-meta' },
-                  h('span', { className: 'fm-reply-chip' }, `来源：${sourceText}`),
-                  current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('span', { className: 'fm-reply-chip' }, `得分 ${snapshot.lastSelection.score?.toFixed(3)}`),
-                  current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('span', { className: 'fm-reply-chip' }, `近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次`)),
-                h('p', { className: 'fm-reply-footnote' }, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')));
+              h(ReplyEvidence, { sourceText, detail: snapshot?.lastSelection?.detail, score: snapshot?.lastSelection?.score,
+                isAgent: current.selectedBy === 'agent', resetKey: current.playInstanceId }));
           })()));
       const heroWithLyrics = () => h('div', { className: 'fm-now-layout' }, hero(),
         h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,

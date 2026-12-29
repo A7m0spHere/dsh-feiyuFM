@@ -1617,10 +1617,21 @@ test('main panel renders streamlined companion reply and single-track seed disco
   };
   try {
     await f.controller.refresh();
-    // Main panel displays streamlined reply card with source tag and seed discovery button.
+    // Main panel displays streamlined reply card with source tag, zero-shift evidence popover, and seed discovery button.
+    assert.match(css, /\.fm-reply-popover\s*\{[^}]*position:absolute/);
+    assert.match(css, /\.fishfm\s+\.fm-now-layout\s+\.fm-companion-hero\s*\{[^}]*align-items:start/);
     let mainNodes = all(f.render());
     assert.ok(mainNodes.some(n => n.props.className === 'fm-reply-tag' && n.children.includes('相似推荐')));
     assert.ok(mainNodes.some(n => n.props.className === 'fm-reply-text' && String(n.children[0]).includes('冷冽弦乐与清透人声')));
+    const evidenceBtn = mainNodes.find(n => n.props.className === 'fm-reply-evidence-trigger');
+    assert.equal(evidenceBtn.props['aria-expanded'], false);
+    assert.equal(mainNodes.find(n => n.props.className === 'fm-reply-popover'), undefined);
+    evidenceBtn.props.onClick();
+    mainNodes = all(f.render());
+    assert.ok(mainNodes.find(n => n.props.className === 'fm-reply-popover'), 'evidence opens as an overlay popover');
+    mainNodes.find(n => n.props.className === 'fm-reply-evidence-trigger').props.onClick();
+    mainNodes = all(f.render());
+    assert.equal(mainNodes.find(n => n.props.className === 'fm-reply-popover'), undefined);
     const seedBtn = mainNodes.find(n => String(n.props.className || '').includes('fm-seed-button'));
     assert.ok(seedBtn && !seedBtn.props.disabled);
     await seedBtn.props.onClick();
