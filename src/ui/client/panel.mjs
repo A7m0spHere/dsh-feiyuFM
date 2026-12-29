@@ -1,4 +1,4 @@
-import { playbackPresentation, playbackControls, discoveryPresentation, playbackNotice, lyricAccountContext } from './presentation.mjs';
+import { playbackPresentation, playbackControls, discoveryPresentation, playbackNotice, lyricAccountContext, companionNote } from './presentation.mjs';
 import React from 'react';
 import { h, modes, sourceNames, stageNames, EXPRESSION_LABELS } from './shared.mjs';
 import { Svg, StatusMark, PlaybackArtwork, VolumeControl, useProgressClock } from './components.mjs';
@@ -525,13 +525,24 @@ export function Panel({ controller, back }) {
         h('p', { className: 'fm-feedback-note', role: 'status', 'data-current-feedback': insights?.feedback?.version === 1 }, insights?.feedback?.version !== 1 ? (insights ? '反馈功能需重新加载新版 Core。'
           : state.profileState === 'error' ? '偏好数据暂时不可用，播放不受影响。' : '正在读取偏好…')
           : insights.feedback.current === 1 ? '已喜欢，再次点击可撤销。' : '已少推荐，再次点击可撤销。'),
-      current && replyCurrent && insights?.explanation && h('div', { className: 'fm-reply', key: `reply:${insights.reply?.decisionId || current.playInstanceId}` },
-        h('p', { className: 'fm-label' }, '大肥鱼说'),
-        h('p', { className: 'fm-reply-text' }, insights.reply?.variants?.[state.expression?.style ?? 'current'] || insights.reply?.text || insights.explanation.variants?.[state.expression?.style ?? 'current'] || insights.explanation.text),
-        h('details', null, h('summary', null, '展开选歌依据'),
-          h('p', null, `来源：${({ llm_recommendation: '大肥鱼推荐歌单', netease_similar: '与你常听的歌相似', netease_daily: '网易云每日推荐', netease_personal_fm: '网易云私人 FM', qq_similar: '与你常听的歌相似', qq_daily: 'QQ 每日推荐', qq_personal_fm: 'QQ 私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source] ?? (current.selectedBy === 'user' ? '你点播' : '常听歌曲')}`),
-          current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('p', null, `排序得分 ${snapshot.lastSelection.score?.toFixed(3)}；近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次。`),
-          h('p', null, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')))));
+      current && replyCurrent && insights?.explanation && (() => {
+        const sourceText = ({ llm_recommendation: '大肥鱼推荐歌单', netease_similar: '与你常听的歌相似', netease_daily: '网易云每日推荐', netease_personal_fm: '网易云私人 FM', qq_similar: '与你常听的歌相似', qq_daily: 'QQ 每日推荐', qq_personal_fm: 'QQ 私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source]
+          ?? (current.selectedBy === 'user' ? '你点播' : '常听歌曲');
+        const shortSource = ({ llm_recommendation: '精选歌单', netease_similar: '相似推荐', netease_daily: '每日推荐', netease_personal_fm: '私人 FM', qq_similar: '相似推荐', qq_daily: '每日推荐', qq_personal_fm: '私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source]
+          ?? (current.selectedBy === 'user' ? '手动点播' : '常听曲库');
+        const note = companionNote(snapshot, insights, state.expression?.style ?? 'current');
+        return h('div', { className: 'fm-reply', key: `reply:${insights.reply?.decisionId || current.playInstanceId}` },
+          h('div', { className: 'fm-reply-head' },
+            h('span', { className: 'fm-label' }, h(Svg, { type: 'sparkle' }), '大肥鱼说'),
+            h('span', { className: 'fm-reply-tag' }, shortSource)),
+          h('p', { className: 'fm-reply-text' }, note?.text || insights.reply?.variants?.[state.expression?.style ?? 'current'] || insights.reply?.text || insights.explanation.variants?.[state.expression?.style ?? 'current'] || insights.explanation.text),
+          h('details', { className: 'fm-reply-evidence' }, h('summary', null, '选歌依据'),
+            h('div', { className: 'fm-reply-meta' },
+              h('span', { className: 'fm-reply-chip' }, `来源：${sourceText}`),
+              current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('span', { className: 'fm-reply-chip' }, `得分 ${snapshot.lastSelection.score?.toFixed(3)}`),
+              current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('span', { className: 'fm-reply-chip' }, `近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次`)),
+            h('p', { className: 'fm-reply-footnote' }, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')));
+      })()));
   const heroWithLyrics = () => h('div', { className: 'fm-now-layout' }, hero(),
     h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,
       motion: state.motion, transportPending: state.transportPending,

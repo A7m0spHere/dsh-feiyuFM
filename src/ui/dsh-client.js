@@ -429,31 +429,6 @@ window.__ModuleLoader__.load({
       .fm-float-actions .fm-float-icon:nth-child(2) { color:var(--fm-on-accent); background:var(--fm-accent); }
       .fm-float-actions .fm-float-icon:nth-child(2):hover { background:var(--fm-accent-hover); }
       .fm-record-detail { padding:10px 16px; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
-      .fm-record-companion { display:flex; align-items:center; justify-content:space-between; gap:8px;
-        margin:0 0 8px; padding:5px 6px 5px 9px; border-radius:9px;
-        background:color-mix(in srgb,var(--fm-accent) 5%,var(--fm-sunken));
-        box-shadow:inset 2px 0 0 color-mix(in srgb,var(--fm-accent) 52%,transparent);
-        transition:background var(--fm-fast) var(--fm-ease); }
-      .fm-record-companion[data-open=true] { align-items:flex-start; background:color-mix(in srgb,var(--fm-accent) 8%,var(--fm-sunken)); }
-      .fm-record-whisper { flex:1; min-width:0; display:flex; align-items:flex-start; gap:5px; padding:1px 0;
-        border:0; background:none; text-align:left; font-size:11px; line-height:1.45; color:var(--fm-muted);
-        transition:color var(--fm-fast) var(--fm-ease); }
-      .fm-record-whisper:hover { color:var(--fm-ink); }
-      .fm-record-whisper-mark { flex:none; display:inline-flex; align-items:center; height:16px; color:var(--fm-accent); opacity:.88; }
-      .fm-record-whisper-mark svg { width:11px; height:11px; }
-      .fm-record-whisper-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-      .fm-record-companion[data-open=true] .fm-record-whisper-text { white-space:normal; overflow:visible; color:var(--fm-ink); }
-      .fm-record-seed-btn { flex:none; display:inline-flex; align-items:center; gap:3px; padding:2px 8px;
-        min-height:20px; border:0; border-radius:999px; font-size:11px; font-weight:500; line-height:1.2;
-        color:var(--fm-accent-ink); background:color-mix(in srgb,var(--fm-accent) 11%,var(--fm-raised));
-        box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fm-accent) 18%,transparent);
-        transition:background var(--fm-fast) var(--fm-ease),transform var(--fm-press) var(--fm-ease),opacity var(--fm-fast) var(--fm-ease); }
-      .fm-record-seed-btn svg { width:11px; height:11px; flex:none; }
-      .fm-record-seed-btn:hover:not(:disabled) { background:color-mix(in srgb,var(--fm-accent) 18%,var(--fm-raised)); }
-      .fm-record-seed-btn:active:not(:disabled) { transform:scale(.96); }
-      .fm-record-seed-btn[aria-busy=true] svg { animation:fm-record-spin 1.2s linear infinite; }
-      .fm-record-seed-status { margin:-3px 0 6px; padding-left:2px; font-size:10.5px; line-height:1.35;
-        color:var(--fm-accent-ink); animation:fm-page-in var(--fm-fast) var(--fm-ease); }
       .fm-seed-button svg { width:13px; height:13px; color:var(--fm-accent); }
       .fm-seed-note { color:var(--fm-accent-ink); }
       .fm-record-lyric { margin:0 0 6px; min-height:20px; line-height:20px; font-size:12px; color:var(--fm-ink); }
@@ -842,10 +817,33 @@ window.__ModuleLoader__.load({
       .fm-now-layout { margin:8px 0 22px; }
       .fm-companion-hero .fm-feedback-button { border-radius:999px; padding:6px 14px;
         box-shadow:0 1px 2px hsl(222 44% 22% / .04); }
-      .fishfm .fm-now-layout .fm-companion-hero .fm-reply { margin-top:18px; padding:10px 14px;
-        border-left:2.5px solid color-mix(in srgb,var(--fm-accent) 45%,var(--fm-line));
-        background:color-mix(in srgb,var(--fm-surface) 75%,transparent);
-        border-radius:0 var(--fm-r-md) var(--fm-r-md) 0; }
+      .fishfm .fm-now-layout .fm-companion-hero .fm-reply { position:relative; margin-top:16px; padding:10px 14px 9px 15px;
+        border-left:0; border-radius:12px;
+        background:linear-gradient(135deg,color-mix(in srgb,var(--fm-accent) 5.5%,var(--fm-surface)),color-mix(in srgb,var(--fm-surface) 74%,transparent));
+        box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fm-line) 68%,transparent); }
+      .fishfm .fm-now-layout .fm-companion-hero .fm-reply:before { content:''; position:absolute; left:0; top:10px; bottom:10px;
+        width:2.5px; border-radius:2px;
+        background:linear-gradient(180deg,var(--fm-accent),color-mix(in srgb,var(--fm-accent) 22%,transparent)); }
+      .fm-reply-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+      .fm-companion-hero .fm-reply .fm-label { display:inline-flex; align-items:center; gap:5px; margin:0;
+        font-size:11.5px; font-weight:600; letter-spacing:.02em; color:var(--fm-accent-ink); }
+      .fm-companion-hero .fm-reply .fm-label svg { width:12px; height:12px; color:var(--fm-accent); }
+      .fm-reply-tag { display:inline-flex; align-items:center; padding:1px 7px; border-radius:999px;
+        font-size:10.5px; font-weight:500; color:var(--fm-muted);
+        background:color-mix(in srgb,var(--fm-accent) 7%,var(--fm-sunken)); }
+      .fishfm .fm-companion-hero .fm-reply-text { display:block; margin:0; font-size:13.5px; line-height:1.65; color:var(--fm-ink); }
+      .fm-companion-hero .fm-reply .fm-reply-evidence { margin-top:6px; font-size:11.5px; color:var(--fm-muted); }
+      .fm-reply-evidence > summary { display:inline-flex; align-items:center; gap:4px; list-style:none; cursor:pointer;
+        color:var(--fm-faint); font-size:11px; transition:color var(--fm-fast) var(--fm-ease); }
+      .fm-reply-evidence > summary::-webkit-details-marker { display:none; }
+      .fm-reply-evidence > summary:after { content:'▾'; font-size:10px; transition:transform var(--fm-fast) var(--fm-ease); }
+      .fm-reply-evidence[open] > summary:after { transform:rotate(180deg); }
+      .fm-reply-evidence > summary:hover { color:var(--fm-accent-ink); }
+      .fm-reply-meta { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+      .fm-reply-chip { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px;
+        font-size:10.5px; color:var(--fm-muted); background:var(--fm-sunken);
+        border:1px solid color-mix(in srgb,var(--fm-line) 75%,transparent); }
+      .fm-reply-footnote { margin:6px 0 0!important; font-size:10.5px; line-height:1.45; color:var(--fm-faint); }
       .fm-lyrics { padding-left:26px; }
       .fm-lyric-option { padding:3px 10px; border-radius:999px; border:1px solid var(--fm-line);
         background:var(--fm-surface); font-size:11px; transition:all var(--fm-fast) var(--fm-ease); }
@@ -3826,13 +3824,24 @@ window.__ModuleLoader__.load({
             h('p', { className: 'fm-feedback-note', role: 'status', 'data-current-feedback': insights?.feedback?.version === 1 }, insights?.feedback?.version !== 1 ? (insights ? '反馈功能需重新加载新版 Core。'
               : state.profileState === 'error' ? '偏好数据暂时不可用，播放不受影响。' : '正在读取偏好…')
               : insights.feedback.current === 1 ? '已喜欢，再次点击可撤销。' : '已少推荐，再次点击可撤销。'),
-          current && replyCurrent && insights?.explanation && h('div', { className: 'fm-reply', key: `reply:${insights.reply?.decisionId || current.playInstanceId}` },
-            h('p', { className: 'fm-label' }, '大肥鱼说'),
-            h('p', { className: 'fm-reply-text' }, insights.reply?.variants?.[state.expression?.style ?? 'current'] || insights.reply?.text || insights.explanation.variants?.[state.expression?.style ?? 'current'] || insights.explanation.text),
-            h('details', null, h('summary', null, '展开选歌依据'),
-              h('p', null, `来源：${({ llm_recommendation: '大肥鱼推荐歌单', netease_similar: '与你常听的歌相似', netease_daily: '网易云每日推荐', netease_personal_fm: '网易云私人 FM', qq_similar: '与你常听的歌相似', qq_daily: 'QQ 每日推荐', qq_personal_fm: 'QQ 私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source] ?? (current.selectedBy === 'user' ? '你点播' : '常听歌曲')}`),
-              current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('p', null, `排序得分 ${snapshot.lastSelection.score?.toFixed(3)}；近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次。`),
-              h('p', null, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')))));
+          current && replyCurrent && insights?.explanation && (() => {
+            const sourceText = ({ llm_recommendation: '大肥鱼推荐歌单', netease_similar: '与你常听的歌相似', netease_daily: '网易云每日推荐', netease_personal_fm: '网易云私人 FM', qq_similar: '与你常听的歌相似', qq_daily: 'QQ 每日推荐', qq_personal_fm: 'QQ 私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source]
+              ?? (current.selectedBy === 'user' ? '你点播' : '常听歌曲');
+            const shortSource = ({ llm_recommendation: '精选歌单', netease_similar: '相似推荐', netease_daily: '每日推荐', netease_personal_fm: '私人 FM', qq_similar: '相似推荐', qq_daily: '每日推荐', qq_personal_fm: '私人 FM', platform_recommendation: '平台推荐' })[current.origin?.source]
+              ?? (current.selectedBy === 'user' ? '手动点播' : '常听曲库');
+            const note = companionNote(snapshot, insights, state.expression?.style ?? 'current');
+            return h('div', { className: 'fm-reply', key: `reply:${insights.reply?.decisionId || current.playInstanceId}` },
+              h('div', { className: 'fm-reply-head' },
+                h('span', { className: 'fm-label' }, h(Svg, { type: 'sparkle' }), '大肥鱼说'),
+                h('span', { className: 'fm-reply-tag' }, shortSource)),
+              h('p', { className: 'fm-reply-text' }, note?.text || insights.reply?.variants?.[state.expression?.style ?? 'current'] || insights.reply?.text || insights.explanation.variants?.[state.expression?.style ?? 'current'] || insights.explanation.text),
+              h('details', { className: 'fm-reply-evidence' }, h('summary', null, '选歌依据'),
+                h('div', { className: 'fm-reply-meta' },
+                  h('span', { className: 'fm-reply-chip' }, `来源：${sourceText}`),
+                  current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('span', { className: 'fm-reply-chip' }, `得分 ${snapshot.lastSelection.score?.toFixed(3)}`),
+                  current.selectedBy === 'agent' && snapshot?.lastSelection?.detail && h('span', { className: 'fm-reply-chip' }, `近期已播 ${snapshot.lastSelection.detail.repeatPlays ?? 0} 次`)),
+                h('p', { className: 'fm-reply-footnote' }, '喜欢 / 少推荐只影响本机推荐；逐曲说明由已记录的决策生成，不新增模型请求。')));
+          })()));
       const heroWithLyrics = () => h('div', { className: 'fm-now-layout' }, hero(),
         h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,
           motion: state.motion, transportPending: state.transportPending,
@@ -3968,9 +3977,8 @@ window.__ModuleLoader__.load({
       const visible = state.widgetVisible && activePanelId !== 'fishfm';
       const [expanded, setExpanded] = React.useState(false);
       const [preview, setPreview] = React.useState(false);
-      const [noteOpen, setNoteOpen] = React.useState(false);
       const root = React.useRef(null), trigger = React.useRef(null), lastExpanded = React.useRef(false);
-      function collapse() { setExpanded(false); setPreview(false); setNoteOpen(false); }
+      function collapse() { setExpanded(false); setPreview(false); }
       const { surface, frame, moving, nudge, handlers } = useRecordPosition(controller, visible, state.widgetPosition, collapse, setPreview);
       const shown = !moving && (preview || expanded);
       if (shown) lastExpanded.current = expanded;
@@ -3988,15 +3996,6 @@ window.__ModuleLoader__.load({
       const song = current?.track?.title || '肥鱼电台';
       const artist = current?.track?.artist;
       const status = transport.message || (!current && state.connected && snapshot?.status === 'idle' ? '当前没有播放曲目' : presentation.label);
-      const note = companionNote(snapshot, state.insights, state.expression?.style ?? 'current');
-      const activeProvider = snapshot?.musicAccount?.provider ?? snapshot?.playbackSource?.provider ?? null;
-      const canSeed = Boolean(state.connected && current?.track && settings.discovery !== false && !state.platformBusy
-        && (!activeProvider || current.track.provider === activeProvider));
-      const seedHint = !state.connected ? '连接恢复后可找相似歌'
-        : settings.discovery === false ? '已关闭新歌探索'
-          : activeProvider && current?.track && current.track.provider !== activeProvider ? '仅支持按当前账号平台发散'
-            : `以《${song}》为种子，找一批相似歌曲`;
-      React.useEffect(() => { setNoteOpen(false); }, [current?.playInstanceId]);
       function close() {
         trigger.current?.focus({ preventScroll: true });
         collapse();
@@ -4078,16 +4077,6 @@ window.__ModuleLoader__.load({
               button('next', '播放下一首', transport.nextDisabled, 'next', () => controller.command('next')))),
           drawerExpanded && h('div', { className: 'fm-record-detail' },
             h('div', { className: 'fm-record-section' },
-              current && h('div', { className: 'fm-record-companion', 'data-open': noteOpen },
-                note && h('button', { type: 'button', className: 'fm-record-whisper', 'aria-expanded': noteOpen,
-                  title: `${note.label}：${note.text}`, onClick: () => setNoteOpen(open => !open) },
-                  h('span', { className: 'fm-record-whisper-mark', 'aria-hidden': true }, h(Svg, { type: 'sparkle' })),
-                  h('span', { className: 'fm-record-whisper-text' }, note.text)),
-                h('button', { type: 'button', className: 'fm-record-seed-btn', disabled: !canSeed,
-                  'aria-busy': Boolean(state.seedDiscoveryBusy), 'aria-label': `以 ${song} 为种子找相似歌`, title: seedHint,
-                  onClick: () => controller.platformAction('discovery', current.track.provider, { seedTrack: current.track }) },
-                  h(Svg, { type: 'sparkle' }), h('span', null, state.seedDiscoveryBusy ? '找歌中' : '相似'))),
-              current && state.seedDiscoveryNotice && h('div', { className: 'fm-record-seed-status', role: 'status' }, state.seedDiscoveryNotice),
               current && h(RecordLyric, { data: recordLyrics.data, progress, active: visible && expanded,
                 playing: presentation.active, motion: state.motion || 'full',
                 durationMs: current.track?.durationMs, trackKey: recordLyrics.key }),

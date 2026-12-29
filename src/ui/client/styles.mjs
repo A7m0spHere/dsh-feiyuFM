@@ -423,31 +423,6 @@ export const css = `
   .fm-float-actions .fm-float-icon:nth-child(2) { color:var(--fm-on-accent); background:var(--fm-accent); }
   .fm-float-actions .fm-float-icon:nth-child(2):hover { background:var(--fm-accent-hover); }
   .fm-record-detail { padding:10px 16px; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
-  .fm-record-companion { display:flex; align-items:center; justify-content:space-between; gap:8px;
-    margin:0 0 8px; padding:5px 6px 5px 9px; border-radius:9px;
-    background:color-mix(in srgb,var(--fm-accent) 5%,var(--fm-sunken));
-    box-shadow:inset 2px 0 0 color-mix(in srgb,var(--fm-accent) 52%,transparent);
-    transition:background var(--fm-fast) var(--fm-ease); }
-  .fm-record-companion[data-open=true] { align-items:flex-start; background:color-mix(in srgb,var(--fm-accent) 8%,var(--fm-sunken)); }
-  .fm-record-whisper { flex:1; min-width:0; display:flex; align-items:flex-start; gap:5px; padding:1px 0;
-    border:0; background:none; text-align:left; font-size:11px; line-height:1.45; color:var(--fm-muted);
-    transition:color var(--fm-fast) var(--fm-ease); }
-  .fm-record-whisper:hover { color:var(--fm-ink); }
-  .fm-record-whisper-mark { flex:none; display:inline-flex; align-items:center; height:16px; color:var(--fm-accent); opacity:.88; }
-  .fm-record-whisper-mark svg { width:11px; height:11px; }
-  .fm-record-whisper-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .fm-record-companion[data-open=true] .fm-record-whisper-text { white-space:normal; overflow:visible; color:var(--fm-ink); }
-  .fm-record-seed-btn { flex:none; display:inline-flex; align-items:center; gap:3px; padding:2px 8px;
-    min-height:20px; border:0; border-radius:999px; font-size:11px; font-weight:500; line-height:1.2;
-    color:var(--fm-accent-ink); background:color-mix(in srgb,var(--fm-accent) 11%,var(--fm-raised));
-    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fm-accent) 18%,transparent);
-    transition:background var(--fm-fast) var(--fm-ease),transform var(--fm-press) var(--fm-ease),opacity var(--fm-fast) var(--fm-ease); }
-  .fm-record-seed-btn svg { width:11px; height:11px; flex:none; }
-  .fm-record-seed-btn:hover:not(:disabled) { background:color-mix(in srgb,var(--fm-accent) 18%,var(--fm-raised)); }
-  .fm-record-seed-btn:active:not(:disabled) { transform:scale(.96); }
-  .fm-record-seed-btn[aria-busy=true] svg { animation:fm-record-spin 1.2s linear infinite; }
-  .fm-record-seed-status { margin:-3px 0 6px; padding-left:2px; font-size:10.5px; line-height:1.35;
-    color:var(--fm-accent-ink); animation:fm-page-in var(--fm-fast) var(--fm-ease); }
   .fm-seed-button svg { width:13px; height:13px; color:var(--fm-accent); }
   .fm-seed-note { color:var(--fm-accent-ink); }
   .fm-record-lyric { margin:0 0 6px; min-height:20px; line-height:20px; font-size:12px; color:var(--fm-ink); }
@@ -836,10 +811,33 @@ export const css = `
   .fm-now-layout { margin:8px 0 22px; }
   .fm-companion-hero .fm-feedback-button { border-radius:999px; padding:6px 14px;
     box-shadow:0 1px 2px hsl(222 44% 22% / .04); }
-  .fishfm .fm-now-layout .fm-companion-hero .fm-reply { margin-top:18px; padding:10px 14px;
-    border-left:2.5px solid color-mix(in srgb,var(--fm-accent) 45%,var(--fm-line));
-    background:color-mix(in srgb,var(--fm-surface) 75%,transparent);
-    border-radius:0 var(--fm-r-md) var(--fm-r-md) 0; }
+  .fishfm .fm-now-layout .fm-companion-hero .fm-reply { position:relative; margin-top:16px; padding:10px 14px 9px 15px;
+    border-left:0; border-radius:12px;
+    background:linear-gradient(135deg,color-mix(in srgb,var(--fm-accent) 5.5%,var(--fm-surface)),color-mix(in srgb,var(--fm-surface) 74%,transparent));
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fm-line) 68%,transparent); }
+  .fishfm .fm-now-layout .fm-companion-hero .fm-reply:before { content:''; position:absolute; left:0; top:10px; bottom:10px;
+    width:2.5px; border-radius:2px;
+    background:linear-gradient(180deg,var(--fm-accent),color-mix(in srgb,var(--fm-accent) 22%,transparent)); }
+  .fm-reply-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+  .fm-companion-hero .fm-reply .fm-label { display:inline-flex; align-items:center; gap:5px; margin:0;
+    font-size:11.5px; font-weight:600; letter-spacing:.02em; color:var(--fm-accent-ink); }
+  .fm-companion-hero .fm-reply .fm-label svg { width:12px; height:12px; color:var(--fm-accent); }
+  .fm-reply-tag { display:inline-flex; align-items:center; padding:1px 7px; border-radius:999px;
+    font-size:10.5px; font-weight:500; color:var(--fm-muted);
+    background:color-mix(in srgb,var(--fm-accent) 7%,var(--fm-sunken)); }
+  .fishfm .fm-companion-hero .fm-reply-text { display:block; margin:0; font-size:13.5px; line-height:1.65; color:var(--fm-ink); }
+  .fm-companion-hero .fm-reply .fm-reply-evidence { margin-top:6px; font-size:11.5px; color:var(--fm-muted); }
+  .fm-reply-evidence > summary { display:inline-flex; align-items:center; gap:4px; list-style:none; cursor:pointer;
+    color:var(--fm-faint); font-size:11px; transition:color var(--fm-fast) var(--fm-ease); }
+  .fm-reply-evidence > summary::-webkit-details-marker { display:none; }
+  .fm-reply-evidence > summary:after { content:'▾'; font-size:10px; transition:transform var(--fm-fast) var(--fm-ease); }
+  .fm-reply-evidence[open] > summary:after { transform:rotate(180deg); }
+  .fm-reply-evidence > summary:hover { color:var(--fm-accent-ink); }
+  .fm-reply-meta { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+  .fm-reply-chip { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px;
+    font-size:10.5px; color:var(--fm-muted); background:var(--fm-sunken);
+    border:1px solid color-mix(in srgb,var(--fm-line) 75%,transparent); }
+  .fm-reply-footnote { margin:6px 0 0!important; font-size:10.5px; line-height:1.45; color:var(--fm-faint); }
   .fm-lyrics { padding-left:26px; }
   .fm-lyric-option { padding:3px 10px; border-radius:999px; border:1px solid var(--fm-line);
     background:var(--fm-surface); font-size:11px; transition:all var(--fm-fast) var(--fm-ease); }
