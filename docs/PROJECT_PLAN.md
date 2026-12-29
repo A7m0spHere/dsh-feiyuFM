@@ -1,10 +1,10 @@
 # 肥鱼电台开发状态
 
-截至 2026-12-29，**0.2.2 已通过 Windows 发布前验证**，包括唱片悬浮窗、歌词 503 自动恢复、Windows 播放响应、退出清理及相似度计算改进。日常 Desktop 实际加载版本仍待确认。
+截至 2026-12-29，**0.2.2 已在 npm 和 GitHub 发布**，包含唱片悬浮窗、歌词 503 自动恢复、Windows 播放响应、退出清理及相似度计算改进。日常 Desktop 实际加载版本仍待确认。
 
 ## 当前基线
 
-- **发布包**　[npm](https://www.npmjs.com/package/dsh-feiyufm/v/0.2.1) 与 [GitHub](https://github.com/A7m0spHere/dsh-feiyuFM/releases/tag/v0.2.1) 的 0.2.1 包 SHA-256 一致。[发行记录](releases/0.2.1.md)含摘要和依赖审计结果（3 high、2 moderate，可达性未验）。
+- **发布包**　[npm](https://www.npmjs.com/package/dsh-feiyufm/v/0.2.2) 的 `latest` 与 [GitHub 最新正式版](https://github.com/A7m0spHere/dsh-feiyuFM/releases/tag/v0.2.2) 均为 0.2.2，两个渠道与本地验证包的 SHA-256 一致。[发行记录](releases/0.2.2.md)含摘要、公开安装核对与依赖审计结果（7 high、2 moderate、2 low，可达性未验）。
 - **源码**　相似图分开更新曲库和播放序列，五组合成曲库的对照见 [N29](spikes/N29-track-graph-performance.md)。Windows 音频宿主收到命令即可唤醒，静音对照见 [R6](spikes/R6-wpf-command-latency.md)。播放预下载、推荐补充和界面刷新的对照见 [R5](spikes/R5-media-handoff.md)、[N28](spikes/N28-recommendation-performance.md)、[U28](spikes/U28-ui-refresh.md)。日常 Desktop 的起播延迟和 CPU 占用未测。
 
 ### 自动化与隔离环境
