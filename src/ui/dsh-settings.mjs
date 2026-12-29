@@ -265,7 +265,12 @@ export function createSettingsHandler(bridge,summaryService={current:null}) {
           return {ok:true,value:{playlists:listed.playlists,...(await readSettingsState(bridge,signal,payload?.library))}};
         }
         if (endpoint === 'fishfm/discovery-refresh') {
-          const refreshed = await bridge.request({ type: 'discovery' }, { signal, abortable: true });
+          let seedTrack;
+          if (payload?.seedTrack !== undefined && payload?.seedTrack !== null) {
+            try { seedTrack = normalizeTrack(payload.seedTrack); }
+            catch { throw Object.assign(new Error('用于发散找歌的曲目信息无效。'), { code: 'invalid_command' }); }
+          }
+          const refreshed = await bridge.request({ type: 'discovery', ...(seedTrack ? { seedTrack } : {}) }, { signal, abortable: true });
           // 刷新后后台补跑一次 LLM 筛选；Core 侧的 due 判定与预算门控仍然生效，
           // 失败只影响本次筛选，绝不阻塞本响应（状态经轮询可见）。
           if (typeof summaryService.discoveryFilterRun === 'function') {

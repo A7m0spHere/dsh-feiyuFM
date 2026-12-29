@@ -8,7 +8,7 @@ import { createCoreHost } from '../src/core-host.mjs';
 import { FakeProvider } from '../src/fakes.mjs';
 import { createSettingsHandler } from '../src/ui/dsh-settings.mjs';
 import { css } from '../src/ui/client/styles.mjs';
-import { lyricStreamPlan } from '../src/ui/client/presentation.mjs';
+import { lyricStreamPlan, companionNote } from '../src/ui/client/presentation.mjs';
 
 function fixture(call, storage = new Map(), layoutEffects = null, passiveEffects = null) {
   const registrations = [], effects = [], styles = [];
@@ -1573,6 +1573,71 @@ test('record drag distinguishes taps, suppresses the release click and discards 
     disc.props.onKeyDown({ key: 'ArrowRight', preventDefault() {} });
     assert.equal(f.controller.getSnapshot().widgetPosition.left, 369);
   } finally { release?.(); f.dispose(); }
+});
+
+test('expanded floating record shows compact companion whisper and triggers single-track seed discovery', async () => {
+  assert.deepEqual(
+    companionNote({ current: { track: { provider: 'netease', providerTrackId: '1', title: '絮雪' }, origin: { llmReason: '冷冽弦乐与清透人声' } } }, null),
+    { text: '冷冽弦乐与清透人声', kind: 'reason', label: '选歌理由' },
+  );
+  assert.deepEqual(
+    companionNote({ current: { track: { provider: 'netease', providerTrackId: '1', title: '絮雪' }, selectedBy: 'user', origin: null } }, null),
+    { text: '你点播的歌', kind: 'source', label: '推荐来源' },
+  );
+
+  const discoveryPayloads = [];
+  const current = {
+    ...snapshot(1), paused: false, status: 'playing',
+    current: {
+      playInstanceId: 'pi-seed', positionMs: 12_000, selectedBy: 'agent',
+      origin: { source: 'netease_similar', llmReason: '冷冽弦乐与清透人声，延续你最近常听的冬夜静谧感。' },
+      track: { provider: 'netease', providerTrackId: '99', title: '絮雪', artist: 'COP / 洛天依', durationMs: 232_000 },
+    },
+  };
+  const layoutEffects = [], passiveEffects = [], cleanups = [];
+  const f = fixture(async (_channel, endpoint, payload) => {
+    if (endpoint === 'fishfm/discovery-refresh') {
+      discoveryPayloads.push(payload);
+      return { ok: true, value: { discovery: { state: 'refreshing', reason: null }, snapshot: current, platforms: { netease: { installed: true, account: { status: 'authorized' } } } } };
+    }
+    return { ok: true, value: { snapshot: current, platforms: { netease: { installed: true, account: { status: 'authorized' } } } } };
+  }, new Map(), layoutEffects, passiveEffects);
+  const flush = () => {
+    for (const queue of [layoutEffects, passiveEffects]) {
+      while (queue.length) {
+        const cleanup = queue.shift()();
+        if (typeof cleanup === 'function') cleanups.push(cleanup);
+      }
+    }
+  };
+  try {
+    await f.controller.refresh();
+    const surface = f.renderOverlay();
+    surface.props.ref.current = { getBoundingClientRect: () => ({ width: 960, height: 600 }) };
+    flush();
+
+    all(f.renderOverlay()).find(n => n.props.className === 'fm-record').props.onClick();
+    let nodes = all(f.renderOverlay());
+    flush();
+    const whisper = nodes.find(n => n.props.className === 'fm-record-whisper');
+    assert.ok(whisper);
+    assert.equal(whisper.props['aria-expanded'], false);
+    assert.ok(JSON.stringify(whisper.children).includes('冷冽弦乐与清透人声'));
+    whisper.props.onClick();
+    nodes = all(f.renderOverlay());
+    assert.equal(nodes.find(n => n.props.className === 'fm-record-whisper').props['aria-expanded'], true);
+
+    const seedBtn = nodes.find(n => n.props.className === 'fm-record-seed-btn');
+    assert.equal(seedBtn.props.disabled, false);
+    await seedBtn.props.onClick();
+    assert.equal(discoveryPayloads.length, 1);
+    assert.equal(discoveryPayloads[0].seedTrack?.providerTrackId, '99');
+    nodes = all(f.renderOverlay());
+    assert.ok(nodes.some(n => n.props.className === 'fm-record-seed-status' && String(n.children[0]).includes('絮雪')));
+  } finally {
+    for (const cleanup of cleanups) cleanup();
+    f.dispose();
+  }
 });
 
 test('expanded floating record shows synced current lyric with streaming reveal and timed left push for long lines', async () => {

@@ -38,7 +38,7 @@ const expressionStore={getSetting(key,fallback){try{return JSON.parse(localStora
  setSetting(key,value){localStorage.setItem('fishfm.preview.'+key,JSON.stringify(value));},transaction(fn){return fn();}};
 const tracks=Array.from({length:400},(_,i)=>({provider:'netease',providerTrackId:String(i+1),title:`示例歌曲 ${String(i+1).padStart(2,'0')}`,artist:i%2?'夜航乐队':'沿途电台',durationMs:180000+i*1000}));
 const artwork=await fetch('/artwork.json').then(response=>response.json());
-let snapshot={revision:1,settings:{listening:true,humanPlayback:false,discovery:true,discoveryRate:.7,strategy:'normal'},paused:true,status:'paused',queue:[],current:{track:tracks[0],selectedBy:'agent',playInstanceId:'preview-1',positionMs:62000,origin:{source:'netease_similar'}},lastError:null,discovery:{state:'ready',count:34,sources:['netease_similar','netease_daily']}};
+let snapshot={revision:1,settings:{listening:true,humanPlayback:true,volume:.42,discovery:true,discoveryRate:.7,strategy:'normal'},paused:false,status:'playing',queue:[],current:{track:tracks[0],selectedBy:'agent',playInstanceId:'preview-1',positionMs:10000,origin:{source:'netease_similar',llmReason:'冷冽弦乐与清透人声，延续你最近常听的冬夜静谧感。'}},lastError:null,discovery:{state:'ready',count:34,sources:['netease_similar','netease_daily']}};
 // Isolated display fixtures. These numbers are not production evidence or model usage.
 const persona={generatedAt:Date.now(),facts:{artists:[{key:'a1',name:'沿途电台'},{key:'a2',name:'夜航乐队'},{key:'a3',name:'落日飞行'}],validListens:42,exploration:70,discoveryEnabled:true},
  summary:{provider:'preview',model:'example-model',trigger:'manual',generatedAt:Date.now(),text:'最近的有效经历更偏向沿途电台与夜航乐队。接下来会结合这些艺人的相似歌曲，保留 70% 的探索目标，在熟悉与陌生候选之间选择。\n这些是已记录的音乐偏好，流派和情绪尚无数据。',usage:{inputTokens:166,outputTokens:83}},summaryStale:false,
@@ -102,7 +102,7 @@ function syncPickerScenario(){
  persona.recommendationPipeline.refreshing=pickerScenario==='searching';
  persona.recommendationPipeline.filtering=pickerScenario==='filtering';
 }
-let connected=true,empty=false,active='fishfm',changeActive;
+let connected=true,empty=false,active=new URLSearchParams(location.search).get('view')==='chat'?null:'fishfm',changeActive;
 function libraryPage(options={}) {
  const all=empty?[]:tracks,query=(options?.query??'').trim(),limit=options?.limit??12;
  const found=all.filter(t=>`${t.title} ${t.artist} ${t.providerTrackId}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
@@ -110,7 +110,7 @@ function libraryPage(options={}) {
  return {total:all.length,matched:found.length,query,limit,offset,tracks:found.slice(offset,offset+limit),firstTrack:all[0]??null};
 }
 window.__previewRpcCalls=[];
-const sampleLyricText=['把这一刻留给音乐','让熟悉的旋律轻轻经过','窗外的光，落在桌面上','手边的事情，慢慢来','这一句随播放进度亮起','下一句在安静地等待','翻过这一页，再听一会儿','我们在旋律里短暂停留','把没说完的话留到明天','让这一刻慢一点'];
+const sampleLyricText=['把这一刻留给音乐','在这漫长而寂静的冬夜里，我依然记得你转身时落下的雪花与微光','窗外的光，落在桌面上','手边的事情慢慢来，让熟悉又陌生的旋律从耳机里缓缓淌过','这一句随播放进度亮起','下一句在安静地等待','翻过这一页，再听一会儿','我们在旋律里短暂停留，把没说完的话留到下一次相遇','让这一刻慢一点','雪落无声'];
 const connection={rpc:{async call(_channel,endpoint,payload){
  window.__previewRpcCalls.push(endpoint);
  await new Promise(r=>setTimeout(r,80));
@@ -119,7 +119,19 @@ const connection={rpc:{async call(_channel,endpoint,payload){
   const status=new URLSearchParams(location.search).get('lyrics')||'synced';
   if(status==='error')return{ok:false,error:{code:'lyrics_timeout',message:'歌词读取超时，请重试。'}};
   return{ok:true,value:{lyrics:{track:payload.track,status,source:'preview-fixture',text:status==='unsynced'?'没有时间戳的歌词显示示例':'',
-   lines:status==='synced'?Array.from({length:24},(_,i)=>({id:`sample-${i}`,startMs:i*8000,endMs:(i+1)*8000,text:sampleLyricText[i%sampleLyricText.length],translation:`Sample translation ${i+1}`,romanization:`shi li yin yi ${i+1}`})):[]}}};
+   lines:status==='synced'?Array.from({length:24},(_,i)=>({id:`sample-${i}`,startMs:i*6000,endMs:(i+1)*6000,text:sampleLyricText[i%sampleLyricText.length],translation:`Sample translation ${i+1}`,romanization:`shi li yin yi ${i+1}`})):[]}}};
+ }
+ if(endpoint==='fishfm/discovery-refresh'){
+  await new Promise(r=>setTimeout(r,350));
+  const seed=payload?.seedTrack;
+  if(seed){
+   const seeded=[2,4,6,8].map((index,rank)=>({...tracks[index],discovery:{source:'netease_similar',llmRank:rank+1,llmReason:`由《${seed.title}》发散的相似曲目`}}));
+   persona.recommendationPipeline={...persona.recommendationPipeline,tracks:seeded,picked:seeded.length,remaining:seeded.length,seedTrack:seed};
+   snapshot.discovery=persona.recommendationPipeline;
+   syncJournalPreview();
+  }
+  snapshot.revision++;
+  return{ok:true,value:{discovery:{...persona.recommendationPipeline,reason:null},snapshot:structuredClone(snapshot),persona:structuredClone(persona),insights:structuredClone(insights),platforms:{netease:{installed:true,account:{status:'authorized'}},qq:{installed:false}},library:libraryPage(payload?.library)}};
  }
  if(endpoint==='fishfm/library')return {ok:true,value:{library:libraryPage(payload)}};
  if(endpoint==='fishfm/feedback-list')return{ok:true,value:{feedbackPage:feedbackPage(payload)}};

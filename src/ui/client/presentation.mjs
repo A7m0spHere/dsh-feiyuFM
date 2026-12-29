@@ -184,3 +184,31 @@ export function lyricStreamPlan({ textWidth, viewportWidth, lineWindowMs, remain
   const pushDelayMs = Math.round(streamMs * hitRatio);
   return { overflow, streamMs, pushDelayMs, pushMs: Math.max(240, streamMs - pushDelayMs) };
 }
+
+const SOURCE_WHISPERS = {
+  llm_recommendation: '大肥鱼精选歌单',
+  netease_similar: '与你常听的歌相似',
+  netease_daily: '网易云每日推荐',
+  netease_personal_fm: '网易云私人 FM',
+  qq_similar: '与你常听的歌相似',
+  qq_daily: 'QQ 每日推荐',
+  qq_personal_fm: 'QQ 私人 FM',
+  platform_recommendation: '平台相似推荐',
+};
+
+export function companionNote(snapshot, insights, expressionStyle = 'current') {
+  const current = snapshot?.current;
+  if (!current?.track) return null;
+  const llmReason = typeof current.origin?.llmReason === 'string' ? current.origin.llmReason.trim() : '';
+  if (llmReason) return { text: llmReason, kind: 'reason', label: '选歌理由' };
+  const replyCurrent = !insights?.reply?.decisionId || insights.reply.decisionId === current.decisionId;
+  if (replyCurrent) {
+    const raw = insights?.reply?.variants?.[expressionStyle] || insights?.reply?.text
+      || insights?.explanation?.variants?.[expressionStyle] || insights?.explanation?.text || '';
+    const firstLine = String(raw).split(/\r?\n/)[0].trim();
+    if (firstLine) return { text: firstLine, kind: 'reason', label: '选歌理由' };
+  }
+  const sourceText = SOURCE_WHISPERS[current.origin?.source]
+    ?? (current.selectedBy === 'user' ? '你点播的歌' : '从常听曲库挑选');
+  return { text: sourceText, kind: 'source', label: '推荐来源' };
+}

@@ -838,15 +838,19 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
             imported: own.imported ?? null, importAttempts: own.importAttempts ?? [], notice: own.notice ?? state.notice } : {}) });
       };
       ++platformEpoch;
+      const seedTrack = action === 'discovery' ? options.seedTrack ?? null : null;
+      const seedLabel = seedTrack?.title || seedTrack?.providerTrackId || '';
       update({ busy: true, error: '', notice: action === 'begin' ? `正在向${title}申请二维码…`
-        : action === 'recoverLegacy' ? '正在恢复旧版资料…' : '正在读取平台资料…' });
-      emit({ platformBusy: true, error: '' });
+        : action === 'recoverLegacy' ? '正在恢复旧版资料…'
+          : seedTrack ? `正在按《${seedLabel}》找相似歌…` : '正在读取平台资料…' });
+      emit({ platformBusy: true, error: '', ...(seedTrack ? { seedDiscoveryBusy: true, seedDiscoveryNotice: `正在按《${seedLabel}》找相似歌…` } : {}) });
       const timeout = setTimeout(() => request.abort(), action === 'import' ? 120000 : 45000);
       try {
         const result = await connection.rpc.call('/api', endpoint, { provider, library: libraryOptions,
           ...(accountRevision !== undefined ? { accountRevision } : {}),
           ...(['poll', 'logout'].includes(action) && attemptId ? { attemptId } : {}),
           ...(action === 'restore' ? { restore: true } : {}),
+          ...(seedTrack ? { seedTrack } : {}),
           ...(action === 'import' ? { source: options.source ?? null, playlistId: options.playlistId ?? null } : {}) }, request.signal);
         if (disposed || platformWrites.get(provider) !== request) return;
         if (!result.ok) throw result.error;
@@ -863,12 +867,22 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
         const platforms = value.snapshot?.musicAccount && value.platforms ? { ...value.platforms } : { ...state.platforms };
         if (value.platformError) delete platforms[provider];
         else if (value.platforms?.[provider]) platforms[provider] = value.platforms[provider];
+        const discoveryReason = value.discovery?.reason;
+        const seedFeedback = seedTrack ? (
+          discoveryReason === 'refresh-budget' ? '刚找过一批歌，1 分钟后再按单曲发散。'
+            : discoveryReason === 'discovery-disabled' ? '已关闭新歌探索，开启后可按单曲发散。'
+              : discoveryReason === 'login-required' ? `请先连接${title}账号再找相似歌。`
+                : discoveryReason === 'seed-provider-mismatch' ? '仅支持按当前登录平台的歌曲发散。'
+                  : `已按《${seedLabel}》发散找歌，新候选会补充进待播池。`
+        ) : '';
         emit({ ...projected, platforms,
-          ...(updatesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}), connected: true });
+          ...(updatesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}),
+          ...(seedTrack ? { seedDiscoveryNotice: seedFeedback } : {}), connected: true });
         const notice = action === 'logout' ? `已退出${provider === 'netease' ? '网易云' : title}账号，本机凭据已删除。`
           : action === 'import' ? `已读取 ${value.imported?.imported ?? 0} 首，当前曲库共 ${value.imported?.total ?? 0} 首。`
             : action === 'recoverLegacy' ? (value.legacyRestored ? '已将旧版资料恢复到当前账号。' : '没有待恢复的旧版资料。')
               : action === 'playlists' ? `已读取 ${value.playlists?.length ?? 0} 个歌单。`
+              : seedTrack ? seedFeedback
               : login?.status === 'authorized' ? '登录成功，可以导入音乐。'
                 : login?.status === 'scanned' ? '已扫码，请在手机上确认。'
                   : login?.status === 'expired' ? '二维码已过期，请重新获取。'
@@ -908,7 +922,8 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
           discovery: '刷新推荐失败，请稍后重试。', logout: error.code === 'credential_cleanup_failed'
             ? '账号已退出，本机凭据清理失败，请重试清理。' : '退出登录未确认，请刷新核对账号状态。',
           begin: '获取二维码失败，请重试。', poll: '登录步骤未完成，可重新扫码或刷新重试。' };
-        emit({ ...latest, platforms, connected: recovered || !unreachable(recoveryError ?? error), error: failure(error), errorCode: error.code ?? null });
+        emit({ ...latest, platforms, connected: recovered || !unreachable(recoveryError ?? error), error: failure(error), errorCode: error.code ?? null,
+          ...(seedTrack ? { seedDiscoveryNotice: '按单曲发散找歌失败，请稍后重试。' } : {}) });
         update({ login: failedLogin, ...(action === 'logout' && error.code === 'credential_cleanup_failed' ? { imported: null } : {}),
           error: failure(error), notice: notices[action], importAttempts: error.details?.attempts ?? previous.importAttempts ?? [] });
       } finally {
@@ -917,7 +932,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
         if (platformWrites.get(provider) === request) {
           platformWrites.delete(provider);
           update({ busy: false });
-          emit({ platformBusy: platformWrites.size > 0 });
+          emit({ platformBusy: platformWrites.size > 0, ...(seedTrack ? { seedDiscoveryBusy: false } : {}) });
         }
       }
     },

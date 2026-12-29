@@ -1,4 +1,4 @@
-import { playbackPresentation, playbackControls, recordPlacement, playbackNotice, lyricAccountContext } from './presentation.mjs';
+import { playbackPresentation, playbackControls, recordPlacement, playbackNotice, lyricAccountContext, companionNote } from './presentation.mjs';
 import React from 'react';
 import { h, modes, useOverlayState } from './shared.mjs';
 import { Svg, usePresence, PlaybackArtwork, VolumeControl, useProgressClock } from './components.mjs';
@@ -100,8 +100,9 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
   const visible = state.widgetVisible && activePanelId !== 'fishfm';
   const [expanded, setExpanded] = React.useState(false);
   const [preview, setPreview] = React.useState(false);
+  const [noteOpen, setNoteOpen] = React.useState(false);
   const root = React.useRef(null), trigger = React.useRef(null), lastExpanded = React.useRef(false);
-  function collapse() { setExpanded(false); setPreview(false); }
+  function collapse() { setExpanded(false); setPreview(false); setNoteOpen(false); }
   const { surface, frame, moving, nudge, handlers } = useRecordPosition(controller, visible, state.widgetPosition, collapse, setPreview);
   const shown = !moving && (preview || expanded);
   if (shown) lastExpanded.current = expanded;
@@ -119,6 +120,15 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
   const song = current?.track?.title || '肥鱼电台';
   const artist = current?.track?.artist;
   const status = transport.message || (!current && state.connected && snapshot?.status === 'idle' ? '当前没有播放曲目' : presentation.label);
+  const note = companionNote(snapshot, state.insights, state.expression?.style ?? 'current');
+  const activeProvider = snapshot?.musicAccount?.provider ?? snapshot?.playbackSource?.provider ?? null;
+  const canSeed = Boolean(state.connected && current?.track && settings.discovery !== false && !state.platformBusy
+    && (!activeProvider || current.track.provider === activeProvider));
+  const seedHint = !state.connected ? '连接恢复后可找相似歌'
+    : settings.discovery === false ? '已关闭新歌探索'
+      : activeProvider && current?.track && current.track.provider !== activeProvider ? '仅支持按当前账号平台发散'
+        : `以《${song}》为种子，找一批相似歌曲`;
+  React.useEffect(() => { setNoteOpen(false); }, [current?.playInstanceId]);
   function close() {
     trigger.current?.focus({ preventScroll: true });
     collapse();
@@ -200,6 +210,16 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
           button('next', '播放下一首', transport.nextDisabled, 'next', () => controller.command('next')))),
       drawerExpanded && h('div', { className: 'fm-record-detail' },
         h('div', { className: 'fm-record-section' },
+          current && h('div', { className: 'fm-record-companion', 'data-open': noteOpen },
+            note && h('button', { type: 'button', className: 'fm-record-whisper', 'aria-expanded': noteOpen,
+              title: `${note.label}：${note.text}`, onClick: () => setNoteOpen(open => !open) },
+              h('span', { className: 'fm-record-whisper-mark', 'aria-hidden': true }, h(Svg, { type: 'sparkle' })),
+              h('span', { className: 'fm-record-whisper-text' }, note.text)),
+            h('button', { type: 'button', className: 'fm-record-seed-btn', disabled: !canSeed,
+              'aria-busy': Boolean(state.seedDiscoveryBusy), 'aria-label': `以 ${song} 为种子找相似歌`, title: seedHint,
+              onClick: () => controller.platformAction('discovery', current.track.provider, { seedTrack: current.track }) },
+              h(Svg, { type: 'sparkle' }), h('span', null, state.seedDiscoveryBusy ? '找歌中' : '相似'))),
+          current && state.seedDiscoveryNotice && h('div', { className: 'fm-record-seed-status', role: 'status' }, state.seedDiscoveryNotice),
           current && h(RecordLyric, { data: recordLyrics.data, progress, active: visible && expanded,
             playing: presentation.active, motion: state.motion || 'full',
             durationMs: current.track?.durationMs, trackKey: recordLyrics.key }),

@@ -333,12 +333,20 @@ window.__ModuleLoader__.load({
       .fm-library-search { width:min(220px,100%); min-height:32px; padding:6px 10px;
         border:1px solid var(--fm-line); border-radius:7px; background:var(--fm-surface); color:var(--fm-ink); font-size:12px; }
       .fm-library-list { border:1px solid var(--fm-line); border-radius:9px; overflow:hidden; background:var(--fm-surface); }
-      .fm-song { display:flex; align-items:center; gap:9px; width:100%; padding:8px 10px;
-        border:0; border-bottom:1px solid var(--fm-line); text-align:left; background:transparent; color:var(--fm-ink);
+      .fm-song-row { display:flex; align-items:stretch; border-bottom:1px solid var(--fm-line); }
+      .fm-song-row:last-child { border-bottom:0; }
+      .fm-song-row[data-current=true] { background:var(--fm-accent-soft); }
+      .fm-song { display:flex; align-items:center; gap:9px; flex:1; min-width:0; padding:8px 10px;
+        border:0; text-align:left; background:transparent; color:var(--fm-ink);
         transition:background var(--fm-fast) var(--fm-ease); }
-      .fm-song:last-child { border-bottom:0; }
       .fm-song:hover:not(:disabled) { background:var(--fm-hover); }
-      .fm-song[data-current=true] { background:var(--fm-accent-soft); }
+      .fm-song[data-current=true] { background:transparent; }
+      .fm-song-seed { flex:none; display:inline-flex; align-items:center; gap:3px; padding:0 9px;
+        border:0; border-left:1px solid color-mix(in srgb,var(--fm-line) 70%,transparent);
+        background:transparent; color:var(--fm-muted); font-size:11px; white-space:nowrap;
+        transition:background var(--fm-fast) var(--fm-ease),color var(--fm-fast) var(--fm-ease); }
+      .fm-song-seed svg { width:12px; height:12px; color:var(--fm-accent); }
+      .fm-song-seed:hover:not(:disabled) { background:var(--fm-hover); color:var(--fm-accent-ink); }
       .fm-song-index { width:24px; flex:none; text-align:center; color:var(--fm-faint); font-size:10px; }
       .fm-song-copy { display:block; min-width:0; flex:1; }
       .fm-song-title,.fm-song-artist { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -421,6 +429,33 @@ window.__ModuleLoader__.load({
       .fm-float-actions .fm-float-icon:nth-child(2) { color:var(--fm-on-accent); background:var(--fm-accent); }
       .fm-float-actions .fm-float-icon:nth-child(2):hover { background:var(--fm-accent-hover); }
       .fm-record-detail { padding:10px 16px; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+      .fm-record-companion { display:flex; align-items:center; justify-content:space-between; gap:8px;
+        margin:0 0 8px; padding:5px 6px 5px 9px; border-radius:9px;
+        background:color-mix(in srgb,var(--fm-accent) 5%,var(--fm-sunken));
+        box-shadow:inset 2px 0 0 color-mix(in srgb,var(--fm-accent) 52%,transparent);
+        transition:background var(--fm-fast) var(--fm-ease); }
+      .fm-record-companion[data-open=true] { align-items:flex-start; background:color-mix(in srgb,var(--fm-accent) 8%,var(--fm-sunken)); }
+      .fm-record-whisper { flex:1; min-width:0; display:flex; align-items:flex-start; gap:5px; padding:1px 0;
+        border:0; background:none; text-align:left; font-size:11px; line-height:1.45; color:var(--fm-muted);
+        transition:color var(--fm-fast) var(--fm-ease); }
+      .fm-record-whisper:hover { color:var(--fm-ink); }
+      .fm-record-whisper-mark { flex:none; display:inline-flex; align-items:center; height:16px; color:var(--fm-accent); opacity:.88; }
+      .fm-record-whisper-mark svg { width:11px; height:11px; }
+      .fm-record-whisper-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .fm-record-companion[data-open=true] .fm-record-whisper-text { white-space:normal; overflow:visible; color:var(--fm-ink); }
+      .fm-record-seed-btn { flex:none; display:inline-flex; align-items:center; gap:3px; padding:2px 8px;
+        min-height:20px; border:0; border-radius:999px; font-size:11px; font-weight:500; line-height:1.2;
+        color:var(--fm-accent-ink); background:color-mix(in srgb,var(--fm-accent) 11%,var(--fm-raised));
+        box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fm-accent) 18%,transparent);
+        transition:background var(--fm-fast) var(--fm-ease),transform var(--fm-press) var(--fm-ease),opacity var(--fm-fast) var(--fm-ease); }
+      .fm-record-seed-btn svg { width:11px; height:11px; flex:none; }
+      .fm-record-seed-btn:hover:not(:disabled) { background:color-mix(in srgb,var(--fm-accent) 18%,var(--fm-raised)); }
+      .fm-record-seed-btn:active:not(:disabled) { transform:scale(.96); }
+      .fm-record-seed-btn[aria-busy=true] svg { animation:fm-record-spin 1.2s linear infinite; }
+      .fm-record-seed-status { margin:-3px 0 6px; padding-left:2px; font-size:10.5px; line-height:1.35;
+        color:var(--fm-accent-ink); animation:fm-page-in var(--fm-fast) var(--fm-ease); }
+      .fm-seed-button svg { width:13px; height:13px; color:var(--fm-accent); }
+      .fm-seed-note { color:var(--fm-accent-ink); }
       .fm-record-lyric { margin:0 0 6px; min-height:20px; line-height:20px; font-size:12px; color:var(--fm-ink); }
       .fm-record-lyric-viewport { position:relative; overflow:hidden; margin-inline:-10px; padding-inline:10px;
         white-space:nowrap; }
@@ -1202,6 +1237,34 @@ window.__ModuleLoader__.load({
       const hitRatio = Math.min(0.82, Math.max(0.18, (viewport + LYRIC_FEATHER_PX) / travel));
       const pushDelayMs = Math.round(streamMs * hitRatio);
       return { overflow, streamMs, pushDelayMs, pushMs: Math.max(240, streamMs - pushDelayMs) };
+    }
+
+    const SOURCE_WHISPERS = {
+      llm_recommendation: '大肥鱼精选歌单',
+      netease_similar: '与你常听的歌相似',
+      netease_daily: '网易云每日推荐',
+      netease_personal_fm: '网易云私人 FM',
+      qq_similar: '与你常听的歌相似',
+      qq_daily: 'QQ 每日推荐',
+      qq_personal_fm: 'QQ 私人 FM',
+      platform_recommendation: '平台相似推荐',
+    };
+
+    function companionNote(snapshot, insights, expressionStyle = 'current') {
+      const current = snapshot?.current;
+      if (!current?.track) return null;
+      const llmReason = typeof current.origin?.llmReason === 'string' ? current.origin.llmReason.trim() : '';
+      if (llmReason) return { text: llmReason, kind: 'reason', label: '选歌理由' };
+      const replyCurrent = !insights?.reply?.decisionId || insights.reply.decisionId === current.decisionId;
+      if (replyCurrent) {
+        const raw = insights?.reply?.variants?.[expressionStyle] || insights?.reply?.text
+          || insights?.explanation?.variants?.[expressionStyle] || insights?.explanation?.text || '';
+        const firstLine = String(raw).split(/\r?\n/)[0].trim();
+        if (firstLine) return { text: firstLine, kind: 'reason', label: '选歌理由' };
+      }
+      const sourceText = SOURCE_WHISPERS[current.origin?.source]
+        ?? (current.selectedBy === 'user' ? '你点播的歌' : '从常听曲库挑选');
+      return { text: sourceText, kind: 'source', label: '推荐来源' };
     }
 
     // src/ui/client/guide.mjs
@@ -2102,15 +2165,19 @@ window.__ModuleLoader__.load({
                 imported: own.imported ?? null, importAttempts: own.importAttempts ?? [], notice: own.notice ?? state.notice } : {}) });
           };
           ++platformEpoch;
+          const seedTrack = action === 'discovery' ? options.seedTrack ?? null : null;
+          const seedLabel = seedTrack?.title || seedTrack?.providerTrackId || '';
           update({ busy: true, error: '', notice: action === 'begin' ? `正在向${title}申请二维码…`
-            : action === 'recoverLegacy' ? '正在恢复旧版资料…' : '正在读取平台资料…' });
-          emit({ platformBusy: true, error: '' });
+            : action === 'recoverLegacy' ? '正在恢复旧版资料…'
+              : seedTrack ? `正在按《${seedLabel}》找相似歌…` : '正在读取平台资料…' });
+          emit({ platformBusy: true, error: '', ...(seedTrack ? { seedDiscoveryBusy: true, seedDiscoveryNotice: `正在按《${seedLabel}》找相似歌…` } : {}) });
           const timeout = setTimeout(() => request.abort(), action === 'import' ? 120000 : 45000);
           try {
             const result = await connection.rpc.call('/api', endpoint, { provider, library: libraryOptions,
               ...(accountRevision !== undefined ? { accountRevision } : {}),
               ...(['poll', 'logout'].includes(action) && attemptId ? { attemptId } : {}),
               ...(action === 'restore' ? { restore: true } : {}),
+              ...(seedTrack ? { seedTrack } : {}),
               ...(action === 'import' ? { source: options.source ?? null, playlistId: options.playlistId ?? null } : {}) }, request.signal);
             if (disposed || platformWrites.get(provider) !== request) return;
             if (!result.ok) throw result.error;
@@ -2127,12 +2194,22 @@ window.__ModuleLoader__.load({
             const platforms = value.snapshot?.musicAccount && value.platforms ? { ...value.platforms } : { ...state.platforms };
             if (value.platformError) delete platforms[provider];
             else if (value.platforms?.[provider]) platforms[provider] = value.platforms[provider];
+            const discoveryReason = value.discovery?.reason;
+            const seedFeedback = seedTrack ? (
+              discoveryReason === 'refresh-budget' ? '刚找过一批歌，1 分钟后再按单曲发散。'
+                : discoveryReason === 'discovery-disabled' ? '已关闭新歌探索，开启后可按单曲发散。'
+                  : discoveryReason === 'login-required' ? `请先连接${title}账号再找相似歌。`
+                    : discoveryReason === 'seed-provider-mismatch' ? '仅支持按当前登录平台的歌曲发散。'
+                      : `已按《${seedLabel}》发散找歌，新候选会补充进待播池。`
+            ) : '';
             emit({ ...projected, platforms,
-              ...(updatesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}), connected: true });
+              ...(updatesLibrary ? { libraryBusy: false, libraryError: projected.libraryError ?? '' } : {}),
+              ...(seedTrack ? { seedDiscoveryNotice: seedFeedback } : {}), connected: true });
             const notice = action === 'logout' ? `已退出${provider === 'netease' ? '网易云' : title}账号，本机凭据已删除。`
               : action === 'import' ? `已读取 ${value.imported?.imported ?? 0} 首，当前曲库共 ${value.imported?.total ?? 0} 首。`
                 : action === 'recoverLegacy' ? (value.legacyRestored ? '已将旧版资料恢复到当前账号。' : '没有待恢复的旧版资料。')
                   : action === 'playlists' ? `已读取 ${value.playlists?.length ?? 0} 个歌单。`
+                  : seedTrack ? seedFeedback
                   : login?.status === 'authorized' ? '登录成功，可以导入音乐。'
                     : login?.status === 'scanned' ? '已扫码，请在手机上确认。'
                       : login?.status === 'expired' ? '二维码已过期，请重新获取。'
@@ -2172,7 +2249,8 @@ window.__ModuleLoader__.load({
               discovery: '刷新推荐失败，请稍后重试。', logout: error.code === 'credential_cleanup_failed'
                 ? '账号已退出，本机凭据清理失败，请重试清理。' : '退出登录未确认，请刷新核对账号状态。',
               begin: '获取二维码失败，请重试。', poll: '登录步骤未完成，可重新扫码或刷新重试。' };
-            emit({ ...latest, platforms, connected: recovered || !unreachable(recoveryError ?? error), error: failure(error), errorCode: error.code ?? null });
+            emit({ ...latest, platforms, connected: recovered || !unreachable(recoveryError ?? error), error: failure(error), errorCode: error.code ?? null,
+              ...(seedTrack ? { seedDiscoveryNotice: '按单曲发散找歌失败，请稍后重试。' } : {}) });
             update({ login: failedLogin, ...(action === 'logout' && error.code === 'credential_cleanup_failed' ? { imported: null } : {}),
               error: failure(error), notice: notices[action], importAttempts: error.details?.attempts ?? previous.importAttempts ?? [] });
           } finally {
@@ -2181,7 +2259,7 @@ window.__ModuleLoader__.load({
             if (platformWrites.get(provider) === request) {
               platformWrites.delete(provider);
               update({ busy: false });
-              emit({ platformBusy: platformWrites.size > 0 });
+              emit({ platformBusy: platformWrites.size > 0, ...(seedTrack ? { seedDiscoveryBusy: false } : {}) });
             }
           }
         },
@@ -2256,6 +2334,8 @@ window.__ModuleLoader__.load({
       if (type === 'sound' || type === 'muted') return h('svg', common, h('path', { d: 'M11 5 5 9H2v6h3l6 4V5Z' }),
         h('path', { d: type === 'muted' ? 'm16 9 5 6m0-6-5 6' : 'M15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14' }));
       if (type === 'grip') return h('svg', common, h('circle', { cx: 8, cy: 6, r: 1, fill: 'currentColor' }), h('circle', { cx: 16, cy: 6, r: 1, fill: 'currentColor' }), h('circle', { cx: 8, cy: 12, r: 1, fill: 'currentColor' }), h('circle', { cx: 16, cy: 12, r: 1, fill: 'currentColor' }), h('circle', { cx: 8, cy: 18, r: 1, fill: 'currentColor' }), h('circle', { cx: 16, cy: 18, r: 1, fill: 'currentColor' }));
+      if (type === 'sparkle') return h('svg', common, h('path', { d: 'M12 3.5 14 9.5 20 11.5 14 13.5 12 19.5 10 13.5 4 11.5 10 9.5 12 3.5Z', fill: 'currentColor', stroke: 'none' }),
+        h('circle', { cx: 18.5, cy: 5.5, r: 1.3, fill: 'currentColor', stroke: 'none' }));
       return h('svg', common, h('path', { d: 'M5 12h14M12 5l7 7-7 7' }));
     }
 
@@ -2847,14 +2927,23 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: 'fm-button', disabled: state.libraryBusy, onClick: () => controller.queryLibrary(query) }, '重新查询')),
         h('div', { className: 'fm-library-list' }, visible.length ? visible.map((track, index) => {
           const isCurrent = current?.track.provider === track.provider && current?.track.providerTrackId === track.providerTrackId;
-          return h('button', { type: 'button', className: 'fm-song', key: `${track.provider}:${track.providerTrackId}`,
-            'data-current': isCurrent, 'aria-label': `播放 ${track.title || track.providerTrackId} · ${track.artist || '未知艺人'}`,
-            'aria-current': isCurrent ? 'true' : undefined, disabled: blocked,
-            onClick: () => controller.command('requestTrack', track) },
-            h('span', { className: 'fm-song-index', 'aria-hidden': true }, isCurrent ? h(Svg, { type: state.snapshot?.paused ? 'pause' : 'headphones' }) : String(currentPage * 12 + index + 1).padStart(2, '0')),
-            h('span', { className: 'fm-song-copy' }, h('span', { className: 'fm-song-title' }, track.title || track.providerTrackId),
-              h('span', { className: 'fm-song-artist' }, `${track.artist || '未知艺人'} · ${track.provider === 'netease' ? '网易云音乐' : 'QQ 音乐'}`)),
-            h('span', { className: 'fm-song-duration' }, track.durationMs ? minutes(track.durationMs) : '--:--'), h(Svg, { type: 'play' }));
+          const activeProvider = state.snapshot?.musicAccount?.provider ?? state.snapshot?.playbackSource?.provider ?? null;
+          const canSeed = Boolean(state.connected && !state.platformBusy && state.snapshot?.settings?.discovery !== false
+            && (!activeProvider || track.provider === activeProvider));
+          return h('div', { className: 'fm-song-row', key: `${track.provider}:${track.providerTrackId}`, 'data-current': isCurrent },
+            h('button', { type: 'button', className: 'fm-song',
+              'data-current': isCurrent, 'aria-label': `播放 ${track.title || track.providerTrackId} · ${track.artist || '未知艺人'}`,
+              'aria-current': isCurrent ? 'true' : undefined, disabled: blocked,
+              onClick: () => controller.command('requestTrack', track) },
+              h('span', { className: 'fm-song-index', 'aria-hidden': true }, isCurrent ? h(Svg, { type: state.snapshot?.paused ? 'pause' : 'headphones' }) : String(currentPage * 12 + index + 1).padStart(2, '0')),
+              h('span', { className: 'fm-song-copy' }, h('span', { className: 'fm-song-title' }, track.title || track.providerTrackId),
+                h('span', { className: 'fm-song-artist' }, `${track.artist || '未知艺人'} · ${track.provider === 'netease' ? '网易云音乐' : 'QQ 音乐'}`)),
+              h('span', { className: 'fm-song-duration' }, track.durationMs ? minutes(track.durationMs) : '--:--'), h(Svg, { type: 'play' })),
+            h('button', { type: 'button', className: 'fm-song-seed', disabled: !canSeed,
+              'aria-label': `按 ${track.title || track.providerTrackId} 找相似歌`,
+              title: `以《${track.title || track.providerTrackId}》为种子找相似歌`,
+              onClick: () => controller.platformAction('discovery', track.provider, { seedTrack: track }) },
+              h(Svg, { type: 'sparkle' }), h('span', null, '相似')));
         }) : h('div', { className: 'fm-library-empty', role: 'status' }, state.libraryError ? '曲库查询未完成，请重试。' : waiting ? '正在查询曲库…'
           : library.total ? '没有匹配的歌曲，试试其他关键词。' : '还没有导入音乐。连接音乐平台后，点击“导入我的音乐”。')),
         h('div', { className: 'fm-library-foot' }, h('span', { role: 'status', 'aria-live': 'polite' }, state.libraryError ? '未能取得查询结果' : waiting ? '正在查询曲库…'
@@ -3725,7 +3814,14 @@ window.__ModuleLoader__.load({
               type: 'button', key: score, className: 'fm-button fm-feedback-button', 'aria-pressed': insights?.feedback?.current === score,
               disabled: disabled || insights?.feedback?.version !== 1,
               onClick: () => controller.command('setTrackFeedback', { track: current.track, playInstanceId: current.playInstanceId, value: insights.feedback.current === score ? 0 : score }),
-            }, h('span', { 'aria-hidden': true }, mark), label))),
+            }, h('span', { 'aria-hidden': true }, mark), label)),
+            h('button', { type: 'button', className: 'fm-button fm-feedback-button fm-seed-button',
+              disabled: disabled || state.platformBusy || settings.discovery === false || (account?.provider && current.track.provider !== account.provider),
+              'aria-busy': Boolean(state.seedDiscoveryBusy),
+              title: settings.discovery === false ? '开启新歌探索后可按单曲发散' : `以《${current.track.title || current.track.providerTrackId}》为种子，找一批相似推荐`,
+              onClick: () => controller.platformAction('discovery', current.track.provider, { seedTrack: current.track }) },
+              h(Svg, { type: 'sparkle' }), state.seedDiscoveryBusy ? '正在找相似…' : '找相似')),
+          current && state.seedDiscoveryNotice && h('p', { className: 'fm-feedback-note fm-seed-note', role: 'status' }, state.seedDiscoveryNotice),
           current && (insights?.feedback?.version !== 1 || insights.feedback.current === 1 || insights.feedback.current === -1) &&
             h('p', { className: 'fm-feedback-note', role: 'status', 'data-current-feedback': insights?.feedback?.version === 1 }, insights?.feedback?.version !== 1 ? (insights ? '反馈功能需重新加载新版 Core。'
               : state.profileState === 'error' ? '偏好数据暂时不可用，播放不受影响。' : '正在读取偏好…')
@@ -3872,8 +3968,9 @@ window.__ModuleLoader__.load({
       const visible = state.widgetVisible && activePanelId !== 'fishfm';
       const [expanded, setExpanded] = React.useState(false);
       const [preview, setPreview] = React.useState(false);
+      const [noteOpen, setNoteOpen] = React.useState(false);
       const root = React.useRef(null), trigger = React.useRef(null), lastExpanded = React.useRef(false);
-      function collapse() { setExpanded(false); setPreview(false); }
+      function collapse() { setExpanded(false); setPreview(false); setNoteOpen(false); }
       const { surface, frame, moving, nudge, handlers } = useRecordPosition(controller, visible, state.widgetPosition, collapse, setPreview);
       const shown = !moving && (preview || expanded);
       if (shown) lastExpanded.current = expanded;
@@ -3891,6 +3988,15 @@ window.__ModuleLoader__.load({
       const song = current?.track?.title || '肥鱼电台';
       const artist = current?.track?.artist;
       const status = transport.message || (!current && state.connected && snapshot?.status === 'idle' ? '当前没有播放曲目' : presentation.label);
+      const note = companionNote(snapshot, state.insights, state.expression?.style ?? 'current');
+      const activeProvider = snapshot?.musicAccount?.provider ?? snapshot?.playbackSource?.provider ?? null;
+      const canSeed = Boolean(state.connected && current?.track && settings.discovery !== false && !state.platformBusy
+        && (!activeProvider || current.track.provider === activeProvider));
+      const seedHint = !state.connected ? '连接恢复后可找相似歌'
+        : settings.discovery === false ? '已关闭新歌探索'
+          : activeProvider && current?.track && current.track.provider !== activeProvider ? '仅支持按当前账号平台发散'
+            : `以《${song}》为种子，找一批相似歌曲`;
+      React.useEffect(() => { setNoteOpen(false); }, [current?.playInstanceId]);
       function close() {
         trigger.current?.focus({ preventScroll: true });
         collapse();
@@ -3972,6 +4078,16 @@ window.__ModuleLoader__.load({
               button('next', '播放下一首', transport.nextDisabled, 'next', () => controller.command('next')))),
           drawerExpanded && h('div', { className: 'fm-record-detail' },
             h('div', { className: 'fm-record-section' },
+              current && h('div', { className: 'fm-record-companion', 'data-open': noteOpen },
+                note && h('button', { type: 'button', className: 'fm-record-whisper', 'aria-expanded': noteOpen,
+                  title: `${note.label}：${note.text}`, onClick: () => setNoteOpen(open => !open) },
+                  h('span', { className: 'fm-record-whisper-mark', 'aria-hidden': true }, h(Svg, { type: 'sparkle' })),
+                  h('span', { className: 'fm-record-whisper-text' }, note.text)),
+                h('button', { type: 'button', className: 'fm-record-seed-btn', disabled: !canSeed,
+                  'aria-busy': Boolean(state.seedDiscoveryBusy), 'aria-label': `以 ${song} 为种子找相似歌`, title: seedHint,
+                  onClick: () => controller.platformAction('discovery', current.track.provider, { seedTrack: current.track }) },
+                  h(Svg, { type: 'sparkle' }), h('span', null, state.seedDiscoveryBusy ? '找歌中' : '相似'))),
+              current && state.seedDiscoveryNotice && h('div', { className: 'fm-record-seed-status', role: 'status' }, state.seedDiscoveryNotice),
               current && h(RecordLyric, { data: recordLyrics.data, progress, active: visible && expanded,
                 playing: presentation.active, motion: state.motion || 'full',
                 durationMs: current.track?.durationMs, trackKey: recordLyrics.key }),

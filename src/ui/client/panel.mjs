@@ -513,7 +513,14 @@ export function Panel({ controller, back }) {
           type: 'button', key: score, className: 'fm-button fm-feedback-button', 'aria-pressed': insights?.feedback?.current === score,
           disabled: disabled || insights?.feedback?.version !== 1,
           onClick: () => controller.command('setTrackFeedback', { track: current.track, playInstanceId: current.playInstanceId, value: insights.feedback.current === score ? 0 : score }),
-        }, h('span', { 'aria-hidden': true }, mark), label))),
+        }, h('span', { 'aria-hidden': true }, mark), label)),
+        h('button', { type: 'button', className: 'fm-button fm-feedback-button fm-seed-button',
+          disabled: disabled || state.platformBusy || settings.discovery === false || (account?.provider && current.track.provider !== account.provider),
+          'aria-busy': Boolean(state.seedDiscoveryBusy),
+          title: settings.discovery === false ? '开启新歌探索后可按单曲发散' : `以《${current.track.title || current.track.providerTrackId}》为种子，找一批相似推荐`,
+          onClick: () => controller.platformAction('discovery', current.track.provider, { seedTrack: current.track }) },
+          h(Svg, { type: 'sparkle' }), state.seedDiscoveryBusy ? '正在找相似…' : '找相似')),
+      current && state.seedDiscoveryNotice && h('p', { className: 'fm-feedback-note fm-seed-note', role: 'status' }, state.seedDiscoveryNotice),
       current && (insights?.feedback?.version !== 1 || insights.feedback.current === 1 || insights.feedback.current === -1) &&
         h('p', { className: 'fm-feedback-note', role: 'status', 'data-current-feedback': insights?.feedback?.version === 1 }, insights?.feedback?.version !== 1 ? (insights ? '反馈功能需重新加载新版 Core。'
           : state.profileState === 'error' ? '偏好数据暂时不可用，播放不受影响。' : '正在读取偏好…')
