@@ -1,8 +1,9 @@
-import { playbackPresentation, playbackControls, recordPlacement, playbackNotice } from './presentation.mjs';
+import { playbackPresentation, playbackControls, recordPlacement, playbackNotice, lyricAccountContext } from './presentation.mjs';
 import React from 'react';
 import { h, modes, useOverlayState } from './shared.mjs';
 import { Svg, usePresence, PlaybackArtwork, VolumeControl, useProgressClock } from './components.mjs';
 import { PlaybackTimeline } from './timeline.mjs';
+import { useTrackLyrics, RecordLyric } from './lyrics.mjs';
 
 function RecordProgress({ progress, durationMs }) {
   const positionMs = React.useSyncExternalStore(progress.subscribe, progress.read);
@@ -111,6 +112,8 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
   const presentation = playbackPresentation(snapshot, state.connected);
   const transport = playbackControls(state);
   const progress = useProgressClock(current, visible && presentation.active && !snapshot?.seekPending);
+  const recordLyrics = useTrackLyrics({ controller, track: current?.track, accountContext: lyricAccountContext(state),
+    connected: state.connected, active: visible && expanded });
   const settings = snapshot?.settings || {};
   const mode = !settings.listening ? (settings.humanPlayback ? 'manual' : 'off') : !settings.humanPlayback ? 'silent' : settings.strategy === 'focus' ? 'focus' : 'normal';
   const song = current?.track?.title || '肥鱼电台';
@@ -197,6 +200,9 @@ export function FloatingPlayer({ controller, layout, usePanelInfo }) {
           button('next', '播放下一首', transport.nextDisabled, 'next', () => controller.command('next')))),
       drawerExpanded && h('div', { className: 'fm-record-detail' },
         h('div', { className: 'fm-record-section' },
+          current && h(RecordLyric, { data: recordLyrics.data, progress, active: visible && expanded,
+            playing: presentation.active, motion: state.motion || 'full',
+            durationMs: current.track?.durationMs, trackKey: recordLyrics.key }),
           current ? h(PlaybackTimeline, { key: current.playInstanceId, controller, state, progress, playbackLabel: status })
             : h('div', { className: 'fm-record-empty' }, status),
           state.error && h('div', { className: 'fm-notice', 'data-error': true, role: 'alert' }, state.error, ' ',

@@ -1,4 +1,4 @@
-import { playbackPresentation, playbackControls, discoveryPresentation, playbackNotice } from './presentation.mjs';
+import { playbackPresentation, playbackControls, discoveryPresentation, playbackNotice, lyricAccountContext } from './presentation.mjs';
 import React from 'react';
 import { h, modes, sourceNames, stageNames, EXPRESSION_LABELS } from './shared.mjs';
 import { Svg, StatusMark, PlaybackArtwork, VolumeControl, useProgressClock } from './components.mjs';
@@ -528,7 +528,7 @@ export function Panel({ controller, back }) {
   const heroWithLyrics = () => h('div', { className: 'fm-now-layout' }, hero(),
     h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,
       motion: state.motion, transportPending: state.transportPending,
-      accountContext: `${account?.revision ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.status ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.accountId ?? ''}` }));
+      accountContext: lyricAccountContext(state) }));
   const page = (id, render) => h(RetainedPanelPage, {
     key: id, visible: view === id, render, controller, accountRevision: account?.revision, connected: state.connected,
     ...(id === 'settings' ? { platformStates: state.platformStates, pendingProvider, networkProxyBusy: state.networkProxyBusy } : {}),

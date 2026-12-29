@@ -421,6 +421,44 @@ window.__ModuleLoader__.load({
       .fm-float-actions .fm-float-icon:nth-child(2) { color:var(--fm-on-accent); background:var(--fm-accent); }
       .fm-float-actions .fm-float-icon:nth-child(2):hover { background:var(--fm-accent-hover); }
       .fm-record-detail { padding:10px 16px; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+      .fm-record-lyric { margin:0 0 6px; min-height:20px; line-height:20px; font-size:12px; color:var(--fm-ink); }
+      .fm-record-lyric-viewport { position:relative; overflow:hidden; margin-inline:-10px; padding-inline:10px;
+        white-space:nowrap; }
+      .fm-record-lyric-viewport[data-overflow=true] {
+        -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 10px),transparent 100%);
+        mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 10px),transparent 100%); }
+      .fm-record-lyric-track { display:inline-block; vertical-align:top; will-change:transform; }
+      .fm-record-lyric-text { display:inline-block; white-space:nowrap; color:var(--fm-ink); }
+      .fm-record-lyric-interlude { display:inline-block; color:var(--fm-faint); letter-spacing:.2em; }
+      .fm-float[data-motion=full] .fm-record-lyric[data-animate=true] .fm-record-lyric-track[data-stream=run] .fm-record-lyric-text {
+        -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(50% - 24px),transparent 50%);
+        mask-image:linear-gradient(90deg,#000 0,#000 calc(50% - 24px),transparent 50%);
+        -webkit-mask-size:calc(200% + 48px) 100%; mask-size:calc(200% + 48px) 100%;
+        -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+        animation:fm-lyric-stream var(--fm-lyric-stream-ms,1200ms) linear 0ms forwards; }
+      .fm-float[data-motion=full] .fm-record-lyric[data-animate=true] .fm-record-lyric-track[data-stream=run][data-overflow=true] {
+        animation:fm-lyric-push var(--fm-lyric-push-ms,1200ms) linear var(--fm-lyric-push-delay,900ms) forwards; }
+      .fm-float[data-motion=full] .fm-record-lyric[data-animate=false] .fm-record-lyric-viewport {
+        margin-inline:0; padding-inline:0; -webkit-mask-image:none; mask-image:none; }
+      .fm-float[data-motion=full] .fm-record-lyric[data-animate=false] .fm-record-lyric-track {
+        display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+      .fm-float[data-motion=full] .fm-record-lyric[data-animate=false] .fm-record-lyric-text { display:inline; }
+      .fm-float[data-motion=full] .fm-record-lyric[data-playing=false] .fm-record-lyric-track,
+      .fm-float[data-motion=full] .fm-record-lyric[data-playing=false] .fm-record-lyric-text {
+        animation-play-state:paused; }
+      .fm-float:not([data-motion=full]) .fm-record-lyric-viewport {
+        margin-inline:0; padding-inline:0; -webkit-mask-image:none; mask-image:none; }
+      .fm-float:not([data-motion=full]) .fm-record-lyric-track { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+      .fm-float:not([data-motion=full]) .fm-record-lyric-text { display:inline; }
+      .fm-float[data-motion=reduced] .fm-record-lyric-track { animation:fm-page-in var(--fm-fast) var(--fm-ease); }
+      @keyframes fm-lyric-stream {
+        from { -webkit-mask-position:100% 0; mask-position:100% 0; }
+        to { -webkit-mask-position:0% 0; mask-position:0% 0; }
+      }
+      @keyframes fm-lyric-push {
+        from { transform:translateX(0); }
+        to { transform:translateX(var(--fm-lyric-shift,0px)); }
+      }
       .fm-record-detail .fm-volume { width:100%; grid-template-columns:auto minmax(0,1fr) 34px; margin:4px 0 7px; }
       .fm-record-detail .fm-volume-mute { min-height:32px; min-width:28px; padding:4px; }
       .fm-record-detail .fm-seek { margin:0; }
@@ -498,7 +536,7 @@ window.__ModuleLoader__.load({
       @container fishfm (max-width:460px) { .fm-top{gap:8px} .fm-heading{flex:1 1 108px;gap:8px} .fm-brand{width:28px;height:28px} .fishfm h1{font-size:18px;white-space:nowrap} .fm-top-actions{width:auto;flex-shrink:0} .fm-top-actions .fm-button{padding:6px 8px;gap:5px} .fm-subtitle{display:none} .fm-hero{grid-template-columns:minmax(0,1fr) 64px;padding:12px;gap:8px} .fm-art img{width:64px;height:82px} .fm-track{font-size:18px} .fm-controls .fm-button{padding:5px 8px;min-height:32px;font-size:11px} .fm-controls .fm-feedback-actions{margin-left:0} .fm-library-search{width:100%} .fm-summary-actions .fm-button{width:100%} .fm-library-foot{flex-wrap:wrap} .fm-profile-details .fm-badge{white-space:normal} }
       @container fishfm (max-width:460px) { .fm-art{grid-row:1} .fm-controls{grid-column:1/-1} }
       @media(max-width:600px) { .fishfm{padding:12px} }
-      @media(prefers-reduced-motion:reduce) { :is(.fishfm,.fm-float) *, :is(.fishfm,.fm-float){animation:none!important;transition:none!important;scroll-behavior:auto!important} .fm-float-drawer[data-phase=exit]{opacity:0} }
+      @media(prefers-reduced-motion:reduce) { :is(.fishfm,.fm-float) *, :is(.fishfm,.fm-float){animation:none!important;transition:none!important;scroll-behavior:auto!important} .fm-float-drawer[data-phase=exit]{opacity:0} .fm-record-lyric-viewport{margin-inline:0;padding-inline:0;-webkit-mask-image:none;mask-image:none} .fm-record-lyric-track{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis} .fm-record-lyric-text{display:inline;-webkit-mask-image:none;mask-image:none} }
       :is(.fishfm,.fm-float)[data-motion=off] *, :is(.fishfm,.fm-float)[data-motion=off]{animation:none!important;transition:none!important}
       .fm-float[data-motion=off] .fm-float-drawer[data-phase=exit] { opacity:0; }
       :is(.fishfm,.fm-float)[data-motion=reduced] .fm-wave i { animation:none; }
@@ -1134,6 +1172,36 @@ window.__ModuleLoader__.load({
       const inset = beside ? (above ? height - top - size : top) : 0;
       const anchor = stacked ? size : -Math.min(inset, Math.max(0, maxHeight - size - vertical));
       return { left, top, size, right, above, stacked, beside, panelWidth, offset, maxHeight, anchor };
+    }
+
+    const LYRIC_VIEWPORT_INSET_PX = 10;
+    const LYRIC_FEATHER_PX = 24;
+
+    function lyricAccountContext(state) {
+      const track = state?.snapshot?.current?.track;
+      const account = state?.snapshot?.musicAccount;
+      const platformAccount = track?.provider ? state?.platforms?.[track.provider]?.account : null;
+      return `${account?.revision ?? ''}:${platformAccount?.status ?? ''}:${platformAccount?.accountId ?? ''}`;
+    }
+
+    function lyricStreamPlan({ textWidth, viewportWidth, lineWindowMs, remainingMs } = {}) {
+      const width = Math.max(0, Number(textWidth) || 0);
+      const viewport = Math.max(0, Number(viewportWidth) || 0);
+      const overflow = viewport > 0 && width > viewport + 1 ? Math.ceil(width - viewport) : 0;
+      const windowMs = Number.isFinite(lineWindowMs) && lineWindowMs > 0 ? lineWindowMs : 4500;
+      const budgetMs = Number.isFinite(remainingMs) && remainingMs > 0 ? Math.min(windowMs, remainingMs) : windowMs;
+      if (overflow <= 0) {
+        const naturalMs = Math.round(((width || 120) + LYRIC_FEATHER_PX * 2) / 0.22);
+        const capMs = Math.max(520, Math.min(1800, Math.round(budgetMs * 0.68)));
+        return { overflow: 0, streamMs: Math.max(420, Math.min(capMs, naturalMs)), pushDelayMs: 0, pushMs: 0 };
+      }
+      const travel = width + LYRIC_FEATHER_PX * 2;
+      const naturalMs = Math.round(travel / 0.115);
+      const capMs = Math.max(1200, Math.min(9000, Math.round(budgetMs * 0.84)));
+      const streamMs = Math.max(900, Math.min(capMs, naturalMs));
+      const hitRatio = Math.min(0.82, Math.max(0.18, (viewport + LYRIC_FEATHER_PX) / travel));
+      const pushDelayMs = Math.round(streamMs * hitRatio);
+      return { overflow, streamMs, pushDelayMs, pushMs: Math.max(240, streamMs - pushDelayMs) };
     }
 
     // src/ui/client/guide.mjs
@@ -2419,26 +2487,22 @@ window.__ModuleLoader__.load({
       return low - 1;
     }
 
-    function Lyrics({ controller, snapshot, connected, visible, progress, motion, transportPending, accountContext = '' }) {
-      const track = snapshot?.current?.track;
-      const key = track ? `${track.provider}:${track.providerTrackId}|${accountContext}` : '';
-      const [loaded, setLoaded] = React.useState(null);
-      const [retry, setRetry] = React.useState(0);
-      const [translation, setTranslation] = React.useState(false);
-      const [romanization, setRomanization] = React.useState(false);
-      const [following, setFollowing] = React.useState(true);
-      const [pageVisible, setPageVisible] = React.useState(!document.hidden);
-      const viewport = React.useRef(null);
-      const wasShown = React.useRef(Boolean(visible && pageVisible));
-      const reentered = React.useRef(false);
+    function usePageVisible() {
+      const [pageVisible, setPageVisible] = React.useState(() => typeof document === 'undefined' ? true : !document.hidden);
       React.useEffect(() => {
         const change = () => setPageVisible(!document.hidden);
         document.addEventListener?.('visibilitychange', change);
         return () => document.removeEventListener?.('visibilitychange', change);
       }, []);
-      React.useEffect(() => { setFollowing(true); }, [key, snapshot?.current?.playInstanceId]);
+      return pageVisible;
+    }
+
+    function useTrackLyrics({ controller, track, accountContext = '', connected, active, retry = 0 }) {
+      const key = track ? `${track.provider}:${track.providerTrackId}|${accountContext}` : '';
+      const [loaded, setLoaded] = React.useState(null);
+      const pageVisible = usePageVisible();
       React.useEffect(() => {
-        if (!key || !visible || !pageVisible || !connected) return undefined;
+        if (!key || !active || !pageVisible || !connected) return undefined;
         let cancelled = false;
         const request = new AbortController();
         const timeout = setTimeout(() => request.abort(), 17_000);
@@ -2456,9 +2520,78 @@ window.__ModuleLoader__.load({
           });
         }).finally(() => clearTimeout(timeout));
         return () => { cancelled = true; clearTimeout(timeout); request.abort(); };
-      }, [key, connected, visible, pageVisible, retry, controller]);
+      }, [key, connected, active, pageVisible, retry, controller]);
       const value = loaded?.key === key ? loaded : null;
-      const data = value?.data;
+      return { key, value, data: value?.data ?? null, pageVisible };
+    }
+
+    function RecordLyric({ data, progress, active, playing, motion = 'full', durationMs, trackKey = '' }) {
+      const lines = data?.status === 'synced' ? (data.lines ?? []) : [];
+      const pageVisible = usePageVisible();
+      const index = React.useSyncExternalStore(
+        active && pageVisible && lines.length > 0 ? progress.subscribe : skipLyricClock,
+        () => lines.length > 0 ? lyricLineIndex(lines, progress.read()) : -1,
+      );
+      const viewportRef = React.useRef(null);
+      const trackRef = React.useRef(null);
+      const textRef = React.useRef(null);
+      const streamedKeyRef = React.useRef('');
+      const line = index >= 0 ? lines[index] : null;
+      const text = line?.text || '';
+      const lineKey = line ? `${trackKey}:${index}:${line.id ?? line.startMs}` : '';
+      if (playing && lineKey) streamedKeyRef.current = lineKey;
+      const animate = Boolean(lineKey) && streamedKeyRef.current === lineKey;
+      const nextStartMs = index >= 0 ? (lines[index + 1]?.startMs ?? durationMs ?? null) : null;
+      const lineWindowMs = line && nextStartMs && nextStartMs > line.startMs ? nextStartMs - line.startMs : 4500;
+
+      React.useLayoutEffect(() => {
+        if (!line || !text) return undefined;
+        const viewport = viewportRef.current;
+        const trackEl = trackRef.current;
+        const textEl = textRef.current;
+        if (!viewport || !trackEl || !textEl) return undefined;
+        const measure = () => {
+          const innerWidth = Math.max(0, (viewport.clientWidth || 0) - LYRIC_VIEWPORT_INSET_PX * 2);
+          const textWidth = textEl.scrollWidth || textEl.getBoundingClientRect?.().width || 0;
+          const now = progress.read();
+          const remainingMs = nextStartMs && nextStartMs > now ? nextStartMs - now : lineWindowMs;
+          const plan = lyricStreamPlan({ textWidth, viewportWidth: innerWidth, lineWindowMs, remainingMs });
+          const overflow = plan.overflow > 0;
+          viewport.dataset.overflow = String(overflow);
+          trackEl.dataset.overflow = String(overflow);
+          trackEl.style.setProperty('--fm-lyric-shift', `${-plan.overflow}px`);
+          trackEl.style.setProperty('--fm-lyric-push-delay', `${plan.pushDelayMs}ms`);
+          trackEl.style.setProperty('--fm-lyric-push-ms', `${plan.pushMs}ms`);
+          textEl.style.setProperty('--fm-lyric-stream-ms', `${plan.streamMs}ms`);
+          trackEl.dataset.stream = 'run';
+        };
+        measure();
+        if (typeof ResizeObserver !== 'function') return undefined;
+        const observer = new ResizeObserver(measure);
+        observer.observe(viewport);
+        return () => observer.disconnect();
+      }, [lineKey, text, lineWindowMs, nextStartMs, motion]);
+
+      if (!line) return null;
+      return h('div', { className: 'fm-record-lyric', 'data-playing': Boolean(playing), 'data-animate': animate, 'aria-live': 'off' },
+        h('div', { className: 'fm-record-lyric-viewport', ref: viewportRef, title: text || '间奏' },
+          text
+            ? h('span', { key: lineKey, className: 'fm-record-lyric-track', ref: trackRef },
+                h('span', { className: 'fm-record-lyric-text', ref: textRef }, text))
+            : h('span', { key: lineKey, className: 'fm-record-lyric-interlude' }, '···')));
+    }
+
+    function Lyrics({ controller, snapshot, connected, visible, progress, motion, transportPending, accountContext = '' }) {
+      const track = snapshot?.current?.track;
+      const [retry, setRetry] = React.useState(0);
+      const [translation, setTranslation] = React.useState(false);
+      const [romanization, setRomanization] = React.useState(false);
+      const [following, setFollowing] = React.useState(true);
+      const viewport = React.useRef(null);
+      const { key, value, data, pageVisible } = useTrackLyrics({ controller, track, accountContext, connected, active: visible, retry });
+      const wasShown = React.useRef(Boolean(visible && pageVisible));
+      const reentered = React.useRef(false);
+      React.useEffect(() => { setFollowing(true); }, [key, snapshot?.current?.playInstanceId]);
       const lines = data?.lines ?? [];
       const index = React.useSyncExternalStore(visible && pageVisible ? progress.subscribe : skipLyricClock,
         () => visible && pageVisible ? lyricLineIndex(lines, progress.read()) : -1);
@@ -3607,7 +3740,7 @@ window.__ModuleLoader__.load({
       const heroWithLyrics = () => h('div', { className: 'fm-now-layout' }, hero(),
         h(Lyrics, { controller, snapshot, connected: state.connected, visible: view === 'listen', progress,
           motion: state.motion, transportPending: state.transportPending,
-          accountContext: `${account?.revision ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.status ?? ''}:${state.platforms?.[current?.track?.provider]?.account?.accountId ?? ''}` }));
+          accountContext: lyricAccountContext(state) }));
       const page = (id, render) => h(RetainedPanelPage, {
         key: id, visible: view === id, render, controller, accountRevision: account?.revision, connected: state.connected,
         ...(id === 'settings' ? { platformStates: state.platformStates, pendingProvider, networkProxyBusy: state.networkProxyBusy } : {}),
@@ -3751,6 +3884,8 @@ window.__ModuleLoader__.load({
       const presentation = playbackPresentation(snapshot, state.connected);
       const transport = playbackControls(state);
       const progress = useProgressClock(current, visible && presentation.active && !snapshot?.seekPending);
+      const recordLyrics = useTrackLyrics({ controller, track: current?.track, accountContext: lyricAccountContext(state),
+        connected: state.connected, active: visible && expanded });
       const settings = snapshot?.settings || {};
       const mode = !settings.listening ? (settings.humanPlayback ? 'manual' : 'off') : !settings.humanPlayback ? 'silent' : settings.strategy === 'focus' ? 'focus' : 'normal';
       const song = current?.track?.title || '肥鱼电台';
@@ -3837,6 +3972,9 @@ window.__ModuleLoader__.load({
               button('next', '播放下一首', transport.nextDisabled, 'next', () => controller.command('next')))),
           drawerExpanded && h('div', { className: 'fm-record-detail' },
             h('div', { className: 'fm-record-section' },
+              current && h(RecordLyric, { data: recordLyrics.data, progress, active: visible && expanded,
+                playing: presentation.active, motion: state.motion || 'full',
+                durationMs: current.track?.durationMs, trackKey: recordLyrics.key }),
               current ? h(PlaybackTimeline, { key: current.playInstanceId, controller, state, progress, playbackLabel: status })
                 : h('div', { className: 'fm-record-empty' }, status),
               state.error && h('div', { className: 'fm-notice', 'data-error': true, role: 'alert' }, state.error, ' ',

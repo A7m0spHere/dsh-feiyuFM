@@ -154,3 +154,33 @@ export function recordPlacement({ width, height }, position, expanded = false) {
   const anchor = stacked ? size : -Math.min(inset, Math.max(0, maxHeight - size - vertical));
   return { left, top, size, right, above, stacked, beside, panelWidth, offset, maxHeight, anchor };
 }
+
+export const LYRIC_VIEWPORT_INSET_PX = 10;
+const LYRIC_FEATHER_PX = 24;
+
+export function lyricAccountContext(state) {
+  const track = state?.snapshot?.current?.track;
+  const account = state?.snapshot?.musicAccount;
+  const platformAccount = track?.provider ? state?.platforms?.[track.provider]?.account : null;
+  return `${account?.revision ?? ''}:${platformAccount?.status ?? ''}:${platformAccount?.accountId ?? ''}`;
+}
+
+export function lyricStreamPlan({ textWidth, viewportWidth, lineWindowMs, remainingMs } = {}) {
+  const width = Math.max(0, Number(textWidth) || 0);
+  const viewport = Math.max(0, Number(viewportWidth) || 0);
+  const overflow = viewport > 0 && width > viewport + 1 ? Math.ceil(width - viewport) : 0;
+  const windowMs = Number.isFinite(lineWindowMs) && lineWindowMs > 0 ? lineWindowMs : 4500;
+  const budgetMs = Number.isFinite(remainingMs) && remainingMs > 0 ? Math.min(windowMs, remainingMs) : windowMs;
+  if (overflow <= 0) {
+    const naturalMs = Math.round(((width || 120) + LYRIC_FEATHER_PX * 2) / 0.22);
+    const capMs = Math.max(520, Math.min(1800, Math.round(budgetMs * 0.68)));
+    return { overflow: 0, streamMs: Math.max(420, Math.min(capMs, naturalMs)), pushDelayMs: 0, pushMs: 0 };
+  }
+  const travel = width + LYRIC_FEATHER_PX * 2;
+  const naturalMs = Math.round(travel / 0.115);
+  const capMs = Math.max(1200, Math.min(9000, Math.round(budgetMs * 0.84)));
+  const streamMs = Math.max(900, Math.min(capMs, naturalMs));
+  const hitRatio = Math.min(0.82, Math.max(0.18, (viewport + LYRIC_FEATHER_PX) / travel));
+  const pushDelayMs = Math.round(streamMs * hitRatio);
+  return { overflow, streamMs, pushDelayMs, pushMs: Math.max(240, streamMs - pushDelayMs) };
+}

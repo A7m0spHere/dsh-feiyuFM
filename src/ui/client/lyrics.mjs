@@ -1,6 +1,6 @@
 import React from 'react';
 import { h, minutes } from './shared.mjs';
-import { canSeekPlayback } from './presentation.mjs';
+import { canSeekPlayback, lyricStreamPlan, LYRIC_VIEWPORT_INSET_PX } from './presentation.mjs';
 
 const skipLyricClock = () => () => {};
 
@@ -10,26 +10,22 @@ export function lyricLineIndex(lines, positionMs) {
   return low - 1;
 }
 
-export function Lyrics({ controller, snapshot, connected, visible, progress, motion, transportPending, accountContext = '' }) {
-  const track = snapshot?.current?.track;
-  const key = track ? `${track.provider}:${track.providerTrackId}|${accountContext}` : '';
-  const [loaded, setLoaded] = React.useState(null);
-  const [retry, setRetry] = React.useState(0);
-  const [translation, setTranslation] = React.useState(false);
-  const [romanization, setRomanization] = React.useState(false);
-  const [following, setFollowing] = React.useState(true);
-  const [pageVisible, setPageVisible] = React.useState(!document.hidden);
-  const viewport = React.useRef(null);
-  const wasShown = React.useRef(Boolean(visible && pageVisible));
-  const reentered = React.useRef(false);
+export function usePageVisible() {
+  const [pageVisible, setPageVisible] = React.useState(() => typeof document === 'undefined' ? true : !document.hidden);
   React.useEffect(() => {
     const change = () => setPageVisible(!document.hidden);
     document.addEventListener?.('visibilitychange', change);
     return () => document.removeEventListener?.('visibilitychange', change);
   }, []);
-  React.useEffect(() => { setFollowing(true); }, [key, snapshot?.current?.playInstanceId]);
+  return pageVisible;
+}
+
+export function useTrackLyrics({ controller, track, accountContext = '', connected, active, retry = 0 }) {
+  const key = track ? `${track.provider}:${track.providerTrackId}|${accountContext}` : '';
+  const [loaded, setLoaded] = React.useState(null);
+  const pageVisible = usePageVisible();
   React.useEffect(() => {
-    if (!key || !visible || !pageVisible || !connected) return undefined;
+    if (!key || !active || !pageVisible || !connected) return undefined;
     let cancelled = false;
     const request = new AbortController();
     const timeout = setTimeout(() => request.abort(), 17_000);
@@ -47,9 +43,78 @@ export function Lyrics({ controller, snapshot, connected, visible, progress, mot
       });
     }).finally(() => clearTimeout(timeout));
     return () => { cancelled = true; clearTimeout(timeout); request.abort(); };
-  }, [key, connected, visible, pageVisible, retry, controller]);
+  }, [key, connected, active, pageVisible, retry, controller]);
   const value = loaded?.key === key ? loaded : null;
-  const data = value?.data;
+  return { key, value, data: value?.data ?? null, pageVisible };
+}
+
+export function RecordLyric({ data, progress, active, playing, motion = 'full', durationMs, trackKey = '' }) {
+  const lines = data?.status === 'synced' ? (data.lines ?? []) : [];
+  const pageVisible = usePageVisible();
+  const index = React.useSyncExternalStore(
+    active && pageVisible && lines.length > 0 ? progress.subscribe : skipLyricClock,
+    () => lines.length > 0 ? lyricLineIndex(lines, progress.read()) : -1,
+  );
+  const viewportRef = React.useRef(null);
+  const trackRef = React.useRef(null);
+  const textRef = React.useRef(null);
+  const streamedKeyRef = React.useRef('');
+  const line = index >= 0 ? lines[index] : null;
+  const text = line?.text || '';
+  const lineKey = line ? `${trackKey}:${index}:${line.id ?? line.startMs}` : '';
+  if (playing && lineKey) streamedKeyRef.current = lineKey;
+  const animate = Boolean(lineKey) && streamedKeyRef.current === lineKey;
+  const nextStartMs = index >= 0 ? (lines[index + 1]?.startMs ?? durationMs ?? null) : null;
+  const lineWindowMs = line && nextStartMs && nextStartMs > line.startMs ? nextStartMs - line.startMs : 4500;
+
+  React.useLayoutEffect(() => {
+    if (!line || !text) return undefined;
+    const viewport = viewportRef.current;
+    const trackEl = trackRef.current;
+    const textEl = textRef.current;
+    if (!viewport || !trackEl || !textEl) return undefined;
+    const measure = () => {
+      const innerWidth = Math.max(0, (viewport.clientWidth || 0) - LYRIC_VIEWPORT_INSET_PX * 2);
+      const textWidth = textEl.scrollWidth || textEl.getBoundingClientRect?.().width || 0;
+      const now = progress.read();
+      const remainingMs = nextStartMs && nextStartMs > now ? nextStartMs - now : lineWindowMs;
+      const plan = lyricStreamPlan({ textWidth, viewportWidth: innerWidth, lineWindowMs, remainingMs });
+      const overflow = plan.overflow > 0;
+      viewport.dataset.overflow = String(overflow);
+      trackEl.dataset.overflow = String(overflow);
+      trackEl.style.setProperty('--fm-lyric-shift', `${-plan.overflow}px`);
+      trackEl.style.setProperty('--fm-lyric-push-delay', `${plan.pushDelayMs}ms`);
+      trackEl.style.setProperty('--fm-lyric-push-ms', `${plan.pushMs}ms`);
+      textEl.style.setProperty('--fm-lyric-stream-ms', `${plan.streamMs}ms`);
+      trackEl.dataset.stream = 'run';
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [lineKey, text, lineWindowMs, nextStartMs, motion]);
+
+  if (!line) return null;
+  return h('div', { className: 'fm-record-lyric', 'data-playing': Boolean(playing), 'data-animate': animate, 'aria-live': 'off' },
+    h('div', { className: 'fm-record-lyric-viewport', ref: viewportRef, title: text || '间奏' },
+      text
+        ? h('span', { key: lineKey, className: 'fm-record-lyric-track', ref: trackRef },
+            h('span', { className: 'fm-record-lyric-text', ref: textRef }, text))
+        : h('span', { key: lineKey, className: 'fm-record-lyric-interlude' }, '···')));
+}
+
+export function Lyrics({ controller, snapshot, connected, visible, progress, motion, transportPending, accountContext = '' }) {
+  const track = snapshot?.current?.track;
+  const [retry, setRetry] = React.useState(0);
+  const [translation, setTranslation] = React.useState(false);
+  const [romanization, setRomanization] = React.useState(false);
+  const [following, setFollowing] = React.useState(true);
+  const viewport = React.useRef(null);
+  const { key, value, data, pageVisible } = useTrackLyrics({ controller, track, accountContext, connected, active: visible, retry });
+  const wasShown = React.useRef(Boolean(visible && pageVisible));
+  const reentered = React.useRef(false);
+  React.useEffect(() => { setFollowing(true); }, [key, snapshot?.current?.playInstanceId]);
   const lines = data?.lines ?? [];
   const index = React.useSyncExternalStore(visible && pageVisible ? progress.subscribe : skipLyricClock,
     () => visible && pageVisible ? lyricLineIndex(lines, progress.read()) : -1);

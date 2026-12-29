@@ -8,6 +8,7 @@ import { createCoreHost } from '../src/core-host.mjs';
 import { FakeProvider } from '../src/fakes.mjs';
 import { createSettingsHandler } from '../src/ui/dsh-settings.mjs';
 import { css } from '../src/ui/client/styles.mjs';
+import { lyricStreamPlan } from '../src/ui/client/presentation.mjs';
 
 function fixture(call, storage = new Map(), layoutEffects = null, passiveEffects = null) {
   const registrations = [], effects = [], styles = [];
@@ -1574,6 +1575,105 @@ test('record drag distinguishes taps, suppresses the release click and discards 
   } finally { release?.(); f.dispose(); }
 });
 
+test('expanded floating record shows synced current lyric with streaming reveal and timed left push for long lines', async () => {
+  const shortPlan = lyricStreamPlan({ textWidth: 120, viewportWidth: 262, lineWindowMs: 4000 });
+  assert.equal(shortPlan.overflow, 0);
+  assert.equal(shortPlan.pushDelayMs, 0);
+  assert.equal(shortPlan.pushMs, 0);
+  assert.ok(shortPlan.streamMs >= 420 && shortPlan.streamMs <= 1800);
+
+  const longPlan = lyricStreamPlan({ textWidth: 420, viewportWidth: 262, lineWindowMs: 4500 });
+  assert.equal(longPlan.overflow, 158);
+  assert.ok(longPlan.pushDelayMs > 0 && longPlan.pushDelayMs < longPlan.streamMs);
+  assert.ok(longPlan.pushMs >= 240);
+  assert.equal(longPlan.pushDelayMs + longPlan.pushMs, longPlan.streamMs);
+
+  assert.match(css, /@keyframes fm-lyric-stream/);
+  assert.match(css, /@keyframes fm-lyric-push/);
+  assert.match(css, /\.fm-float\[data-motion=full\]\s+\.fm-record-lyric\[data-animate=true\]\s+\.fm-record-lyric-track\[data-stream=run\]\[data-overflow=true\]/);
+  assert.match(css, /\.fm-float\[data-motion=full\]\s+\.fm-record-lyric\[data-playing=false\]\s+\.fm-record-lyric-track/);
+
+  let lyricCalls = 0, lastSignal = null;
+  let paused = false;
+  const current = () => ({
+    ...snapshot(1), paused, status: paused ? 'paused' : 'playing',
+    current: { playInstanceId: 'pi-lyric', positionMs: 12_000,
+      track: { provider: 'netease', providerTrackId: '99', title: '絮雪', artist: 'COP / 洛天依', durationMs: 232_000 } },
+  });
+  const layoutEffects = [], passiveEffects = [], cleanups = [];
+  const f = fixture(async (_channel, endpoint, _payload, signal) => {
+    if (endpoint === 'fishfm/lyrics') {
+      lyricCalls += 1;
+      lastSignal = signal;
+      return { ok: true, value: { lyrics: {
+        status: 'synced',
+        lines: [
+          { id: 'l0', startMs: 0, text: '前奏渐起' },
+          { id: 'l1', startMs: 10_000, text: '在这漫长而寂静的冬夜里我依然记得你转身时的笑容与雪花' },
+          { id: 'l2', startMs: 15_000, text: '雪落无声' },
+        ],
+      } } };
+    }
+    return state(current());
+  }, new Map(), layoutEffects, passiveEffects);
+  const flush = () => {
+    for (const queue of [layoutEffects, passiveEffects]) {
+      while (queue.length) {
+        const cleanup = queue.shift()();
+        if (typeof cleanup === 'function') cleanups.push(cleanup);
+      }
+    }
+  };
+  try {
+    await f.controller.refresh();
+    const surface = f.renderOverlay();
+    surface.props.ref.current = { getBoundingClientRect: () => ({ width: 960, height: 600 }) };
+    flush();
+
+    // Hover preview alone never requests lyrics.
+    all(f.renderOverlay()).find(n => n.props.className === 'fm-float').props.onPointerEnter({ pointerType: 'mouse', buttons: 0 });
+    f.renderOverlay();
+    flush();
+    assert.equal(lyricCalls, 0);
+
+    // Expanding fetches lyrics and mounts the active line above the timeline.
+    all(f.renderOverlay()).find(n => n.props.className === 'fm-record').props.onClick();
+    f.renderOverlay();
+    flush();
+    await tick();
+    assert.equal(lyricCalls, 1);
+
+    const nodes = all(f.renderOverlay());
+    const lyric = nodes.find(n => n.props.className === 'fm-record-lyric');
+    assert.ok(lyric, 'expanded drawer renders current synced lyric');
+    assert.equal(lyric.props['data-playing'], true);
+    assert.equal(lyric.props['data-animate'], true);
+    const viewport = nodes.find(n => n.props.className === 'fm-record-lyric-viewport');
+    const trackEl = nodes.find(n => n.props.className === 'fm-record-lyric-track');
+    const textEl = nodes.find(n => n.props.className === 'fm-record-lyric-text');
+    assert.equal(textEl.children[0], '在这漫长而寂静的冬夜里我依然记得你转身时的笑容与雪花');
+    const propsMap = new Map();
+    const textProps = new Map();
+    viewport.props.ref.current = { clientWidth: 282, dataset: {} };
+    trackEl.props.ref.current = { dataset: {}, style: { setProperty: (k, v) => propsMap.set(k, v) } };
+    textEl.props.ref.current = { scrollWidth: 420, style: { setProperty: (k, v) => textProps.set(k, v) } };
+    flush();
+    assert.equal(viewport.props.ref.current.dataset.overflow, 'true');
+    assert.equal(trackEl.props.ref.current.dataset.stream, 'run');
+    assert.equal(propsMap.get('--fm-lyric-shift'), '-158px');
+    assert.ok(textProps.get('--fm-lyric-stream-ms')?.endsWith('ms'));
+
+    // Collapsing aborts the active lyric subscription cleanly.
+    all(f.renderOverlay()).find(n => n.props.className === 'fm-record').props.onClick();
+    f.renderOverlay();
+    for (const cleanup of cleanups.splice(0)) cleanup();
+    assert.equal(lastSignal?.aborted, true);
+  } finally {
+    for (const cleanup of cleanups) cleanup();
+    f.dispose();
+  }
+});
+
 test('floating record drawer folds out smoothly on close without flashing back to opacity 1', () => {
   const layoutEffects = [], passiveEffects = [], cleanups = [];
   const f = fixture(async () => state(snapshot(1)), new Map(), layoutEffects, passiveEffects);
@@ -2617,7 +2717,7 @@ test('motion polish avoids stacked first-open rises, hides narrow autofill, and 
     const src = readFileSync(new URL('../src/ui/client/lyrics.mjs', import.meta.url), 'utf8')
       .replace("import React from 'react';", '')
       .replace("import { h, minutes } from './shared.mjs';", 'const h = React.createElement; const minutes = ms => String(ms);')
-      .replace("import { canSeekPlayback } from './presentation.mjs';", 'const canSeekPlayback = () => true;')
+      .replace(/import \{[^}]*\} from '\.\/presentation\.mjs';/, 'const canSeekPlayback = () => true; const lyricStreamPlan = () => ({ overflow: 0, streamMs: 600, pushDelayMs: 0, pushMs: 0 }); const LYRIC_VIEWPORT_INSET_PX = 10;')
       .replace(/export /g, '');
     const fn = new Function('React', `${src}\nreturn { Lyrics };`);
     const { Lyrics } = fn(reactStub);
@@ -2636,7 +2736,8 @@ test('motion polish avoids stacked first-open rises, hides narrow autofill, and 
       const tree = Lyrics({ controller, snapshot: snap, connected: true, visible, progress, motion: 'full', transportPending: null });
       const scrollEl = all(tree).find(n => n.props.className === 'fm-lyrics-scroll');
       if (scrollEl?.props.ref && !scrollEl.props.ref.current) scrollEl.props.ref.current = viewportNode;
-      if (!hooks[0]) hooks[0] = { key: 'netease:1|', data: { status: 'synced', lines: [
+      const loadedIdx = hooks.findIndex(v => v === null);
+      if (loadedIdx >= 0) hooks[loadedIdx] = { key: 'netease:1|', data: { status: 'synced', lines: [
         { id: '0', startMs: 0, text: 'line 0' }, { id: '1', startMs: 1000, text: 'line 1' }, { id: '2', startMs: 5000, text: 'line 2' },
       ] } };
       for (const effect of pendingLayout) effect();
