@@ -1,8 +1,8 @@
 # 版权、素材来源与第三方许可
 
-FeiyuFM 的原创代码、文档和下文列出的原创 SVG 采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，Copyright (c) 2026 A7m0spHere。根目录 `LICENSE` 采用 [the-shop/mitnc 的原文](https://github.com/the-shop/mitnc/blob/c60939f0d38bcd3368c16680de33d2cf96adb87a/LICENSE)，仅替换版权人。
+FeiyuFM 的原创代码、文档和下文列出的原创 SVG 采用 [MIT + No Capture License（MITNC-1.1）](LICENSE)（`LicenseRef-MITNC-1.1`，源代码可用许可，非 OSI 开源许可），Copyright (c) 2026 A7m0spHere。根目录 `LICENSE` 采用 [the-shop/mitnc v1.1 的原文](https://github.com/the-shop/mitnc/blob/8dea197056e82416279401cd7223d6ff8ad0f198/LICENSE)，仅替换版权人。
 
-该许可不向 Anthropic, PBC 及第 2 条定义的其他排除对象授予权利。复制作品或其实质部分时须保留版权声明、许可声明和第 2 条。再分发、再许可和衍生作品也须遵守第 2 条。此前发布的版本以各版本随附的许可为准。
+该许可基于行为规则界定第 2 条中的排除对象，不向其授予任何权利并明示保留文本与数据挖掘权利。复制作品或其实质部分时须保留版权声明、完整许可文本、SPDX 标识及相关权利管理信息。受覆盖衍生品（Covered Artifact）的再分发与再许可继续受本许可约束。此前发布的版本以各版本随附的许可为准。
 
 安装包包含多种许可，因此 `package.json` 的 `license` 指向本文件。第三方代码、依赖和角色素材分别适用下述条款。
 
@@ -24,7 +24,7 @@ FeiyuFM 是独立维护的 DSH 社区插件，与 DeepSeek、网易云及其他�
 - **鲸鱼娘及本项目的相关衍生图：** 按 [CC BY-NC-SA 4.0（署名—非商业性使用—相同方式共享）](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 使用和分发。再分发须保留上述署名、来源与许可链接，注明改动，相关改编以相同许可共享；商业使用需另行取得相应权利人的许可。完整条款见 [legal code](https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.zh-hans)。
 - **其他角色图像：** 按 @ZipZipPipe 的“标注作者、不可商用”公开说明使用。作者对 DeepSeek 娘单列的 CC 条款不自动扩展到其他角色；本项目不另行授予这些图像的再许可。
 
-AI 生成是图像的制作方式，不改变原角色署名与上述使用条件。下面列出的角色图像及截图中的对应形象均不在本项目 MITNC-1.0 授权范围内。
+AI 生成是图像的制作方式，不改变原角色署名与上述使用条件。下面列出的角色图像及截图中的对应形象均不在本项目 MITNC-1.1 授权范围内。
 
 ### 随包文件与本项目改动
 
@@ -42,7 +42,7 @@ Workshop 来源为 [Wallpaper Engine 项目 3811739493](https://steamcommunity.c
 
 ### 仓库首页素材
 
-`assets/readme/` 下的 `hero.svg`、`selection.svg` 与 `architecture.svg` 是本项目原创矢量图，按 MITNC-1.0 提供。`hero.png` 在矢量底图上排入 `whale-dj.png`，由 FeiyuFM 进行版面设计与合成。鲸鱼娘原作上善无形，二次设计 @ZipZipPipe，FeiyuFM 使用 AI 改编 DJ 状态图。合成头图遵循 CC BY-NC-SA 4.0。
+`assets/readme/` 下的 `hero.svg`、`selection.svg` 与 `architecture.svg` 是本项目原创矢量图，按 MITNC-1.1 提供。`hero.png` 在矢量底图上排入 `whale-dj.png`，由 FeiyuFM 进行版面设计与合成。鲸鱼娘原作上善无形，二次设计 @ZipZipPipe，FeiyuFM 使用 AI 改编 DJ 状态图。合成头图遵循 CC BY-NC-SA 4.0。
 
 `panel-v020.jpg` 是 Windows 日常 DSH Desktop 的 0.2.0 实机截图。另四张 PNG 界面示例来自 2026-11-05 的客户端预览（提交 `21e170c`），使用 `whale-idle.png` 和本项目编写的示例歌词。截图中的鲸鱼娘仍适用上文的 CC BY-NC-SA 4.0，平台歌曲和歌词的权利归各自权利人。取景、尺寸与摘要见[首页素材记录](assets/readme/README.md)。
 
