@@ -221,6 +221,64 @@ test('failed volume RPC restores the confirmed value and leaves the control avai
   } finally { f.dispose(); }
 });
 
+test('lyrics recover from platform and DSH 503 responses without another state read or command', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const track = { provider: 'netease', providerTrackId: '5031' };
+  const calls = [];
+  const f = fixture(async (_channel, endpoint, payload) => {
+    calls.push([endpoint, payload.track]);
+    if (calls.length === 1) return { ok: false, error: { code: 'provider_failure', details: { httpStatus: 200, platformCode: 503 } } };
+    if (calls.length === 2) throw new Error('transport failure for /api/fishfm/lyrics: HTTP 503');
+    return { ok: true, value: { lyrics: { status: 'synced', lines: [] } } };
+  });
+  try {
+    const read = f.controller.readLyrics(track, new AbortController().signal);
+    const expected = assert.doesNotReject(read);
+    await tick();
+    t.mock.timers.tick(599); await tick();
+    assert.equal(calls.length, 1);
+    t.mock.timers.tick(1); await tick();
+    assert.equal(calls.length, 2);
+    t.mock.timers.tick(1500); await expected;
+    assert.equal((await read).status, 'synced');
+    assert.deepEqual(calls, Array(3).fill(['fishfm/lyrics', track]));
+  } finally { f.dispose(); t.mock.timers.reset(); }
+});
+
+test('lyrics bound persistent 503s, respect cancellation and never retry other errors or valid empty data', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const track = { provider: 'qq', providerTrackId: 'abc' };
+  const unavailable = { code: 'provider_failure', details: { httpStatus: 503 } };
+  let calls = 0, error = unavailable;
+  const f = fixture(async () => {
+    calls++;
+    return error ? { ok: false, error } : { ok: true, value: { lyrics: { status: 'unavailable' } } };
+  });
+  try {
+    const failed = assert.rejects(f.controller.readLyrics(track), { code: 'lyrics_service_unavailable' });
+    await tick(); t.mock.timers.tick(600); await tick(); t.mock.timers.tick(1500); await failed;
+    assert.equal(calls, 3);
+    const request = new AbortController();
+    const cancelled = assert.rejects(f.controller.readLyrics(track, request.signal), { code: 'lyrics_cancelled' });
+    await tick(); request.abort(); await cancelled;
+    t.mock.timers.tick(30_000); await tick();
+    assert.equal(calls, 4);
+    for (error of [{ code: 'login_required', details: { httpStatus: 503 } },
+      { code: 'rate_limited', details: { httpStatus: 429 } }, { code: 'stale_track' },
+      { code: 'provider_failure', details: { httpStatus: 403 }, message: 'song 503' }]) {
+      await assert.rejects(f.controller.readLyrics(track), e => e === error);
+    }
+    error = null;
+    assert.equal((await f.controller.readLyrics(track)).status, 'unavailable');
+    assert.equal(calls, 9);
+    error = unavailable;
+    const disposed = assert.rejects(f.controller.readLyrics(track), { code: 'lyrics_cancelled' });
+    await tick(); f.dispose(); await disposed;
+    t.mock.timers.tick(30_000); await tick();
+    assert.equal(calls, 10);
+  } finally { f.dispose(); t.mock.timers.reset(); }
+});
+
 test('lyrics reads abort even when RPC ignores the signal and seek passes instance/position without blocking pause', async () => {
   let release;
   const calls = [];

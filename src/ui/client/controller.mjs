@@ -7,6 +7,20 @@ const MOTION_KEY = 'fishfm.motion.v1';
 const PLAYBACK_EFFECTS_KEY = 'fishfm.playback.effects.v1';
 const SPECTRUM_VISIBLE_KEY = 'fishfm.spectrum.visible.v1';
 const SETTINGS_LAYOUT_KEY = 'fishfm.settings.layout.v1';
+const LYRIC_RETRY_DELAYS = [600, 1500];
+
+function isLyric503(error) {
+  // Providers report structured failures. DSH's HTTP bridge throws an Error
+  // before any RPC envelope exists, with the route and status in its message.
+  if (error?.code === 'provider_failure') {
+    const { httpStatus, platformCode } = error.details ?? {};
+    return httpStatus === 503 || ((httpStatus == null || httpStatus === 200) && platformCode === 503);
+  }
+  if (error?.code) return false;
+  return error?.status === 503 || error?.statusCode === 503
+    || error?.message === 'transport failure for /api/fishfm/lyrics: HTTP 503';
+}
+
 const DEFAULT_SETTINGS_ORDER = ['modes', 'library', 'model', 'network', 'interface', 'widget'];
 const WIDE_SETTINGS_TILES = new Set(['library', 'interface']);
 const normalizeSettingsLayout = raw => {
@@ -107,6 +121,7 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
   let profileWanted = false, profileRead = null, profileEpoch = 0, profileRefreshQueued = false, profileDirty = false, profileTimer;
   const listeners = new Set();
   const visibilityListeners = new Set();
+  const lyricReaders = new Set();
   const emit = (patch) => { if (!disposed) {
     const account = patch.snapshot?.musicAccount ?? state.snapshot?.musicAccount;
     const accountChanged = patch.snapshot?.musicAccount && state.snapshot?.musicAccount
@@ -504,17 +519,37 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
     clearNetworkProxyFeedback() { emit({ networkProxyError: '', networkProxyErrorCode: null, networkProxyNotice: '' }); },
     async readLyrics(track, signal) {
       if (disposed) throw { code: 'cancelled', message: '歌词读取已取消。' };
-      let interrupted;
+      const cancellation = { code: 'lyrics_cancelled', message: '歌词读取未完成，请重试。' };
+      if (signal?.aborted) throw cancellation;
+      let interrupted, retryTimer;
       const cancelled = new Promise((_, reject) => {
-        interrupted = () => reject({ code: 'lyrics_cancelled', message: '歌词读取未完成，请重试。' });
+        interrupted = () => reject(cancellation);
         signal?.addEventListener('abort', interrupted, { once: true });
-        if (signal?.aborted) interrupted();
+        lyricReaders.add(interrupted);
       });
       try {
-        const result = await Promise.race([connection.rpc.call('/api', 'fishfm/lyrics', { track }, signal), cancelled]);
-        if (!result.ok) throw result.error;
-        return result.value.lyrics;
-      } finally { signal?.removeEventListener('abort', interrupted); }
+        // The page's original deadline and track/account cancellation cover
+        // both the RPC calls and the waits. Only this read-only endpoint retries.
+        for (let attempt = 0; ; attempt++) {
+          if (disposed || signal?.aborted) throw cancellation;
+          try {
+            const result = await Promise.race([connection.rpc.call('/api', 'fishfm/lyrics', { track }, signal), cancelled]);
+            if (!result.ok) throw result.error;
+            return result.value.lyrics;
+          } catch (error) {
+            if (!isLyric503(error)) throw error;
+            const delay = LYRIC_RETRY_DELAYS[attempt];
+            if (delay === undefined || error.details?.retryAfterMs > delay) {
+              throw { code: 'lyrics_service_unavailable', message: '歌词服务暂时不可用（503），请稍后重试。' };
+            }
+            await Promise.race([new Promise(resolve => { retryTimer = setTimeout(resolve, delay); }), cancelled]);
+          }
+        }
+      } finally {
+        clearTimeout(retryTimer);
+        lyricReaders.delete(interrupted);
+        signal?.removeEventListener('abort', interrupted);
+      }
     },
     getSnapshot: () => state,
     getPlaybackTrace: () => playbackTrace.map(entry => ({ ...entry })),
@@ -931,6 +966,8 @@ export function createController(connection, { onPlaybackTrace = null } = {}) {
       finally{clearTimeout(timeout);summaryWrite=null;emit({summaryBusy:false});}
     },
     dispose() { disposed = true; ++epoch; ++libraryEpoch; ++feedbackEpoch; ++profileEpoch; ++networkProxyEpoch; networkProxyRead?.abort(); networkProxyWrite?.abort(); profileRead?.abort(); profileRead = null; clearTimeout(profileTimer); profileTimer = null; profileRefreshQueued = false; profileDirty = false; feedbackRead?.abort(); feedbackWrite?.abort(); clearInterval(timer); clearTimeout(playbackTimer); read?.abort(); writes.forEach(request => request.abort()); libraryRead?.abort();summaryWrite?.abort();expressionWrite?.abort(); listeners.clear();
+      for (const cancel of lyricReaders) cancel();
+      lyricReaders.clear();
       visibilityListeners.clear();
       window.removeEventListener?.('storage', syncPlaybackEffects);
       window.removeEventListener?.('storage', syncGuidePreference);

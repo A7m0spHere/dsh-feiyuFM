@@ -37,7 +37,14 @@ export function Lyrics({ controller, snapshot, connected, visible, progress, mot
     controller.readLyrics(track, request.signal).then(data => {
       if (!cancelled && !request.signal.aborted) setLoaded({ key, data });
     }).catch(error => {
-      if (!cancelled) setLoaded({ key, status: 'error', message: error?.message || '歌词读取失败，请重试。' });
+      if (cancelled) return;
+      setLoaded(value => {
+        // Returning to the tab revalidates the song. A temporary outage must
+        // not erase readable lyrics for this exact track and account.
+        if (error?.code === 'lyrics_service_unavailable' && value?.key === key
+          && ['synced', 'unsynced'].includes(value.data?.status)) return value;
+        return { key, status: 'error', message: error?.message || '歌词读取失败，请重试。' };
+      });
     }).finally(() => clearTimeout(timeout));
     return () => { cancelled = true; clearTimeout(timeout); request.abort(); };
   }, [key, connected, visible, pageVisible, retry, controller]);

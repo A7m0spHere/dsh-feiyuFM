@@ -24,7 +24,7 @@ Provider 暴露账号和能力状态，`resolve(track, {signal, version})` 返�
 
 `lyrics={track,source,format,status,lines,text}`，状态为 `synced/unsynced/unavailable/instrumental/unsupported`；同步行含 `id/startMs/endMs/text/translation/romanization`，时间统一毫秒，未知结束时间为 null。普通 LRC 经 lrc-kit 解析，按时间排序／合并同时间行、应用 offset，副行只匹配相差不超过 250ms 的最近原文时间；不按行号拼接，不补造翻译或时间。每个原始文本上限 256000 字符、5000 行，展示行文本最多 2000 字符；这是解析后的限额，不覆盖接口包内部 HTTP 流。
 
-Core 独立歌词服务最多缓存 100 首，按曲目及账号状态／登录代次隔离，成功保留 24 小时，无词／纯音乐保留 10 分钟；失败不缓存。最多四个不同取词请求并发，同键共享等待，12 秒截止，关闭时取消。歌词全文不进入 SQLite、播放快照、模型输入或日志。客户端仅在「正在听」可见且已连接时取当前曲目，超时、隐藏或换曲取消本地等待并拒绝迟到响应。
+Core 独立歌词服务最多缓存 100 首，按曲目及账号状态／登录代次隔离，成功保留 24 小时，无词／纯音乐保留 10 分钟；失败不缓存。最多四个不同取词请求并发，同键共享等待，12 秒截止，关闭时取消。歌词全文不进入 SQLite、播放快照、模型输入或日志。客户端仅在「正在听」可见且已连接时取当前曲目，超时、隐藏或换曲取消本地等待并拒绝迟到响应。仅客户端对 `fishfm/lyrics` 的 HTTP 503 或平台接口码 503 进行自动重试，依次等待 600ms、1500ms，三次尝试共用页面 17 秒截止时间。服务端要求等待更久时停止自动尝试。权限、限流、无词和纯音乐不触发此重试。
 
 命令带非空 `commandId`，可带 `expectedRevision`。重复命令返回当前快照，旧 revision 返回 `stale_revision`；接受后递增 `decisionVersion`，影响播放时递增 `commandVersion` 并取消旧解析。播放控制可附安全格式 `traceId`，只用于关联 UI/RPC 的计时，不替代 `commandId` 或改变幂等语义；带 traceId 的应答附 `timing={traceId,coreReceivedAt,coreAcceptedAt}`。客户端 `getPlaybackTrace()` 保留最多 200 条内存时间戳，按播放实例关联 UI 投影，自动续播不冒用上次点击的 traceId，不增加轮询或控制请求。
 
