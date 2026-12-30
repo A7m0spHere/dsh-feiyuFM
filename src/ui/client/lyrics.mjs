@@ -104,6 +104,21 @@ export function RecordLyric({ data, progress, active, playing, motion = 'full', 
         : h('span', { key: lineKey, className: 'fm-record-lyric-interlude' }, '···')));
 }
 
+// Keep the lyric data, display options and scroll position in Lyrics. The
+// button tree is disposable, and a poll between lines needs no new elements.
+function LyricButtons({ lines, index, canSeek, durationMs, playInstanceId, translation, romanization, controller, follow }) {
+  return lines.map((line, i) => h('button', {
+    type: 'button', key: line.id, className: 'fm-lyric-line', 'data-lyric-index': i,
+    'data-active': i === index, 'aria-current': i === index ? 'true' : undefined,
+    disabled: !canSeek || line.startMs >= durationMs || !line.text,
+    'aria-label': line.text ? `跳转到 ${minutes(line.startMs)} ${line.text}` : '间奏',
+    onClick: () => { follow(true); void controller.command('seek', { positionMs: line.startMs, playInstanceId }); },
+  }, h('span', { className: line.text ? 'fm-lyric-original' : 'fm-lyric-interlude' }, line.text || '···'),
+  translation && line.translation && h('span', { className: 'fm-lyric-secondary' }, line.translation),
+  romanization && line.romanization && h('span', { className: 'fm-lyric-secondary' }, line.romanization)));
+}
+const TimedLyricLines = React.memo?.(LyricButtons) ?? LyricButtons;
+
 export function Lyrics({ controller, snapshot, connected, visible, progress, motion, transportPending, accountContext = '' }) {
   const track = snapshot?.current?.track;
   const [retry, setRetry] = React.useState(0);
@@ -114,6 +129,11 @@ export function Lyrics({ controller, snapshot, connected, visible, progress, mot
   const { key, value, data, pageVisible } = useTrackLyrics({ controller, track, accountContext, connected, active: visible, retry });
   const wasShown = React.useRef(Boolean(visible && pageVisible));
   const reentered = React.useRef(false);
+  const manualPosition = React.useRef(0);
+  const browse = () => {
+    manualPosition.current = viewport.current?.scrollTop ?? 0;
+    setFollowing(false);
+  };
   React.useEffect(() => { setFollowing(true); }, [key, snapshot?.current?.playInstanceId]);
   const lines = data?.lines ?? [];
   const index = React.useSyncExternalStore(visible && pageVisible ? progress.subscribe : skipLyricClock,
@@ -123,7 +143,11 @@ export function Lyrics({ controller, snapshot, connected, visible, progress, mot
     if (!shown) { wasShown.current = false; reentered.current = true; return; }
     const justShown = !wasShown.current || reentered.current;
     wasShown.current = true;
-    if (!following) { reentered.current = false; return; }
+    if (!following) {
+      if (justShown && viewport.current) viewport.current.scrollTop = manualPosition.current;
+      reentered.current = false;
+      return;
+    }
     if (index < 0) return;
     const root = viewport.current;
     const row = root?.querySelector(`[data-lyric-index="${index}"]`);
@@ -141,15 +165,10 @@ export function Lyrics({ controller, snapshot, connected, visible, progress, mot
   else if (!value || value.status === 'loading') content = h('p', { className: 'fm-lyrics-empty' }, '正在读取歌词…');
   else if (value.status === 'error') content = h('div', { className: 'fm-lyrics-empty' }, h('p', null, value.message),
     h('button', { type: 'button', className: 'fm-button', disabled: !connected, onClick: () => setRetry(count => count + 1) }, '重试'));
-  else if (data?.status === 'synced') content = lines.map((line, i) => h('button', {
-    type: 'button', key: line.id, className: 'fm-lyric-line', 'data-lyric-index': i,
-    'data-active': i === index, 'aria-current': i === index ? 'true' : undefined,
-    disabled: !canSeek || line.startMs >= track.durationMs || !line.text,
-    'aria-label': line.text ? `跳转到 ${minutes(line.startMs)} ${line.text}` : '间奏',
-    onClick: () => { setFollowing(true); void controller.command('seek', { positionMs: line.startMs, playInstanceId: snapshot.current.playInstanceId }); },
-  }, h('span', { className: line.text ? 'fm-lyric-original' : 'fm-lyric-interlude' }, line.text || '···'),
-  translation && line.translation && h('span', { className: 'fm-lyric-secondary' }, line.translation),
-  romanization && line.romanization && h('span', { className: 'fm-lyric-secondary' }, line.romanization)));
+  else if (data?.status === 'synced') content = visible && h(TimedLyricLines, {
+    lines, index, canSeek, durationMs: track.durationMs, playInstanceId: snapshot.current.playInstanceId,
+    translation, romanization, controller, follow: setFollowing,
+  });
   else if (data?.status === 'unsynced') content = h('div', { className: 'fm-lyrics-plain' },
     h('p', { className: 'fm-lyric-hint' }, '此歌词暂无时间信息'), h('p', null, data.text));
   else content = h('p', { className: 'fm-lyrics-empty' }, ({ instrumental: '纯音乐，请欣赏', unsupported: '此平台暂不支持歌词' })[data?.status] || '暂时没有这首歌的歌词');
@@ -158,9 +177,10 @@ export function Lyrics({ controller, snapshot, connected, visible, progress, mot
       option('翻译', lines.some(line => line.translation), translation, setTranslation),
       option('音译', lines.some(line => line.romanization), romanization, setRomanization))),
     h('div', { className: 'fm-lyrics-scroll', ref: viewport, tabIndex: 0, 'aria-label': '歌词内容',
-      onWheel: () => setFollowing(false), onTouchStart: () => setFollowing(false),
-      onPointerDown: event => { if (event.target === viewport.current) setFollowing(false); },
-      onKeyDown: event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) setFollowing(false); } }, content),
+      onScroll: event => { if (visible && !following) manualPosition.current = event.currentTarget.scrollTop; },
+      onWheel: browse, onTouchStart: browse,
+      onPointerDown: event => { if (event.target === viewport.current) browse(); },
+      onKeyDown: event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) browse(); } }, content),
     h('div', { className: 'fm-lyrics-footer' }, !following && lines.length > 0
       ? h('button', { type: 'button', className: 'fm-lyric-return', onClick: () => setFollowing(true) }, '回到当前句')
       : h('span', { className: 'fm-lyric-hint' }, data?.status === 'synced' && canSeek ? '点击歌词，跳到这一句' : '')));

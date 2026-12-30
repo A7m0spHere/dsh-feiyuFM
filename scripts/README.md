@@ -30,7 +30,7 @@
 | 同一预览服务的 `/guide` | 首次引导隔离预览；可选新用户、已有曲库、模拟已授权、P0 失败、曲库未知、存储不可用场景。仅使用模拟 RPC，全部图片复用生产资源路由 |
 | `node scripts/probes/first-use-guide-ui.mjs --url http://127.0.0.1:4179/guide --out <全新目录>` | 真实 React／生产 bundle／Chrome 的焦点、Tab／Enter、跨重载状态、窄屏及减少动态效果验证，不读取真实账号 |
 | `node scripts/probes/initial-state-install.mjs --package <源码目录> --out <全新目录> --guide` | 官方隔离 DSH、默认真实 Core／空库的引导与真实进程重启验证；源码目录模式拒绝依赖故障注入和旧数据复制。`--guide` 只导航／聚焦，不发起扫码、导入、播放或模型流 |
-| `node scripts/probes/initial-state-install.mjs --package <源码目录> --out <全新目录> --lyrics` | 官方隔离 DSH 的生产歌词区域、默认原文、认证歌词／seek 路由及输入拒绝验证；空库，不登录或播放，不替代真实歌曲同步证据 |
+| `node scripts/probes/initial-state-install.mjs --package <源码目录> --out <全新目录> --lyrics` | 官方隔离 DSH 的生产歌词区域、默认原文、认证歌词／seek 路由及输入拒绝验证；空库检查未登录的定位守卫，不登录或播放。可加 `--artwork` 对照素材 HEAD 长度与 GET 全部字节 |
 | `npm run verify:package` | 核对统一版权声明、随包许可与 npm dry-run 白名单；测试版要求 beta 标签，正式版本要求 latest；不发布 |
 | `npm run pack:release -- --pack-destination <目录>` | 构建／检查后在临时发行树加入 bundle 标记，生成自带依赖的 tgz；源码 manifest 不宣称已打包依赖。发布前另跑 `npm test` 和 `npm run verify:package`，只发布已检查的 tgz，不直接发布源码目录 |
 | `node scripts/probes/release-rehearsal.mjs --out <全新目录>` | 只在临时源码副本设为 0.1.1，重复构建、比对 tgz、核对锁定依赖并以空缓存正常离线安装；仅对本机只读模拟 registry 做 publish `--dry-run`，验证文件／目录生命周期差异，不发布也不修改仓库版本 |
@@ -69,6 +69,7 @@
 | `node scripts/probes/evidence-flush-realistic.mjs` | 量测真实事件混合下的 flush 成本 |
 | `node scripts/probes/recommendation-performance.mjs` | 用合成内存库核对推荐供给、快照、摘要耗时与选歌指纹。加 `--cpu` 测每组 300 次心跳，加 `--steady` 在 267 首曲库上跑三组各 5,000 次。见 [N28](../docs/spikes/N28-recommendation-performance.md) |
 | `node --expose-gc scripts/probes/track-graph-performance.mjs [旧版track-graph.mjs路径]` | 合成曲库测建图、关系查询与历史更新。传入可信的旧版模块后同时比对度数、邻居顺序、相似度、种子和选歌结果。见 [N29](../docs/spikes/N29-track-graph-performance.md) |
+| `node --expose-gc scripts/probes/ui-memory.mjs <React 18 所在 node_modules> <Chromium 可执行文件>` | 使用生产 UMD、已构建的客户端、模拟 RPC 和隔离浏览器。测素材路由、歌词切页与玩偶绘制像素，核对手动滚动位置与跳转。 |
 | `node scripts/probes/ui-refresh.mjs` | 用两组内存曲库统计 33 次状态读取中的快照、平台、曲库请求和控制器通知。先运行 `npm run build:client`。见 [U28](../docs/spikes/U28-ui-refresh.md) |
 
 `make-tone.mjs`、`client-bundle.mjs` 和 `fixtures/` 是脚本复用模块/替身。早期 P0 探针放在根 [spikes/](../spikes/README.md)，当前流程以本索引和生产源码为准。

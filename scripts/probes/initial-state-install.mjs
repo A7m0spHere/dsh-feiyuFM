@@ -73,6 +73,24 @@ try {
   const initial = await rpc('fishfm/state', { minimal: true });
   report.rpc = { http: initial.http, ms: initial.ms, ok: initial.result?.ok, error: initial.result?.error,
     snapshot: !!initial.result?.value?.snapshot, neteaseInstalled: initial.result?.value?.platforms?.netease?.installed, libraryTotal: initial.result?.value?.library?.total }; save();
+  if (process.argv.includes('--artwork')) {
+    const { clientArtwork } = await import('../../src/ui/artwork-assets.mjs');
+    report.artwork = { get: 0, head: 0 };
+    for (const [path, file] of clientArtwork().files) {
+      const expected = readFileSync(file);
+      for (const method of ['HEAD', 'GET']) {
+        const response = await fetch(baseUrl + path, { method, headers: { cookie }, redirect: 'error',
+          signal: AbortSignal.timeout(10000) });
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (response.status !== 200 || Number(response.headers.get('content-length')) !== expected.length ||
+            (method === 'HEAD' ? bytes.length !== 0 : !bytes.equals(expected))) {
+          throw new Error('Installed artwork response differs: ' + method + ' ' + path);
+        }
+        report.artwork[method.toLowerCase()]++;
+      }
+    }
+    save();
+  }
   if (process.argv.includes('--single-account')) {
     report.scope = 'real-isolated-dsh-installed-single-account-rpc';
     const check = (name, passed) => {

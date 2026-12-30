@@ -12,8 +12,10 @@ export async function verifyConsoleLyricsInDsh({ evaluate, rpc, clickButton, unt
   check('missing auxiliary lyrics cannot be enabled', ui.options.every(option => option.disabled));
   const lyrics = await rpc('fishfm/lyrics', { track: { provider: 'netease', providerTrackId: '1' } });
   check('authenticated lyrics route reaches Core current-track validation', lyrics.http === 200 && lyrics.result.error?.code === 'stale_track');
+  const state = await rpc('fishfm/state', { minimal: true });
+  check('the fresh single-account profile is signed out', state.result?.value?.snapshot?.musicAccount?.provider === null);
   const seek = await rpc('fishfm/command', { type: 'seek', playInstanceId: 'missing', positionMs: 0 });
-  check('authenticated seek route reaches Core instance validation', seek.http === 200 && seek.result.error?.code === 'stale_track');
+  check('signed-out seek reaches the Core account guard before instance validation', seek.http === 200 && seek.result.error?.code === 'login_required');
   const invalid = await rpc('fishfm/command', { type: 'seek', playInstanceId: 'missing', positionMs: -1 });
   check('seek rejects invalid positions', invalid.result.error?.code === 'invalid_command');
   return result;

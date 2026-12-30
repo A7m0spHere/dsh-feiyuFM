@@ -2688,6 +2688,21 @@ window.__ModuleLoader__.load({
             : h('span', { key: lineKey, className: 'fm-record-lyric-interlude' }, '···')));
     }
 
+    // Keep the lyric data, display options and scroll position in Lyrics. The
+    // button tree is disposable, and a poll between lines needs no new elements.
+    function LyricButtons({ lines, index, canSeek, durationMs, playInstanceId, translation, romanization, controller, follow }) {
+      return lines.map((line, i) => h('button', {
+        type: 'button', key: line.id, className: 'fm-lyric-line', 'data-lyric-index': i,
+        'data-active': i === index, 'aria-current': i === index ? 'true' : undefined,
+        disabled: !canSeek || line.startMs >= durationMs || !line.text,
+        'aria-label': line.text ? `跳转到 ${minutes(line.startMs)} ${line.text}` : '间奏',
+        onClick: () => { follow(true); void controller.command('seek', { positionMs: line.startMs, playInstanceId }); },
+      }, h('span', { className: line.text ? 'fm-lyric-original' : 'fm-lyric-interlude' }, line.text || '···'),
+      translation && line.translation && h('span', { className: 'fm-lyric-secondary' }, line.translation),
+      romanization && line.romanization && h('span', { className: 'fm-lyric-secondary' }, line.romanization)));
+    }
+    const TimedLyricLines = React.memo?.(LyricButtons) ?? LyricButtons;
+
     function Lyrics({ controller, snapshot, connected, visible, progress, motion, transportPending, accountContext = '' }) {
       const track = snapshot?.current?.track;
       const [retry, setRetry] = React.useState(0);
@@ -2698,6 +2713,11 @@ window.__ModuleLoader__.load({
       const { key, value, data, pageVisible } = useTrackLyrics({ controller, track, accountContext, connected, active: visible, retry });
       const wasShown = React.useRef(Boolean(visible && pageVisible));
       const reentered = React.useRef(false);
+      const manualPosition = React.useRef(0);
+      const browse = () => {
+        manualPosition.current = viewport.current?.scrollTop ?? 0;
+        setFollowing(false);
+      };
       React.useEffect(() => { setFollowing(true); }, [key, snapshot?.current?.playInstanceId]);
       const lines = data?.lines ?? [];
       const index = React.useSyncExternalStore(visible && pageVisible ? progress.subscribe : skipLyricClock,
@@ -2707,7 +2727,11 @@ window.__ModuleLoader__.load({
         if (!shown) { wasShown.current = false; reentered.current = true; return; }
         const justShown = !wasShown.current || reentered.current;
         wasShown.current = true;
-        if (!following) { reentered.current = false; return; }
+        if (!following) {
+          if (justShown && viewport.current) viewport.current.scrollTop = manualPosition.current;
+          reentered.current = false;
+          return;
+        }
         if (index < 0) return;
         const root = viewport.current;
         const row = root?.querySelector(`[data-lyric-index="${index}"]`);
@@ -2725,15 +2749,10 @@ window.__ModuleLoader__.load({
       else if (!value || value.status === 'loading') content = h('p', { className: 'fm-lyrics-empty' }, '正在读取歌词…');
       else if (value.status === 'error') content = h('div', { className: 'fm-lyrics-empty' }, h('p', null, value.message),
         h('button', { type: 'button', className: 'fm-button', disabled: !connected, onClick: () => setRetry(count => count + 1) }, '重试'));
-      else if (data?.status === 'synced') content = lines.map((line, i) => h('button', {
-        type: 'button', key: line.id, className: 'fm-lyric-line', 'data-lyric-index': i,
-        'data-active': i === index, 'aria-current': i === index ? 'true' : undefined,
-        disabled: !canSeek || line.startMs >= track.durationMs || !line.text,
-        'aria-label': line.text ? `跳转到 ${minutes(line.startMs)} ${line.text}` : '间奏',
-        onClick: () => { setFollowing(true); void controller.command('seek', { positionMs: line.startMs, playInstanceId: snapshot.current.playInstanceId }); },
-      }, h('span', { className: line.text ? 'fm-lyric-original' : 'fm-lyric-interlude' }, line.text || '···'),
-      translation && line.translation && h('span', { className: 'fm-lyric-secondary' }, line.translation),
-      romanization && line.romanization && h('span', { className: 'fm-lyric-secondary' }, line.romanization)));
+      else if (data?.status === 'synced') content = visible && h(TimedLyricLines, {
+        lines, index, canSeek, durationMs: track.durationMs, playInstanceId: snapshot.current.playInstanceId,
+        translation, romanization, controller, follow: setFollowing,
+      });
       else if (data?.status === 'unsynced') content = h('div', { className: 'fm-lyrics-plain' },
         h('p', { className: 'fm-lyric-hint' }, '此歌词暂无时间信息'), h('p', null, data.text));
       else content = h('p', { className: 'fm-lyrics-empty' }, ({ instrumental: '纯音乐，请欣赏', unsupported: '此平台暂不支持歌词' })[data?.status] || '暂时没有这首歌的歌词');
@@ -2742,9 +2761,10 @@ window.__ModuleLoader__.load({
           option('翻译', lines.some(line => line.translation), translation, setTranslation),
           option('音译', lines.some(line => line.romanization), romanization, setRomanization))),
         h('div', { className: 'fm-lyrics-scroll', ref: viewport, tabIndex: 0, 'aria-label': '歌词内容',
-          onWheel: () => setFollowing(false), onTouchStart: () => setFollowing(false),
-          onPointerDown: event => { if (event.target === viewport.current) setFollowing(false); },
-          onKeyDown: event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) setFollowing(false); } }, content),
+          onScroll: event => { if (visible && !following) manualPosition.current = event.currentTarget.scrollTop; },
+          onWheel: browse, onTouchStart: browse,
+          onPointerDown: event => { if (event.target === viewport.current) browse(); },
+          onKeyDown: event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) browse(); } }, content),
         h('div', { className: 'fm-lyrics-footer' }, !following && lines.length > 0
           ? h('button', { type: 'button', className: 'fm-lyric-return', onClick: () => setFollowing(true) }, '回到当前句')
           : h('span', { className: 'fm-lyric-hint' }, data?.status === 'synced' && canSeek ? '点击歌词，跳到这一句' : '')));
@@ -2879,7 +2899,9 @@ window.__ModuleLoader__.load({
           height = Math.max(1, Math.min(panel.clientHeight, window.innerHeight - Math.max(0, panel.getBoundingClientRect().top))
             - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom));
           ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-          canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+          const w = Math.round(width * ratio), h = Math.round(height * ratio);
+          if (canvas.width !== w) canvas.width = w;
+          if (canvas.height !== h) canvas.height = h;
           canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
           world?.resize(width, height);
         };
@@ -2908,20 +2930,40 @@ window.__ModuleLoader__.load({
         document.addEventListener('visibilitychange', resume);
         resize();
         const requests = key.split(',').map(name => new Promise(resolve => {
-          const image = new Image(); image.onload = () => resolve(image); image.onerror = () => resolve(null);
+          const image = new Image();
+          image.onerror = () => resolve(null);
+          image.onload = async () => {
+            if (disposed) return resolve(null);
+            // At most 180 CSS px, stretched by 1.55 and painted at 1.5x.
+            // Keep the originals on disk and use a smaller bitmap for drawing.
+            const longest = Math.max(image.naturalWidth, image.naturalHeight);
+            if (longest > 432 && typeof createImageBitmap === 'function') {
+              try {
+                const scale = 432 / longest;
+                const bitmap = await createImageBitmap(image, {
+                  resizeWidth: Math.max(1, Math.round(image.naturalWidth * scale)),
+                  resizeHeight: Math.max(1, Math.round(image.naturalHeight * scale)), resizeQuality: 'high',
+                });
+                if (disposed) { bitmap.close(); return resolve(null); }
+                return resolve(bitmap);
+              } catch { /* Older WebViews may not support resizing. */ }
+            }
+            resolve(image);
+          };
           image.src = `/fishfm/assets/dolls/doll-${name}.png`;
         }));
         Promise.all(requests).then(images => {
-          if (disposed) return;
+          if (disposed) { for (const image of images) image?.close?.(); return; }
           sprites.push(...images.filter(Boolean));
           if (!sprites.length) return;
-          world = createDollWorld(width, height, sprites.map(image => image.naturalWidth / image.naturalHeight));
+          world = createDollWorld(width, height, sprites.map(image => image.width / image.height));
           canvas.dataset.dolls = String(sprites.length); resume();
         });
         return () => {
           disposed = true; window.cancelAnimationFrame(frame); observer.disconnect(); intersection?.disconnect();
           document.removeEventListener('visibilitychange', resume);
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (const sprite of sprites) sprite.close?.();
+          canvas.width = canvas.height = 0;
         };
       }, [running, key]);
       return running ? h('div', { className: 'fm-doll-anchor', 'aria-hidden': true },

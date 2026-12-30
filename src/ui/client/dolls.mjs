@@ -30,7 +30,9 @@ export function DollLayer({ active, motion, names = [] }) {
       height = Math.max(1, Math.min(panel.clientHeight, window.innerHeight - Math.max(0, panel.getBoundingClientRect().top))
         - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom));
       ratio = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+      const w = Math.round(width * ratio), h = Math.round(height * ratio);
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
       canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
       world?.resize(width, height);
     };
@@ -59,20 +61,40 @@ export function DollLayer({ active, motion, names = [] }) {
     document.addEventListener('visibilitychange', resume);
     resize();
     const requests = key.split(',').map(name => new Promise(resolve => {
-      const image = new Image(); image.onload = () => resolve(image); image.onerror = () => resolve(null);
+      const image = new Image();
+      image.onerror = () => resolve(null);
+      image.onload = async () => {
+        if (disposed) return resolve(null);
+        // At most 180 CSS px, stretched by 1.55 and painted at 1.5x.
+        // Keep the originals on disk and use a smaller bitmap for drawing.
+        const longest = Math.max(image.naturalWidth, image.naturalHeight);
+        if (longest > 432 && typeof createImageBitmap === 'function') {
+          try {
+            const scale = 432 / longest;
+            const bitmap = await createImageBitmap(image, {
+              resizeWidth: Math.max(1, Math.round(image.naturalWidth * scale)),
+              resizeHeight: Math.max(1, Math.round(image.naturalHeight * scale)), resizeQuality: 'high',
+            });
+            if (disposed) { bitmap.close(); return resolve(null); }
+            return resolve(bitmap);
+          } catch { /* Older WebViews may not support resizing. */ }
+        }
+        resolve(image);
+      };
       image.src = `/fishfm/assets/dolls/doll-${name}.png`;
     }));
     Promise.all(requests).then(images => {
-      if (disposed) return;
+      if (disposed) { for (const image of images) image?.close?.(); return; }
       sprites.push(...images.filter(Boolean));
       if (!sprites.length) return;
-      world = createDollWorld(width, height, sprites.map(image => image.naturalWidth / image.naturalHeight));
+      world = createDollWorld(width, height, sprites.map(image => image.width / image.height));
       canvas.dataset.dolls = String(sprites.length); resume();
     });
     return () => {
       disposed = true; window.cancelAnimationFrame(frame); observer.disconnect(); intersection?.disconnect();
       document.removeEventListener('visibilitychange', resume);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const sprite of sprites) sprite.close?.();
+      canvas.width = canvas.height = 0;
     };
   }, [running, key]);
   return running ? h('div', { className: 'fm-doll-anchor', 'aria-hidden': true },

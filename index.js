@@ -12,7 +12,8 @@
 //     or the payload node when the plugin runs outside Electron;
 //   - `session/event` delivers `{ type, seq, time, data }`.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { open } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
 import { clientArtwork } from './src/ui/artwork-assets.mjs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -53,26 +54,36 @@ const DEFAULT_SETTINGS = Object.freeze({
 const here = dirname(fileURLToPath(import.meta.url));
 export function registerClientAssets(ctx, { assetRoot } = {}) {
   ctx.effect(() => {
-    const routes = [...clientArtwork(assetRoot).files].map(([path, file]) => {
-      const body = readFileSync(file);
-      return ctx.webServer.register({
-        kind: 'exact', path,
-        handler(req, res) {
-          if (req.method !== 'GET' && req.method !== 'HEAD') {
-            res.writeHead(405, { allow: 'GET, HEAD' });
-            res.end();
-            return;
-          }
+    // The shell owns these routes even with the panel closed. Retain paths
+    // only, and let HTTP backpressure bound reads for a slow or closing tab.
+    const routes = [...clientArtwork(assetRoot).files].map(([path, file]) => ctx.webServer.register({
+      kind: 'exact', path,
+      async handler(req, res) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          res.writeHead(405, { allow: 'GET, HEAD' });
+          res.end();
+          return;
+        }
+        let handle;
+        try {
+          handle = await open(file, 'r');
+          const { size } = await handle.stat();
+          if (res.destroyed) return;
           res.writeHead(200, {
             'content-type': file.endsWith('.gif') ? 'image/gif' : 'image/png',
-            'content-length': body.length,
+            'content-length': size,
             'cache-control': 'public, max-age=3600',
             'x-content-type-options': 'nosniff',
           });
-          res.end(req.method === 'HEAD' ? undefined : body);
-        },
-      });
-    });
+          if (req.method === 'HEAD') res.end();
+          else await pipeline(handle.createReadStream(), res);
+        } catch (error) {
+          if (res.destroyed) return;
+          if (res.headersSent) res.destroy();
+          else { res.writeHead(error.code === 'ENOENT' ? 404 : 500); res.end(); }
+        } finally { await handle?.close(); }
+      },
+    }));
     return () => routes.forEach((dispose) => dispose());
   }, 'fishfm: client artwork routes');
 }

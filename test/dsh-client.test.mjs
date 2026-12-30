@@ -2839,12 +2839,22 @@ test('motion polish avoids stacked first-open rises, hides narrow autofill, and 
     positionMs = 5500;
     renderLyrics(true); // live advance to line 2 -> smooth
     assert.equal(scrollCalls.at(-1)?.behavior, 'smooth');
-    renderLyrics(false); // switch tab away
+    const hidden = renderLyrics(false);
+    assert.ok(!all(hidden).some(n => n.type?.name === 'LyricButtons'));
     renderLyrics(true); // return to listen tab -> instant
     assert.equal(scrollCalls.at(-1)?.behavior, 'instant');
     positionMs = 1500;
     renderLyrics(true); // subsequent change while visible -> smooth again
     assert.equal(scrollCalls.at(-1)?.behavior, 'smooth');
+    const scroller = () => all(renderLyrics(true)).find(n => n.props.className === 'fm-lyrics-scroll');
+    scroller().props.onWheel();
+    viewportNode.scrollTop = 370;
+    scroller().props.onScroll({ currentTarget: viewportNode });
+    renderLyrics(false);
+    viewportNode.scrollTop = 0;
+    const restored = renderLyrics(true);
+    assert.ok(all(restored).some(n => n.type?.name === 'LyricButtons'));
+    assert.equal(viewportNode.scrollTop, 370);
   } finally {
     globalThis.document = origDocument;
     globalThis.window = origWindow;

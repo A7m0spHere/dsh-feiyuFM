@@ -74,4 +74,4 @@
 | 哪些变化应触发重绘 | 整面板曾每 200ms 重绘。进度条订阅时间，歌词订阅行号，定位保留暂停，窄屏歌词下移。隐藏页保留草稿并退订进度，悬浮窗隐藏时停止计时。播放版本未变时也要检查平台和曲库版本。 | [U26](spikes/U26-console-lyrics.md)、[U27](spikes/U27-companion-horizontal-layout.md)、[提案对照](design/README.md)、[架构](ARCHITECTURE.md)、[浏览器记录](archive/README.md)、[U28](spikes/U28-ui-refresh.md) |
 | 展示能否影响选曲 | 发现记录只投影当前有效批次，按 `modelCallId` 关联经历，有声听过须达到实测阈值。表达采用结构化预设与独立版本，避免引入自由指令，仅改本地说明，不进入模型事实。 | [U19](spikes/U19-recent-discoveries-prototype.md)、[U20](spikes/U20-expression-style-prototype.md) |
 | 频谱为何用模拟输入 | DSH 缺少会话背景插槽，WPF 协议没有音频样本。用 `shell.overlay` 测量留白，局部 Canvas 绘制左锚横条，鲸鱼共用字符矩阵。固定步长独立于帧率，短暂切歌不重置冷却。 | [U22](spikes/U22-ascii-spectrum-backdrop.md)、[频谱测试](../test/spectrum-backdrop.test.mjs) |
-| 彩蛋如何交付 | GIF、静态衍生图和六张 doll PNG 随包提供，取代本机提取方案。左右开关无文字、无悬停说明，默认关闭，同步本机偏好并保留无障碍语义。打包不改变授权范围。 | [U12](spikes/U12-playback-dolls.md)、[U13](spikes/U13-easter-review-fixes.md)、[第三方声明](../THIRD_PARTY_NOTICES.md) |
+| 彩蛋如何交付 | GIF、静态衍生图和六张 doll PNG 随包提供，取代本机提取方案。左右开关无文字、无悬停说明，默认关闭，同步本机偏好并保留无障碍语义。宿主常驻时预读全部图片会持续占用内存，改为按请求读取。玩偶按最大显示尺寸绘制，保留随包原图与既有授权范围。 | [U12](spikes/U12-playback-dolls.md)、[U13](spikes/U13-easter-review-fixes.md)、[第三方声明](../THIRD_PARTY_NOTICES.md) |
