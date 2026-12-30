@@ -165,7 +165,11 @@ export class PlaybackSupervisor {
     if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
     const context = { pipeName: this.pipeName, ownerPid: this.ownerPid, protocol: this.protocol };
     const { command, args, env } = candidateCommandLine(this.backend, candidate, context);
-    const child = spawn(command, args, {
+    const executable = candidate.resolveCommand
+      ? await candidate.resolveCommand({ env, signal: this._disposeController.signal, timeout: this.startupTimeoutMs })
+      : command;
+    if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
+    const child = spawn(executable, args, {
       windowsHide: true,
       detached: false,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -178,7 +182,11 @@ export class PlaybackSupervisor {
     this.child = child;
     this.spawnCount += 1;
     this.generation += 1;
-    this._attachOutput(child);
+    // The native socket can become ready just after the first ENOENT.
+    // Wake only one retry early. The protocol greeting remains authoritative.
+    const ready = this.backend.readyMarker ? new AbortController() : null;
+    this._attachOutput(child, ready);
+    let readyConsumed = false;
 
     let spawnFailure = null;
     child.once('error', (error) => { spawnFailure = error; });
@@ -214,7 +222,11 @@ export class PlaybackSupervisor {
         lastError = error;
         if (error.code === 'protocol_mismatch') throw error;
       }
-      await delay(this.reconnectDelayMs, undefined, { signal: this._disposeController.signal }).catch(() => {});
+      const signal = ready && !readyConsumed
+        ? AbortSignal.any([this._disposeController.signal, ready.signal])
+        : this._disposeController.signal;
+      await delay(this.reconnectDelayMs, undefined, { signal }).catch(() => {});
+      if (ready?.signal.aborted) readyConsumed = true;
     }
     throw playbackError('host_unavailable',
       `Audio host did not answer on IPC endpoint ${this.pipeName} within ${this.startupTimeoutMs} ms: ${lastError?.message ?? 'no response'}`,
@@ -307,7 +319,7 @@ export class PlaybackSupervisor {
     }
   }
 
-  _attachOutput(child) {
+  _attachOutput(child, ready) {
     for (const [stream, name] of [[child.stdout, 'out'], [child.stderr, 'err']]) {
       if (!stream) continue;
       let buffer = '';
@@ -321,6 +333,7 @@ export class PlaybackSupervisor {
           this.diagnostics.push(`${name}: ${line}`);
           if (this.diagnostics.length > DIAGNOSTIC_LIMIT) this.diagnostics.shift();
           if (line.includes(MARKER_PREFIX)) this.markers.push(line);
+          if (ready && line.startsWith(this.backend.readyMarker)) ready.abort();
           try { this.onLog({ stream: name, line }); } catch { /* Diagnostics only. */ }
         }
       });

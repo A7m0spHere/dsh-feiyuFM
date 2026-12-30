@@ -1,16 +1,16 @@
-// Offline component measurements. The SDK subset and direct spawn are experiments,
-// not production paths. Never read a Desktop profile or request platform media.
+// Offline component measurements. Run the same probe in both source trees.
+// No Desktop profile, platform requests or licensed media.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { macBackend } from '../../src/playback/backends.mjs';
 import { MediaDownloads } from '../../src/playback/media-download.mjs';
 import { PlaybackService } from '../../src/playback/service.mjs';
@@ -54,24 +54,22 @@ async function idle(directory, provider) {
   }
 }
 
-async function audio(directory, direct) {
+async function audio(directory) {
   const backend = macBackend({ volume: 0 });
-  const helper = ensureMacHelper(); // Exclude first-time compilation from both runs.
-  if (direct) {
-    backend.candidates = [{ command: helper, args: [], label: 'direct' }];
-    backend.script = 'playback';
-  }
+  ensureMacHelper(); // Exclude first-time compilation from both runs.
   const supervisor = new PlaybackSupervisor({ backend });
   const service = new PlaybackService({ supervisor });
   const resource = { handle: join(directory, 'silence.wav') };
   writeTone({ path: resource.handle, amplitude: 0, seconds: 30 });
   try {
+    const start = performance.now();
     await service.load({ resource, playInstanceId: 'test', version: 1, muted: true, volume: 0, autoplay: true });
+    const loadMs = Math.round(performance.now() - start);
     await delay(1500);
     assert.ok((await service.hostSnapshot()).positionMs > 0);
     const native = supervisor.pid, child = supervisor.child.pid;
-    assert.equal(child === native, direct);
-    const snapshot = phase => log({ direct, phase, native: measure(native), ...(direct ? {} : { launcher: measure(child) }) });
+    const direct = child === native;
+    const snapshot = phase => log({ direct, phase, loadMs, native: measure(native), ...(direct ? {} : { launcher: measure(child) }) });
     snapshot('playing');
     await service.pause({ version: 2 });
     await delay(1500);
@@ -80,27 +78,56 @@ async function audio(directory, direct) {
   } finally { await service.close(); }
 }
 
-async function sdk(mode) {
+// Compare the same compiled helper with two supervisors. Alternate the
+// process order and report both the load reply and confirmed clock advance.
+async function latency(directory, baseline) {
+  assert.ok(baseline, 'Pass a trusted baseline checkout after --latency');
+  const previous = name => import(pathToFileURL(resolve(baseline, 'src/playback', name)));
+  const oldSupervisor = (await previous('supervisor.mjs')).PlaybackSupervisor;
+  const oldService = (await previous('service.mjs')).PlaybackService;
+  const handle = join(directory, 'silent.wav');
+  writeTone({ path: handle, amplitude: 0, seconds: 5 });
+  ensureMacHelper();
+  for (const [index, key] of [...('BA' + 'BAAB'.repeat(4))].entries()) {
+    const before = key === 'B';
+    const supervisor = before ? new oldSupervisor() : new PlaybackSupervisor();
+    const service = before ? new oldService({ supervisor }) : new PlaybackService({ supervisor });
+    try {
+      let started;
+      service.onEvent(event => { if (event.type === 'started') started = performance.now(); });
+      const begin = performance.now();
+      await service.load({ resource: { handle }, playInstanceId: 'test', version: 1, muted: true, volume: 0, autoplay: true });
+      const loadMs = Math.round(performance.now() - begin);
+      while (!started && performance.now() - begin < 4000) await delay(10);
+      assert.ok(started);
+      assert.equal(supervisor.child.pid === supervisor.pid, !before);
+      log({ warmup: index < 2, before, loadMs, startedMs: Math.round(started - begin) });
+    } finally { await service.close(); }
+  }
+}
+
+async function sdk() {
   const require = createRequire(import.meta.url);
   const { createNetEaseProvider } = await import('../../src/providers/netease.mjs');
   global.gc();
   const before = process.memoryUsage().heapUsed;
   const files = Object.keys(require.cache).length;
-  const options = { transport: {} };
-  if (mode === 'subset') {
-    const pkg = '@neteasecloudmusicapienhanced/api';
-    const names = ['lyric', 'login_qr_key', 'login_qr_check', 'login_status', 'user_record', 'likelist',
-      'user_playlist', 'playlist_detail', 'song_detail', 'recommend_songs', 'personal_fm', 'simi_song'];
-    // util/request reads this file at import. main.js normally creates it.
-    writeFileSync(join(tmpdir(), 'anonymous_token'), '', { flag: 'wx' });
-    require(pkg + '/util/request.js');
-    options.communityApi = Object.fromEntries(names.map(name => [name, require(pkg + '/module/' + name + '.js')]));
-  }
-  const provider = createNetEaseProvider(options);
-  global.gc();
-  log({ sdk: mode, addedHeapMiB: mib(process.memoryUsage().heapUsed - before),
-    addedCjsFiles: Object.keys(require.cache).length - files });
+  const snapshot = phase => {
+    global.gc();
+    log({ sdk: phase, addedHeapMiB: mib(process.memoryUsage().heapUsed - before),
+      addedCjsFiles: Object.keys(require.cache).length - files });
+  };
+  const provider = createNetEaseProvider({ transport: {} });
   assert.ok(provider.getCapabilities());
+  snapshot('registered');
+  // Reach the actual request path but stop at Axios, before any network I/O.
+  const sdkRequire = createRequire(require.resolve('@neteasecloudmusicapienhanced/api'));
+  const axios = sdkRequire('axios').default;
+  let calls = 0;
+  axios.defaults.adapter = async () => { calls++; throw new Error('offline probe'); };
+  await assert.rejects(provider.lyrics({ provider: 'netease', providerTrackId: '1' }));
+  assert.equal(calls, 1);
+  snapshot('first-use');
 }
 
 // Both ends share this process. The server reuses one block, never a full body.
@@ -139,18 +166,22 @@ const directory = mkdtempSync(join(tmpdir(), 'fishfm-memory-'));
 try {
   process.env.DSH_HOME = directory;
   process.env.TMPDIR = directory;
-  if (process.argv[2] === '--sdk') {
-    await sdk(process.argv[3]);
+  if (process.argv[2] === '--latency') {
+    await latency(directory, process.argv[3]);
+  } else if (process.argv[2] === '--audio') {
+    await audio(directory);
+  } else if (process.argv[2] === '--sdk') {
+    await sdk();
   } else if (process.argv[2] === '--downloads') {
     await downloads();
   } else {
     log({ node: process.versions.node, arch: process.arch });
-    for (const mode of ['subset', 'full']) {
-      execFileSync(process.execPath, ['--expose-gc', fileURLToPath(import.meta.url), '--sdk', mode],
-        { cwd: directory, stdio: 'inherit' });
-    }
-    for (const provider of ['fake', 'real']) await idle(directory, provider);
-    for (const direct of [false, true]) await audio(directory, direct);
-    execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--downloads'], { cwd: directory, stdio: 'inherit' });
+    const p0 = process.argv.includes('--p0');
+    execFileSync(process.execPath, ['--expose-gc', fileURLToPath(import.meta.url), '--sdk'],
+      { cwd: directory, stdio: 'inherit' });
+    if (!p0) await idle(directory, 'fake');
+    await idle(directory, 'real');
+    await audio(directory);
+    if (!p0) execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--downloads'], { cwd: directory, stdio: 'inherit' });
   }
 } finally { rmSync(directory, { recursive: true, force: true }); }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,6 +58,7 @@ test('AVFoundation stages HTTP media, counts progress and swaps only the matchin
   const opened = await service.load({ resource: a, playInstanceId: 'a', version: 1, volume: 0.25, muted: true, autoplay: true });
   assert.equal(opened.playing, true);
   assert.equal(supervisor.hello.backend, 'avfoundation');
+  assert.equal(supervisor.child.pid, supervisor.hello.pid, 'Core must own the native process directly');
   assert.ok(service.supportsAutoplay() && service.supportsReuseSwitch() && service.supportsPreload());
   const first = await service.hostSnapshot();
   assert.equal(first.muted, true);
@@ -136,4 +137,22 @@ test('Core resumes the same listen after an unexpected AVFoundation helper exit'
   assert.equal(core.snapshot().current.playInstanceId, before.playInstanceId);
   assert.equal(provider.calls.length, 2);
   assert.equal(store.getHistory(before.playInstanceId), null);
+});
+
+test('disposing during cold compilation cancels the compiler and prevents a late native spawn', native, async t => {
+  const { supervisor } = setup(t);
+  const dir = supervisor.backend.env.DSH_HOME;
+  const compiler = join(dir, 'slow-compiler');
+  const marker = join(dir, 'compiler-pid');
+  writeFileSync(compiler, '#!/bin/sh\necho $$ > "$DSH_HOME/compiler-pid"\nexec /bin/sleep 10\n', { mode: 0o700 });
+  supervisor.backend.env.FISHFM_SWIFTC = compiler;
+  const pending = assert.rejects(supervisor.ensureHost(), { code: 'host_unavailable' });
+  await until(() => existsSync(marker) && readFileSync(marker, 'utf8').trim());
+  const pid = Number(readFileSync(marker, 'utf8'));
+  await supervisor.dispose();
+  await pending;
+  await until(() => {
+    try { process.kill(pid, 0); return false; } catch (error) { return error.code === 'ESRCH'; }
+  });
+  assert.equal(supervisor.spawnCount, 0);
 });

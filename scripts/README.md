@@ -53,7 +53,7 @@
 |---|---|
 | `npm run smoke:playback` | 本机 WPF／AVFoundation 合成测试音，无平台账号。默认发声，设置 `FISHFM_PLAYBACK_VOLUME=0` 可静音 |
 | `node scripts/probes/wpf-command-latency.mjs [基线宿主.ps1]` | Windows 本机静音 WAV，分 PowerShell 版本测暂停应答、预加载切换应答和实际进度确认延迟。可选传入可信的旧版宿主做对照。见 [R6](../docs/spikes/R6-wpf-command-latency.md) |
-| `node scripts/probes/macos-memory.mjs` | macOS 临时空库、网易云模块加载、静音播放器与本机回环下载的内存对照。需 Swift 编译器及 vmmap，输出指标见 [R7](../docs/spikes/R7-memory.md) |
+| `node scripts/probes/macos-memory.mjs` | macOS 临时空库、网易云模块加载、静音播放器与本机回环下载的内存对照。加 `--p0` 只测真实平台空库、SDK 注册与首次离线请求、播放和暂停。`--audio` 单测播放子进程，`--latency <可信旧版源码根目录>` 交错比较直启前后的应答和起播。需 Swift 编译器及 vmmap，输出指标见 [R7](../docs/spikes/R7-memory.md) |
 | `npm run login` | 网易云独立扫码探针，凭据使用探针引用，插件登录在 DSH 设置完成 |
 | `npm run observe:runtime -- --seconds <时长> --out <报告>` | 附着已运行生产插件的证据，不启动第二个 Core |
 | `node scripts/observe-processes.mjs --seconds <时长> --out <报告>` | Windows 进程资源只读观察，不输出命令行/凭据 |

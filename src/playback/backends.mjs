@@ -5,12 +5,12 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { playbackError } from './protocol.mjs';
+import { preparePlaybackHelper } from '../runtime/macos-helper.mjs';
 import { pipePath } from './transport.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
 export const WPF_HOST_SCRIPT = join(root, 'host', 'wpf-media-host.ps1');
-export const MAC_HOST_LAUNCHER_SCRIPT = join(root, 'host', 'macos-host-launcher.mjs');
 export const FAKE_BACKEND_SCRIPT = join(root, 'fake-backend.mjs');
 
 function windowsPowerShellPath(env) {
@@ -115,14 +115,15 @@ export function wpfBackend({
   };
 }
 
-/** AVFoundation host launched through the DSH Node runtime on macOS. */
+/** The supervisor owns the native AVFoundation process directly. */
 export function macBackend({ env = process.env, volume = null } = {}) {
   const effectiveVolume = volume ?? playbackVolumeFromEnv(env);
   return {
     name: 'avfoundation',
     volumeOverride: volume ?? (env.FISHFM_PLAYBACK_VOLUME ? effectiveVolume : null),
-    script: MAC_HOST_LAUNCHER_SCRIPT,
-    candidates: [{ command: process.execPath, args: [], label: 'DSH Node runtime', source: 'process.execPath' }],
+    script: 'playback',
+    readyMarker: 'FISHFM_PLAYBACK_READY ',
+    candidates: [{ resolveCommand: preparePlaybackHelper, args: [], label: 'AVFoundation' }],
     extraArgs: (context) => [
       '--volume', String(effectiveVolume),
       '--socket', pipePath(context.pipeName, 'darwin'),

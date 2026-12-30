@@ -18,7 +18,7 @@ assert.equal(manifest.publishConfig.tag, beta ? 'beta' : 'latest');
 assert.deepEqual(manifest.os, ['darwin', 'win32']);
 for (const path of [
   'package.json', 'index.js', 'cordis.patch.yml', 'bin/fishfm-core.mjs',
-  'src/ui/dsh-client.js', 'src/network.mjs', 'src/playback/media-download.mjs', 'src/playback/host/macos-host-launcher.mjs',
+  'src/ui/dsh-client.js', 'src/network.mjs', 'src/playback/media-download.mjs', 'src/runtime/macos-helper.mjs',
   'src/playback/host/fishfm-macos-host.swift', 'src/playback/host/wpf-media-host.ps1',
   'src/providers/dpapi-helper.ps1', 'src/playback-source.mjs', 'src/music-account.mjs',
   'src/providers/qq-transport.mjs', 'src/providers/qq-worker.mjs', 'src/providers/qq-upstream.mjs',
@@ -38,6 +38,7 @@ for (const path of [
   'node_modules/https-proxy-agent/README.md',
   'node_modules/@neteasecloudmusicapienhanced/unblockmusic-utils/node_modules/cookie-signature/Readme.md',
 ]) assert.ok(paths.has(path), `Missing runtime/release file: ${path}`);
+assert.ok(!paths.has('src/playback/host/macos-host-launcher.mjs'), 'Obsolete macOS launcher shipped');
 assert.ok(!paths.has('DEPENDENCY_LICENSES.md'), 'Copyright notices must remain consolidated');
 const copyright = readFileSync(new URL('../THIRD_PARTY_NOTICES.md', import.meta.url), 'utf8');
 const dependencySection = copyright.split('<!-- BEGIN GENERATED DEPENDENCY NOTICES -->')[1]

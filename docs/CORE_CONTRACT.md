@@ -1,6 +1,6 @@
 # 内部控制契约
 
-更新：2026-12-29。本文只维护内部字段、命令与边界，DSH 外部接口经 Adapter 映射；职责见 [架构](ARCHITECTURE.md)，用户行为见 [MVP](MVP.md)，实现／部署／验收状态只看 [开发状态](PROJECT_PLAN.md)。历史理由查 [决策摘要](DECISIONS.md) 与 [实验记录](spikes/README.md)。
+更新：2026-12-30。本文只维护内部字段、命令与边界，DSH 外部接口经 Adapter 映射；职责见 [架构](ARCHITECTURE.md)，用户行为见 [MVP](MVP.md)，实现／部署／验收状态只看 [开发状态](PROJECT_PLAN.md)。历史理由查 [决策摘要](DECISIONS.md) 与 [实验记录](spikes/README.md)。
 
 ## 1. 曲目、账号与资源
 
@@ -254,6 +254,8 @@ U24 为 filtered 状态投影的 `playbackPool` 可选增加 `tracks`：最多 1
 | `ended/error` | 当前实例/版本，结束带最终位置，错误保留分类 |
 
 正在播放或准备歌曲时，单独切换声音开关、静听、日常和专注模式保留在途下载与原截止时间。准备期间通过音量同步路径更新静音状态，预加载交换将最新音量应用到新播放器。旧静音命令的迟到失败不能覆盖更新的输出操作。`off` 仍关闭两开关并暂停。非自动起播宿主在 load 完成后重新读取当前声音开关，再发送 setMuted。WPF 与 AVFoundation 的显式诊断 `volume` 参数或 `FISHFM_PLAYBACK_VOLUME` 保留覆盖优先级。协议继续使用 v1。
+
+macOS 播放进程由 Supervisor 直接启动，传入 `playback` 子命令与原有音量、socket、Core PID 和协议版本。冷编译复用并发启动任务，停用时取消编译并禁止迟到的启动。收到 `FISHFM_PLAYBACK_READY` 后可提前重试一次连接，仍须通过协议握手，握手中的 PID 对应实际原生进程。
 
 macOS 的备用 AVPlayer 保持静音，只有同一临时文件已就绪且请求命中时才交换。每 200 ms 采样当前播放器的媒体时间，停滞时独立计时。日常推进只发 started／progress，连接时的 state 快照重置有效时长基准，不能随进度重复发送。
 

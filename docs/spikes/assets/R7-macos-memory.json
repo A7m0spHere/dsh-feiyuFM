@@ -1,0 +1,61 @@
+{
+  "platform": "macOS 27.2 arm64",
+  "node": "24.22.3",
+  "baseline": "ee90161",
+  "memory": {
+    "before": [
+      {
+        "sdk": [{"sdk": "registered", "addedHeapMiB": 26.1, "addedCjsFiles": 1522}, {"sdk": "first-use", "addedHeapMiB": 26.3, "addedCjsFiles": 1522}],
+        "idle": [{"idle": "real", "seconds": 5, "rssMiB": 128.9, "footprintMiB": 117.1, "heapMiB": 50.6}, {"idle": "real", "seconds": 15, "rssMiB": 17.7, "footprintMiB": 117.3, "heapMiB": 50.8}, {"idle": "real", "seconds": 30, "rssMiB": 18.9, "footprintMiB": 117.7, "heapMiB": 51}],
+        "audio": [{"direct": false, "phase": "playing", "loadMs": 639, "native": {"rssMiB": 29.2, "footprintMiB": 15.8}, "launcher": {"rssMiB": 38.7, "footprintMiB": 15.3}}, {"direct": false, "phase": "paused", "loadMs": 639, "native": {"rssMiB": 18.5, "footprintMiB": 15.7}, "launcher": {"rssMiB": 10, "footprintMiB": 15.1}}]
+      },
+      {
+        "sdk": [{"sdk": "registered", "addedHeapMiB": 26.1, "addedCjsFiles": 1522}, {"sdk": "first-use", "addedHeapMiB": 26.4, "addedCjsFiles": 1522}],
+        "idle": [{"idle": "real", "seconds": 5, "rssMiB": 108.6, "footprintMiB": 114.4, "heapMiB": 65.3}, {"idle": "real", "seconds": 15, "rssMiB": 57.8, "footprintMiB": 114.8, "heapMiB": 65.5}, {"idle": "real", "seconds": 30, "rssMiB": 15, "footprintMiB": 115.4, "heapMiB": 65.7}],
+        "audio": [{"direct": false, "phase": "playing", "loadMs": 635, "native": {"rssMiB": 38.9, "footprintMiB": 15.9}, "launcher": {"rssMiB": 40.2, "footprintMiB": 15.5}}, {"direct": false, "phase": "paused", "loadMs": 635, "native": {"rssMiB": 30.1, "footprintMiB": 15.9}, "launcher": {"rssMiB": 39.3, "footprintMiB": 15.5}}]
+      },
+      {
+        "sdk": [{"sdk": "registered", "addedHeapMiB": 26.1, "addedCjsFiles": 1522}, {"sdk": "first-use", "addedHeapMiB": 26.4, "addedCjsFiles": 1522}],
+        "idle": [{"idle": "real", "seconds": 5, "rssMiB": 18.4, "footprintMiB": 115.3, "heapMiB": 50.5}, {"idle": "real", "seconds": 15, "rssMiB": 18.8, "footprintMiB": 115.5, "heapMiB": 50.7}, {"idle": "real", "seconds": 30, "rssMiB": 21.8, "footprintMiB": 115.8, "heapMiB": 51}],
+        "audio": [{"direct": false, "phase": "playing", "loadMs": 646, "native": {"rssMiB": 29.9, "footprintMiB": 15.9}, "launcher": {"rssMiB": 38.8, "footprintMiB": 15.4}}, {"direct": false, "phase": "paused", "loadMs": 646, "native": {"rssMiB": 30.3, "footprintMiB": 15.8}, "launcher": {"rssMiB": 38.8, "footprintMiB": 15.4}}]
+      }
+    ],
+    "after": [
+      {
+        "sdk": [{"sdk": "registered", "addedHeapMiB": 0.1, "addedCjsFiles": 0}, {"sdk": "first-use", "addedHeapMiB": 21.7, "addedCjsFiles": 882}],
+        "idle": [{"idle": "real", "seconds": 5, "rssMiB": 58.8, "footprintMiB": 27.4, "heapMiB": 11}, {"idle": "real", "seconds": 15, "rssMiB": 17.1, "footprintMiB": 27.7, "heapMiB": 11.1}, {"idle": "real", "seconds": 30, "rssMiB": 17, "footprintMiB": 28.1, "heapMiB": 11.4}],
+        "audio": [{"direct": true, "phase": "playing", "loadMs": 668, "native": {"rssMiB": 38.9, "footprintMiB": 15.9}}, {"direct": true, "phase": "paused", "loadMs": 668, "native": {"rssMiB": 29.2, "footprintMiB": 15.9}}]
+      },
+      {
+        "sdk": [{"sdk": "registered", "addedHeapMiB": 0.2, "addedCjsFiles": 0}, {"sdk": "first-use", "addedHeapMiB": 21.7, "addedCjsFiles": 882}],
+        "idle": [{"idle": "real", "seconds": 5, "rssMiB": 56.4, "footprintMiB": 27.5, "heapMiB": 10.9}, {"idle": "real", "seconds": 15, "rssMiB": 15.8, "footprintMiB": 27.7, "heapMiB": 11.1}, {"idle": "real", "seconds": 30, "rssMiB": 18, "footprintMiB": 28.3, "heapMiB": 11.3}],
+        "audio": [{"direct": true, "phase": "playing", "loadMs": 709, "native": {"rssMiB": 29.9, "footprintMiB": 15.9}}, {"direct": true, "phase": "paused", "loadMs": 709, "native": {"rssMiB": 30.3, "footprintMiB": 15.9}}]
+      },
+      {
+        "sdk": [{"sdk": "registered", "addedHeapMiB": 0.1, "addedCjsFiles": 0}, {"sdk": "first-use", "addedHeapMiB": 21.7, "addedCjsFiles": 882}],
+        "idle": [{"idle": "real", "seconds": 5, "rssMiB": 32.3, "footprintMiB": 27.6, "heapMiB": 11}, {"idle": "real", "seconds": 15, "rssMiB": 16.3, "footprintMiB": 27.9, "heapMiB": 11.1}, {"idle": "real", "seconds": 30, "rssMiB": 12.4, "footprintMiB": 28.6, "heapMiB": 11.4}],
+        "audio": [{"direct": true, "phase": "playing", "loadMs": 585, "native": {"rssMiB": 36.1, "footprintMiB": 15.9}}, {"direct": true, "phase": "paused", "loadMs": 585, "native": {"rssMiB": 26.1, "footprintMiB": 15.8}}]
+      }
+    ]
+  },
+  "latency": [
+    {"warmup": true, "before": true, "loadMs": 760, "startedMs": 847},
+    {"warmup": true, "before": false, "loadMs": 111, "startedMs": 209},
+    {"warmup": false, "before": true, "loadMs": 173, "startedMs": 249},
+    {"warmup": false, "before": false, "loadMs": 110, "startedMs": 211},
+    {"warmup": false, "before": false, "loadMs": 108, "startedMs": 208},
+    {"warmup": false, "before": true, "loadMs": 173, "startedMs": 255},
+    {"warmup": false, "before": true, "loadMs": 190, "startedMs": 459},
+    {"warmup": false, "before": false, "loadMs": 110, "startedMs": 211},
+    {"warmup": false, "before": false, "loadMs": 103, "startedMs": 207},
+    {"warmup": false, "before": true, "loadMs": 176, "startedMs": 253},
+    {"warmup": false, "before": true, "loadMs": 180, "startedMs": 449},
+    {"warmup": false, "before": false, "loadMs": 118, "startedMs": 214},
+    {"warmup": false, "before": false, "loadMs": 137, "startedMs": 208},
+    {"warmup": false, "before": true, "loadMs": 175, "startedMs": 247},
+    {"warmup": false, "before": true, "loadMs": 178, "startedMs": 448},
+    {"warmup": false, "before": false, "loadMs": 126, "startedMs": 222},
+    {"warmup": false, "before": false, "loadMs": 111, "startedMs": 214},
+    {"warmup": false, "before": true, "loadMs": 176, "startedMs": 269}
+  ]
+}

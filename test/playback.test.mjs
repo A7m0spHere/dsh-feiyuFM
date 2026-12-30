@@ -720,3 +720,14 @@ test('disposing supervisor during startup handshake stops immediately and never 
   try { process.kill(firstPid, 0); } catch { alive = false; }
   assert.equal(alive, false, 'the spawned startup process must be terminated');
 });
+
+test('a ready marker wakes a pending retry but the protocol greeting still identifies the host', async t => {
+  const backend = { ...fakeBackend(), readyMarker: 'FISHFM_PLAYBACK_READY ' };
+  const supervisor = new PlaybackSupervisor({ backend, startupTimeoutMs: 5000, reconnectDelayMs: 6000 });
+  t.after(() => supervisor.dispose());
+  const [first, second] = await Promise.all([supervisor.ensureHost(), supervisor.ensureHost()]);
+  assert.equal(supervisor.spawnCount, 1);
+  assert.equal(first.pid, supervisor.child.pid);
+  assert.equal(second.pid, first.pid);
+  assert.equal(first.protocol, PROTOCOL_VERSION);
+});
