@@ -262,6 +262,8 @@ test('Playback retains local leases through preload swaps and cleans them on rep
   const old = h.calls.find(c => c.type === 'load').resource;
   await h.service.preload({ resource: b, version: 1 });
   const standby = h.calls.find(c => c.type === 'preload').resource;
+  assert.equal(h.service._preload.download, null);
+  assert.equal((await h.service.preload({ resource: b, version: 1 })).preloaded, true);
   assert.equal(h.service.isPreloaded(b), true);
   await h.service.load({ resource: b, playInstanceId: 'b', version: 2, usePreload: true });
   assert.equal(h.calls.filter(c => c.type === 'load').at(-1).resource, standby);
@@ -382,4 +384,42 @@ test('media download allows active streaming past stallTimeoutMs while failing f
     { code: 'media_open_timeout' },
   );
   assert.ok(Date.now() - started < 900, 'stalled stream fails near stallTimeoutMs instead of waiting for total timeout');
+});
+
+test('staged media keeps exact bytes across chunk boundaries and drops completed transfer state', async t => {
+  const bytes = Buffer.alloc(3 * 1024 * 1024 + 77);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 37 + (i >> 13)) % 251;
+  const server = createServer((req, res) => {
+    if (req.url === '/length') res.setHeader('content-length', bytes.length);
+    for (let offset = 0; offset < bytes.length; offset += 32749) res.write(bytes.subarray(offset, offset + 32749));
+    res.end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const media = new MediaDownloads();
+  t.after(() => media.close());
+  for (const path of ['length', 'chunked']) {
+    const file = await media.stage('http://127.0.0.1:' + server.address().port + '/' + path);
+    assert.deepEqual(await readFile(file.handle), bytes);
+    const [entry] = media.entries;
+    assert.equal(entry.done, null);
+    assert.equal(entry.controller, null);
+    await file.release();
+    await absent(file.handle);
+  }
+});
+
+test('custom response buffers remain reusable even when a full allocation is delivered twice', async t => {
+  const chunk = Buffer.alloc(64 * 1024, 91);
+  const expected = Buffer.concat([chunk, chunk]);
+  const media = new MediaDownloads({ network: {
+    async request() {
+      return Object.assign(Readable.from([chunk, chunk]), { statusCode: 200, headers: {} });
+    },
+  } });
+  t.after(() => media.close());
+  const file = await media.stage('https://fixture.invalid/local');
+  assert.deepEqual(await readFile(file.handle), expected);
+  assert.equal(chunk.byteLength, 65536);
+  await file.release();
 });

@@ -1,5 +1,6 @@
 // Playback-owned anonymous staging. The WPF host only receives completed local media.
 import { mkdtemp, open, rm, rmdir } from 'node:fs/promises';
+import { isMarkedAsUntransferable } from 'node:worker_threads';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -10,6 +11,16 @@ import { isMediaTraceId, isPlaybackVersion } from '../runtime/evidence.mjs';
 const MAX_BYTES = 64 * 1024 * 1024;
 const EXTENSIONS = new Set(['.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.wma', '.mp4']);
 export const isRemoteMedia = handle => typeof handle === 'string' && /^https?:\/\//i.test(handle);
+
+// Only our private Node HTTP response has a single consumer. Never detach
+// pooled buffers, views, externally observed chunks or custom transport data.
+// A runtime may protect even a full-width buffer; ordinary GC is the fallback.
+function releaseWrittenChunk(response, chunk) {
+  if (response.listenerCount('data') ||
+      !Buffer.isBuffer(chunk) || chunk.byteOffset || chunk.byteLength !== chunk.buffer.byteLength ||
+      !(chunk.buffer instanceof ArrayBuffer) || isMarkedAsUntransferable(chunk.buffer)) return;
+  try { chunk.buffer.transfer(0); } catch { /* Already written. Reclamation is optional. */ }
+}
 
 export class MediaDownloads {
   constructor({ onLog = () => {}, network = createNetworkClient() } = {}) {
@@ -36,8 +47,8 @@ export class MediaDownloads {
     const timer = setTimeout(expire, totalMs, 'total');
     let stallTimer = null;
     const touch = () => {
-      if (stallTimer) clearTimeout(stallTimer);
-      stallTimer = setTimeout(expire, stallMs, 'stall');
+      if (stallTimer) stallTimer.refresh();
+      else stallTimer = setTimeout(expire, stallMs, 'stall');
       entry.progressMs = Math.round(performance.now() - entry.started);
     };
     touch();
@@ -59,6 +70,9 @@ export class MediaDownloads {
       if (entry.released) await this._cleanup(entry);
     });
     await entry.done;
+    // The active file and the standby file can live for a whole song. Once
+    // staging finishes neither lease needs the transfer promise or its signal.
+    entry.done = entry.controller = null;
     return { handle: entry.path, release: async () => { entry.released = true; await this._cleanup(entry); } };
   }
 
@@ -121,6 +135,7 @@ export class MediaDownloads {
         const extension = extname(url.pathname).toLowerCase();
         entry.path = join(directory, randomUUID() + (EXTENSIONS.has(extension) ? extension : '.mp3'));
         file = await open(entry.path, 'wx', 0o600); entry.created = true;
+        const privateBody = this.network.ownsResponse?.(response);
         for await (const chunk of response) {
           signal.throwIfAborted();
           if (chunk.length > 0) {
@@ -130,6 +145,7 @@ export class MediaDownloads {
           entry.receivedBytes += chunk.length;
           if (entry.receivedBytes > MAX_BYTES) throw new Error('size-limit');
           await file.writeFile(chunk);
+          if (privateBody) releaseWrittenChunk(response, chunk);
         }
         signal.throwIfAborted();
         if (!entry.receivedBytes || (declared !== null && entry.receivedBytes !== declared)) throw new Error('incomplete');
@@ -152,7 +168,7 @@ export class MediaDownloads {
 
   async close({ timeoutMs = 400 } = {}) {
     this.closed = true;
-    for (const entry of this.entries) { entry.released = true; entry.controller.abort(); }
+    for (const entry of this.entries) { entry.released = true; entry.controller?.abort(); }
     const pending = Promise.allSettled([...this.entries].map(entry => entry.done));
     if (timeoutMs > 0) {
       await new Promise((resolve) => {

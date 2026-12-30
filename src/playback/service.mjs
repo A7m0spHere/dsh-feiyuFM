@@ -243,6 +243,9 @@ export class PlaybackService {
         entry.generation = this.supervisor.generation;
         entry.ready = answer.preloaded === true;
         if (!entry.ready) this._preload = null;
+        // Until the open is acknowledged, load() may still take the pending
+        // download. A ready standby needs only its file lease for handoff.
+        else entry.download = null;
         this.onLog({ type: 'preload-ready', at: Date.now(), playInstanceId, version, ready: entry.ready, traceId: entry.traceId });
         return answer;
       } catch (error) {

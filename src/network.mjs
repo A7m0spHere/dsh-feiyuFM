@@ -57,7 +57,9 @@ function requestUrl(value) {
 /** Per-request agents keep plugin settings separate from the host environment.
  * Direct mode controls application proxies; VPN/TUN routing belongs to the OS. */
 export function createNetworkClient({ getSettings = () => DEFAULT_NETWORK_PROXY } = {}) {
+  const responses = new WeakSet();
   const client = {
+    ownsResponse: response => responses.has(response),
     createAgent(protocol) {
       const settings = validateNetworkProxy(getSettings());
       const proxyEnv = settings.mode === 'proxy'
@@ -80,6 +82,7 @@ export function createNetworkClient({ getSettings = () => DEFAULT_NETWORK_PROXY 
             method, headers: requestHeaders, signal, agent,
           }, response => {
             response.on('error', () => {});
+            responses.add(response);
             response.once('close', release);
             resolve(response);
           });

@@ -273,6 +273,8 @@ Provider 解析最多 3 次；不可播替换有有限预算（`media_unavailabl
 
 ### 匿名媒体暂存
 
+前台与预下载共用分块暂存。每块异步写入完成后，只有网络客户端确认来自自身请求（`ownsResponse`）、没有额外 data 监听、且占用完整可转移 ArrayBuffer 的 Buffer 才尝试提前释放。池化、切片、外部响应及不支持转移的情况交给正常回收。暂存完成后清除传输任务及其取消控制器。备用打开确认前保留前台接管所需的下载引用，确认后仅依靠已有文件完成交换。输入限额、超时和取消规则不变。
+
 [Core Host](../src/core-host.mjs) 向 [PlaybackService](../src/playback/service.mjs) 注入同一个网络策略下的 [MediaDownloads](../src/playback/media-download.mjs)。`load/preload` 的 HTTP(S) handle 经 Node 匿名下载，完整落盘后再交给 WPF 或实验性 AVFoundation。前台下载前停止旧源；暂存器的 AbortController 随版本／暂停／停止／关闭取消，迟到下载只释放自身文件，不能提交或清理新曲目。预加载按原 handle 与宿主代次识别，消费时转移同一文件、不重新下载；两个后端在交换时释放退役本地源，再释放旧文件。禁止默认／代理认证、Cookie、URL 用户信息、非 HTTP(S) 跳转和 HTTPS 降级；遵循第 3 节的直连或自定义代理设置，最多 5 次跳转、64 MiB，同时检查声明与实际字节、空文件和截断。下载采用双层超时：默认单次握手／无字节停滞超时 `openTimeoutMs`（12000ms），字节持续流入时的活跃下载总上限 `downloadTimeoutMs`（25000ms，显式传入更小 `openTimeoutMs` 时共用同一上限）；下载耗时从总预算扣除后，本地打开余量仍以 `openTimeoutMs` 为上限，不给两段各一份完整预算。下载失败代码 `media_download_failed`，按候选失败退避 5 分钟，不生成收听／成长；准备超时为 `media_open_timeout`，本机解码仍为 `media_failed`。临时文件由 Playback 服务保留至对应播放器释放，取消／失败／正常退出后清理；文件仍被原生播放器占用时延后到控制应答／关闭后重试。不进入存储、UI、模型或日志；异常强杀可能留下系统临时文件。见 [#19 修复依据](spikes/ISSUE-19-wpf-public-media.md)。
 
 

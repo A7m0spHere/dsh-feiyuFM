@@ -5,9 +5,10 @@ import { createServer as createHttpsServer } from 'node:https';
 import { connect } from 'node:net';
 import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { gzipSync, brotliCompressSync } from 'node:zlib';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MediaDownloads } from '../src/playback/media-download.mjs';
 import { MusicStore } from '../src/storage.mjs';
 import { DEFAULT_NETWORK_PROXY, validateNetworkProxy, networkProxyView, saveNetworkProxy, createNetworkClient } from '../src/network.mjs';
 
@@ -192,4 +193,23 @@ test('network requests release their agents on completion, cancellation and resp
   await new Promise(resolve => setTimeout(resolve, 25));
   assert.ok(agents.every(agent => agent.released));
   held?.destroy();
+});
+
+test('media writes preserve multi-record TLS bodies directly and through CONNECT', async t => {
+  trustCertificate(t);
+  const bytes = Buffer.alloc(2 * 1024 * 1024 + 117);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 97) % 251;
+  const port = await listen(t, createHttpsServer({ key: privateKey, cert: certificate }, (_req, res) => res.end(bytes)));
+  const proxy = await proxyFor(t);
+  for (const settings of [DEFAULT_NETWORK_PROXY, { mode: 'proxy', url: proxy.url }]) {
+    const network = createNetworkClient({ getSettings: () => settings });
+    const media = new MediaDownloads({ network });
+    try {
+      const item = await media.stage(`https://127.0.0.1:${port}/fixture`);
+      assert.ok(readFileSync(item.handle).equals(bytes));
+      await item.release();
+      assert.equal(media.entries.size, 0);
+    } finally { await media.close(); }
+  }
+  assert.deepEqual(proxy.calls.map(e => e.type), ['connect']);
 });
