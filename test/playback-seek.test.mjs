@@ -172,3 +172,60 @@ test('real muted native player seeks forward/backward/zero and seeks while pause
       assert.equal(h.events.filter(row => row.type === 'started').length, 1);
     } finally { await h.service.close({ gracefulTimeoutMs: 3000 }); rmSync(directory, { recursive: true, force: true }); }
   });
+
+test('a start delivered with the load acknowledgement survives until the matching load commits', async () => {
+  const supervisor = {
+    async request(command) {
+      // A single pipe read can deliver both messages before load() resumes.
+      const event = { type: 'event', event: 'started', playInstanceId: command.playInstanceId, version: command.version };
+      supervisor.onMessage({ ...event, playInstanceId: 'stale' });
+      if (command.playInstanceId !== 'quiet') supervisor.onMessage(event);
+      if (command.playInstanceId === 'failed') throw new Error('open failed');
+      return { positionMs: 0, playing: true };
+    },
+    async dispose() {},
+  };
+  const service = new PlaybackService({ supervisor });
+  const starts = [];
+  service.onEvent(event => starts.push(event.playInstanceId));
+  const open = (playInstanceId, version) => service.load({ resource: { handle: 'fake:batch' }, playInstanceId, version, autoplay: true });
+  try {
+    await assert.rejects(open('failed', 1), /open failed/);
+    await open('quiet', 2);
+    assert.deepEqual(starts, []);
+    await open('current', 3);
+    assert.deepEqual(starts, ['current']);
+    supervisor.onMessage({ type: 'event', event: 'started', playInstanceId: 'current', version: 3 });
+    assert.deepEqual(starts, ['current']);
+  } finally { await service.close(); }
+});
+
+test('early terminal events stay ordered and a cancelled load forwards no early events', async () => {
+  const pending = Promise.withResolvers();
+  const supervisor = {
+    async request({ playInstanceId, version }) {
+      const send = event => supervisor.onMessage({ type: 'event', event, playInstanceId, version });
+      send('started');
+      send('ended');
+      if (version === 1) await pending.promise;
+      return { positionMs: 0, playing: true };
+    },
+    async dispose() {},
+  };
+  const service = new PlaybackService({ supervisor });
+  const events = [];
+  service.onEvent(event => events.push(event.type));
+  const open = (version, signal) => service.load({ resource: { handle: 'fake:short' },
+    playInstanceId: 'same', version, signal, autoplay: true });
+  try {
+    const controller = new AbortController();
+    const first = open(1, controller.signal);
+    controller.abort();
+    await assert.rejects(first, { code: 'cancelled' });
+    assert.deepEqual(events, []);
+    await open(2);
+    pending.resolve();
+    assert.deepEqual(events, ['started', 'ended']);
+    assert.equal(service.active, null);
+  } finally { pending.resolve(); await service.close(); }
+});

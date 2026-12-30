@@ -52,6 +52,7 @@ export class PlaybackService {
       ? (native ? new MediaDownloads({ onLog }) : null)
       : mediaDownloads;
     this._mediaLoad = null;
+    this._opening = null;
     this._mediaActive = null;
 
     this.sink = null;
@@ -342,6 +343,7 @@ export class PlaybackService {
       && (!Number.isFinite(version) || version >= this.acceptedVersion) && (!controller || this._mediaLoad === controller);
     const startMs = Number.isFinite(startPositionMs) && startPositionMs > 0 ? Math.round(startPositionMs) : 0;
     let committed = false;
+    let opening;
     try {
       let remaining = this.openTimeoutMs;
       if (this.mediaDownloads && isRemoteMedia(resource.handle) && !transfer?.ready) {
@@ -367,6 +369,8 @@ export class PlaybackService {
       if (remaining <= 0) throw playbackError('media_open_timeout', 'Media preparation timed out');
       this.active = null;
       this.lastForwardedMs = 0;
+      opening = { playInstanceId, version, started: null, terminal: null };
+      this._opening = opening;
       const answer = await raceAbort(this._send('load', {
         resource: media?.handle ?? resource.handle,
         playInstanceId,
@@ -396,10 +400,14 @@ export class PlaybackService {
       const previousMedia = this._mediaActive;
       this._mediaActive = media;
       committed = true;
+      this._opening = null;
+      if (playing && opening.started) this._onHostMessage(opening.started);
+      if (opening.terminal) this._onHostMessage(opening.terminal);
       await previousMedia?.release();
       this.onLog({ type: 'loaded', at: Date.now(), playInstanceId, version, positionMs: loadedPosition, seek: answer.seek !== false, playing, preloaded });
       return { positionMs: loadedPosition, playing, preloaded };
     } finally {
+      if (this._opening === opening) this._opening = null;
       if (pending) {
         loadSignal.removeEventListener('abort', cancelTransfer);
         // stop() can fail or be superseded before we even await the download.
@@ -574,6 +582,15 @@ export class PlaybackService {
     const type = message.event;
     if (type === 'exiting') {
       this.hostExiting = true;
+      return;
+    }
+    // A pipe read can deliver the acknowledgement and events together,
+    // before the load continuation commits. Keep at most two facts for the
+    // exact instance/version. Failed or superseded loads discard both.
+    const opening = this._opening;
+    if (opening && message.playInstanceId === opening.playInstanceId && message.version === opening.version) {
+      if (type === 'started' && !opening.terminal) opening.started ??= message;
+      if (type === 'ended' || type === 'error') opening.terminal ??= message;
       return;
     }
     const active = this.active;
