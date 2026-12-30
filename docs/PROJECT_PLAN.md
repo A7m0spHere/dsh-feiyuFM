@@ -1,6 +1,6 @@
 # 肥鱼电台开发状态
 
-截至 2026-12-29，**0.2.2 已在 npm 和 GitHub 发布**，包含唱片悬浮窗、歌词 503 自动恢复、Windows 播放响应、退出清理及相似度计算改进。日常 Desktop 实际加载版本仍待确认。
+截至 2026-12-30，**0.2.2 已在 npm 和 GitHub 发布**，包含唱片悬浮窗、歌词 503 自动恢复、Windows 播放响应、退出清理及相似度计算改进。**下一版本优先降低内存占用**，先分开对照未登录待机、播放、暂停和切歌峰值，保留后台播放与预加载能力。
 
 ## 当前基线
 
@@ -8,6 +8,8 @@
 - **源码**　相似图分开更新曲库和播放序列，五组合成曲库的对照见 [N29](spikes/N29-track-graph-performance.md)。Windows 音频宿主收到命令即可唤醒，静音对照见 [R6](spikes/R6-wpf-command-latency.md)。播放预下载、推荐补充和界面刷新的对照见 [R5](spikes/R5-media-handoff.md)、[N28](spikes/N28-recommendation-performance.md)、[U28](spikes/U28-ui-refresh.md)。日常 Desktop 的起播延迟和 CPU 占用未测。
 
 ### 自动化与隔离环境
+
+**macOS 内存专项**　2026-12-30，arm64、Node 24.22.3、源码 `5476087`。已测临时空库 Core、网易云 SDK 加载、静音 AVFoundation 启动方式及回环下载，见 [R7 内存基线](spikes/R7-memory.md)。Node 24.16.0 下 221 个模块检查、构建、debug smoke 和运行记录、播放、网易云相关 63 项测试通过。未跑全量测试，未在隔离 DSH 验证实验方案的安装、启用、RPC 和生命周期。
 
 **Windows 0.2.2**　2026-12-29，Node 24.22.1，220 个模块检查、构建、debug smoke 与包检查通过。全量 974 项中 971 通过，3 项 macOS 专项跳过，0 失败，包含真实 WPF 媒体回归。生命周期 14/14、实包空缓存离线安装、隔离 DSH Web 0.4.0-rc.1 的 WPF 静音回归 23/23 通过。Chromium 模拟验证歌词 503 自动恢复、切页取消、保留同曲歌词及手动重试。本版未复验真实账号、日常 Desktop 或 macOS。详见 [0.2.2 发行记录](releases/0.2.2.md)。
 
@@ -29,13 +31,14 @@ Windows 在推荐性能回归中曾出现一次断线续播超时，单项和全
 | 环境 | 上次确认 | 仍需确认 |
 |---|---|---|
 | Windows | [0.2.0 发布前用户实测](releases/0.2.0.md)覆盖升级保留数据、网易云播放与歌词、QQ 扫码与整曲播放、受限曲跳过、一次模型选曲、设置排序和重启恢复 | 当前加载的提交为 `unknown` |
-| macOS | [本地 0.2.0 构建](spikes/MACOS_PORT.md)已核对 SQLite v11→v12、曲库、历史、面板和暂停恢复 | 未部署 0.2.2，旧凭据需重新扫码，平台播放和实际听音待验 |
+| macOS | 2026-12-30 核对 desktop 安装脚本与 0.2.2 一致。[日常运行记录](spikes/R7-memory.md)含三次起播与两次预下载接管。迁移和暂停恢复见[本地 0.2.0 构建](spikes/MACOS_PORT.md) | 日志缺少实际加载的提交号，听感、界面增量和全进程内存未验 |
 
 ## 接续顺序与所需输入
 
-1. **宿主播放与交互**　先记录实际加载版本。复验暂停、连续切歌、歌词跳转、窄窗口、设置排序与唱片悬浮窗。在隔离 DSH 分平台测取链、下载、预下载接管比例和本机起播，补验[中断恢复](spikes/N21-playback-interruption-recovery.md)。下载超时查 `media-download.timeoutReason`，原生打开失败查 `playback-error`。
-2. **真实账号与模型**　先补 A01，再比较免费账号可播率。用默认 `filtered` 跟踪[持续补歌](spikes/N27-continuous-recommendation-supply.md)、防重复、分批请求和成长归因，按 A05、A09、A10 分别留证。
-3. **推荐质量**　沿用 [#7 基线](research/ISSUE_7_BASELINE_20261101.md)。[单用户盲测](research/ABLATION_V2_20261111.md)均差 +0.200，未达预设 +0.30。按 [#10](research/EXPLORATION.md) 用同批真实候选比较新发现、命中、多样性和成本。[#11 连续试用](research/TRIAL.md)后置，单独统计。
+1. **降低内存占用**　先验证未用平台按需加载，以及 macOS 直接启动原生播放器。按 [R7](spikes/R7-memory.md) 同机同输入复测空库和播放子进程，再用双平台账号核对首用、切号和切歌。补测 Windows 工作集与私有字节、DSH 启停及面板开关增量。对比起播延迟、暂停、断线恢复与停用清理，避免把待机成本转移到播放峰值。
+2. **宿主播放与交互**　先记录实际加载版本。复验暂停、连续切歌、歌词跳转、窄窗口、设置排序与唱片悬浮窗。在隔离 DSH 分平台测取链、下载、预下载接管比例和本机起播，补验[中断恢复](spikes/N21-playback-interruption-recovery.md)。下载超时查 `media-download.timeoutReason`，原生打开失败查 `playback-error`。
+3. **真实账号与模型**　先补 A01，再比较免费账号可播率。用默认 `filtered` 跟踪[持续补歌](spikes/N27-continuous-recommendation-supply.md)、防重复、分批请求和成长归因，按 A05、A09、A10 分别留证。
+4. **推荐质量**　沿用 [#7 基线](research/ISSUE_7_BASELINE_20261101.md)。[单用户盲测](research/ABLATION_V2_20261111.md)均差 +0.200，未达预设 +0.30。按 [#10](research/EXPLORATION.md) 用同批真实候选比较新发现、命中、多样性和成本。[#11 连续试用](research/TRIAL.md)后置，单独统计。
 
 按条件推进的工作包括干净系统、多显示器／DPI 与跨设备复验。[频谱](spikes/U22-ascii-spectrum-backdrop.md)仍使用模拟输入，接入 FFT 前需验证原生音频链路。Last.fm 未开工，需用户提供 key。
 
