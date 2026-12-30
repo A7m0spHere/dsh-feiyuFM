@@ -13,7 +13,7 @@ import { createPlatformProvider } from './platform.mjs';
 import { MusicError, PLAYABILITY_CHECK_BATCH_SIZE, PLAYABILITY_CHECK_MAX_TRACKS, trackId } from '../contracts.mjs';
 import { toTrack, capability, needsLogin } from './contract.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,41 +73,35 @@ function installCommunityNetworkRouting() {
   communityNetworkGuardInstalled = true;
 }
 
-function loadCommunityApi() {
+// The pinned package's root imports every endpoint and its Express server.
+// Resolve our fixed entry points at startup (preserving dependency_missing),
+// but only evaluate the requested modules after auth and cancellation checks.
+function lazyCommunityApi() {
   if (defaultCommunityApi) return defaultCommunityApi;
-  // One optional helper module calls dotenv.config() while the package scans
-  // its module directory. Keep it away from the host's .env and Core's
-  // JSON-lines output; restore every inherited variable after loading.
-  const previous = {
-    quiet: process.env.DOTENV_CONFIG_QUIET,
-    path: process.env.DOTENV_CONFIG_PATH,
-    dotenvKey: process.env.DOTENV_CONFIG_DOTENV_KEY,
-    key: process.env.DOTENV_KEY,
-  };
-  process.env.DOTENV_CONFIG_QUIET = 'true';
-  process.env.DOTENV_CONFIG_PATH = join(tmpdir(), `fishfm-no-dotenv-${randomUUID()}`);
-  process.env.DOTENV_CONFIG_DOTENV_KEY = '';
-  process.env.DOTENV_KEY = '';
-  try {
-    installCommunityConsoleGuard();
-    installCommunityNetworkRouting();
-    defaultCommunityApi = communityCallContext.run(true, () => {
-      const api = require('@neteasecloudmusicapienhanced/api');
-      const check = require('@neteasecloudmusicapienhanced/api/module/login_qr_check.js');
-      const request = require('@neteasecloudmusicapienhanced/api/util/request.js');
-      return { ...api, login_qr_check: query => callCommunityQrCheck(check, request, query) };
-    });
-  } finally {
-    for (const [key, value] of Object.entries({
-      DOTENV_CONFIG_QUIET: previous.quiet,
-      DOTENV_CONFIG_PATH: previous.path,
-      DOTENV_CONFIG_DOTENV_KEY: previous.dotenvKey,
-      DOTENV_KEY: previous.key,
-    })) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  }
+  const pkg = '@neteasecloudmusicapienhanced/api';
+  const sdk = createRequire(require.resolve(pkg));
+  sdk.resolve('axios');
+  const requestPath = require.resolve(pkg + '/util/request.js');
+  const utilPath = require.resolve(pkg + '/util/index.js');
+  let request;
+  const methods = Object.values(COMMUNITY_CALLS).map(({ method }) => {
+    const path = require.resolve(pkg + '/module/' + method + '.js');
+    return [method, query => {
+      if (!request) {
+        // As in 4.40.1 main.js, request.js expects an anonymous token file.
+        // Create it exclusively so another instance's token is never reset.
+        try { writeFileSync(join(tmpdir(), 'anonymous_token'), '', { flag: 'wx', mode: 0o600 }); }
+        catch (error) { if (error.code !== 'EEXIST') throw error; }
+        request = require(requestPath);
+      }
+      const endpoint = require(path);
+      if (method === 'login_qr_check') return callCommunityQrCheck(endpoint, request, query);
+      // Match the package entry's string-cookie handling before createOption.
+      const cookie = typeof query.cookie === 'string' ? require(utilPath).cookieToJson(query.cookie) : query.cookie ?? {};
+      return endpoint({ ...query, cookie }, request);
+    }];
+  });
+  defaultCommunityApi = Object.fromEntries(methods);
   return defaultCommunityApi;
 }
 
@@ -219,6 +213,10 @@ function createCommunityTransport(transport, { api, credentials, accountRef, acc
           details: { stage: config.stage },
         });
       }
+      // Install the SDK guards once, before the first call (including a
+      // caller-supplied implementation using the same Axios instance).
+      installCommunityConsoleGuard();
+      installCommunityNetworkRouting();
       let response;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -350,7 +348,7 @@ const listOf = (body) => body?.data?.list ?? body?.list ?? body?.songs ?? body?.
 export function createNetEaseProvider(options = {}) {
   const accountRef = options.accountRef ?? 'fishfm/netease';
   const store = options.store;
-  const communityApi = options.communityApi ?? loadCommunityApi();
+  const communityApi = options.communityApi ?? lazyCommunityApi();
   const transport = createCommunityTransport(options.transport, {
     api: communityApi,
     credentials: options.credentials,

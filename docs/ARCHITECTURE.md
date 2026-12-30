@@ -1,6 +1,6 @@
 # 技术架构
 
-更新：2026-12-29。本文维护进程、模块职责和数据流；字段、数值门控与恢复细节见 [控制契约](CORE_CONTRACT.md)，部署及验收状态只看 [开发状态](PROJECT_PLAN.md)。
+更新：2026-12-30。本文维护进程、模块职责和数据流；字段、数值门控与恢复细节见 [控制契约](CORE_CONTRACT.md)，部署及验收状态只看 [开发状态](PROJECT_PLAN.md)。
 
 ## 运行结构
 
@@ -36,7 +36,7 @@ DSH 插件宿主（index.js）
 | UI / Expression | 状态投影、命令、本机展示偏好和确定性表达 | `src/ui/client/`、`src/ui/dsh-settings.mjs`、`src/expression.mjs` |
 | 运行证据 / 研究 | 有界脱敏采集与写入健康；研究工具只读导出／离线回放 | `src/runtime/`、[脚本索引](../scripts/README.md) |
 
-网易云固定使用 `@neteasecloudmusicapienhanced/api@4.40.1`，不另起 Express 服务；QQ 固定 `@yakult-green-tea/qq-music-api@3.3.7` 的 `/serverless` 公开入口，在延迟启动的 Worker 内经消息调用。Worker 的独立 fetch 上下文采用请求级网络配置和取消信号，退出时一并终止。两平台共享 Provider 状态机，Core 统一管理每个插件实例的单账号登录。版本、来源与许可查 [第三方声明](../THIRD_PARTY_NOTICES.md)。
+网易云固定使用 `@neteasecloudmusicapienhanced/api@4.40.1`。Provider 注册时只解析包和所需模块路径，首次请求通过账号与取消检查后，才加载共享请求模块和对应接口。跳过会扫描全部接口并加载 Express 的包入口。QQ 固定 `@yakult-green-tea/qq-music-api@3.3.7` 的 `/serverless` 公开入口，在延迟启动的 Worker 内经消息调用。Worker 的独立 fetch 上下文采用请求级网络配置和取消信号，退出时一并终止。两平台共享 Provider 状态机，Core 统一管理每个插件实例的单账号登录。版本、来源与许可查 [第三方声明](../THIRD_PARTY_NOTICES.md)。
 
 ## 推荐与状态所有权
 

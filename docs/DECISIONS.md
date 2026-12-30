@@ -18,6 +18,7 @@
 | 问题 | 取舍与原因 | 依据 |
 |---|---|---|
 | 为什么每个实例只登录一个账号 | 双登录原型容易混用不同账号的资料。曲库、反馈、历史与推荐池按账号归档，Agent 长期偏好和预算归实例。QQ 用无监听 Worker 接入。 | [N8](spikes/N8-qq-provider-implementation.md)、[账号契约](CORE_CONTRACT.md#9-单账号与-qq-接入) |
+| 平台依赖何时加载 | 网易云注册时保留固定入口的缺包检查，首次调用再加载所需接口，替代启动时载入整个 SDK。未登录和只用 QQ 的实例可省去这部分常驻开销，首次网易云请求需承担加载时间。QQ 继续按请求启动 Worker。 | [R7 内存对照](spikes/R7-memory.md) |
 | 换号后如何处理旧响应 | 并发刷新会改变同一账号的 Cookie。网易云私有请求按原账号上下文核对，换号后丢弃旧响应。 | [#26](https://github.com/A7m0spHere/dsh-feiyuFM/pull/26) |
 | 退出账号时如何清理凭据 | Windows 的 DPAPI 助手随包交付，macOS 用 Keychain，密钥避开命令行。退出先停用内存会话，删除失败留下可重试的撤销引用，避免误报成功。 | [beta.3](releases/0.1.0-beta.3.md)、[REV-02](spikes/REV-02-credential-cleanup.md)、[MACOS_PORT](spikes/MACOS_PORT.md) |
 | 哪些 QQ 歌曲可播放 | 免费账号即使返回 `pay_play=0` 也可能拿不到整曲。用当前账号批量取链预检并短时复用，受限曲仅作参考，禁止以试听代替整曲。 | [现场样本](archive/README.md)、[可播回归](../test/playability-filter.test.mjs) |

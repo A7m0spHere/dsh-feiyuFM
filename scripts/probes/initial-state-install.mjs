@@ -1,7 +1,7 @@
 // Opt-in real DSH installation + installed client initialization probe.
 // No production profile, credentials, model calls or audio playback.
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { join, resolve, relative, isAbsolute } from 'node:path';
 import { createServer } from 'node:net';
 import { createHash } from 'node:crypto';
@@ -45,9 +45,9 @@ try {
   if (sourceDirectory) report.sourceClientSha256 = report.install.clientHash;
   else report.tarballSha256 = createHash('sha256').update(readFileSync(resolve(source))).digest('hex');
   save();
-  const installedRelative = relative(home, report.install.root);
+  const installedRelative = relative(realpathSync(home), realpathSync(report.install.root));
   if ((!installedRelative || installedRelative.startsWith('..') || isAbsolute(installedRelative))
-    && !(sourceDirectory && resolve(report.install.root) === resolve(source))) throw new Error('Installed package escaped the selected source/profile');
+    && !(sourceDirectory && realpathSync(report.install.root) === realpathSync(source))) throw new Error('Installed package escaped the selected source/profile');
   if (process.argv.includes('--missing-dependency')) {
     command(['-e', `const fs=require('node:fs'),p=require('node:path');const d=p.join(${JSON.stringify(report.install.root)},'node_modules/@neteasecloudmusicapienhanced/api');fs.renameSync(d,d+'.probe-disabled');`]);
     report.missingDependency = '@neteasecloudmusicapienhanced/api';
@@ -168,7 +168,9 @@ try {
   }
   await clickButton('电台设置', '.fishfm button');
   await until(() => evaluate(`!![...document.querySelectorAll('.fishfm button')].find(e=>e.textContent.trim()==='电台设置'&&e.getAttribute('aria-pressed')==='true')`));
-  await evaluate(`(()=>{const s=[...document.querySelectorAll('.fishfm summary')].find(e=>e.textContent.includes('音乐平台'));if(s&&!s.parentElement.open)s.click();return true})()`);
+  if (await evaluate(`!!document.querySelector('.fishfm [aria-label="展开输入与连接"]')`)) {
+    await clickButton('展开输入与连接', '.fishfm button');
+  } else await evaluate(`(()=>{const s=[...document.querySelectorAll('.fishfm summary')].find(e=>e.textContent.includes('音乐平台'));if(s&&!s.parentElement.open)s.click();return true})()`);
   await pause(300);
   if (!await evaluate(`!!document.querySelector('.fishfm .fm-platform')?.getClientRects().length`)) throw new Error('Platform section is not visible');
   report.ui = await evaluate(`(()=>{let c;for(const el of document.querySelectorAll('.fishfm,.fm-float')){const key=Object.keys(el).find(k=>k.startsWith('__reactFiber$'));for(let f=el[key],n=0;f&&n++<35;f=f.return){if(f.memoizedProps?.controller){c=f.memoizedProps.controller;break}}if(c)break}window.__fishfmProbeController=c;const s=c?.getSnapshot();return {hasController:!!c,connected:s?.connected,hasSnapshot:!!s?.snapshot,error:s?.error,neteaseInstalled:s?.platforms?.netease?.installed,platformText:document.querySelector('.fm-platform')?.innerText,loginButtons:[...document.querySelectorAll('.fishfm button')].filter(b=>b.textContent==='扫码登录').map(b=>{const r=b.getBoundingClientRect();return {disabled:b.disabled,visible:b.getClientRects().length>0,clickable:!b.disabled&&!!r.width&&!!r.height&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}}),initializationTrace:c?.getInitializationTrace?.()}})()`);
@@ -186,7 +188,7 @@ try {
     report.recovery = await evaluate(`(()=>{const s=window.__fishfmProbeController.getSnapshot();return {connected:s.connected,hasSnapshot:!!s.snapshot,error:s.error,loginButton:[...document.querySelectorAll('.fishfm button')].some(b=>b.textContent==='扫码登录'&&!b.disabled&&b.getClientRects().length>0)}})()`);
   }
   if (process.argv.includes('--qr') && report.ui.loginButtons.some(b => !b.disabled)) {
-    await clickButton('扫码登录', '.fishfm button');
+    await clickButton('扫码登录', '.fishfm [aria-label="网易云音乐连接与导入"] button');
     await until(() => evaluate(`!window.__fishfmProbeController.getSnapshot().platformBusy`), 35000);
     report.qr = await evaluate(`(()=>{const s=window.__fishfmProbeController.getSnapshot();return {status:s.login?.status,qrImage:!!document.querySelector('.fm-login img')?.src?.startsWith('data:image/png'),errorCode:s.errorCode,error:s.error}})()`);
   }

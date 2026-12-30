@@ -27,7 +27,6 @@ test('community requests honor each provider proxy while concurrent direct calls
   }
   const origin = await server('direct'), proxy = await server('proxy');
   const transport = { async request() {}, useSecret() {} };
-  createNetEaseProvider({ transport }); // Install the real SDK's scoped routing interceptor.
   const require = createRequire(import.meta.url);
   const sdkRequire = createRequire(require.resolve('@neteasecloudmusicapienhanced/api'));
   const axios = sdkRequire('axios').default;
@@ -281,6 +280,13 @@ test('the default SDK and its diagnostics cannot write banners or session values
   const script = [
     'import { createNetEaseProvider } from "./src/providers/netease.mjs";',
     'const quietProvider = createNetEaseProvider({ transport: { async request() {}, useSecret() {} } });',
+    'import { createRequire } from "node:module";',
+    'const require = createRequire(import.meta.url);',
+    'const sdk = createRequire(require.resolve("@neteasecloudmusicapienhanced/api"));',
+    'let calls = 0;',
+    'sdk("axios").default.defaults.adapter = async () => { calls++; throw new Error("offline"); };',
+    'await quietProvider.lyrics({ provider: "netease", providerTrackId: "1" }).catch(() => {});',
+    'if (calls !== 1) throw new Error("expected one SDK call");',
     'const credential = { read: () => "MUSIC_U=private-session-value", write() {} };',
     'const store = { getCredentialReference: () => ({ state: "authorized", account_id: "7" }), setCredentialReference() {} };',
     'const provider = createNetEaseProvider({ transport: { async request() {}, useSecret() {} }, credentials: credential, store,',
@@ -310,7 +316,6 @@ test('community API requests abort active axios calls on signal or dispose witho
     await new Promise((resolve) => server.close(resolve));
   });
   const origin = `http://127.0.0.1:${server.address().port}`;
-  createNetEaseProvider({ transport: { async request() {}, useSecret() {} } });
   const require = createRequire(import.meta.url);
   const sdkRequire = createRequire(require.resolve('@neteasecloudmusicapienhanced/api'));
   const axios = sdkRequire('axios').default;
