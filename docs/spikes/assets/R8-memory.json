@@ -1,0 +1,133 @@
+{
+  "baseline": "29af37d",
+  "node": "24.22.3",
+  "platform": "macOS 27.2 arm64",
+  "media": {
+    "old": [
+      [
+        {"mode": "load", "size": 10, "pace": 4, "elapsedMs": 731, "peakBuffersDeltaMiB": 15.57, "peakRssDeltaMiB": 19.25, "peakFootprintMiB": 41.1},
+        {"mode": "load", "size": 40, "pace": 0, "elapsedMs": 65, "peakBuffersDeltaMiB": 22, "peakRssDeltaMiB": 32.27, "peakFootprintMiB": 54.3},
+        {"mode": "preload", "size": 10, "pace": 4, "elapsedMs": 793, "peakBuffersDeltaMiB": 12.76, "peakRssDeltaMiB": 18.56, "peakFootprintMiB": 40.5},
+        {"mode": "preload", "size": 40, "pace": 0, "elapsedMs": 62, "peakBuffersDeltaMiB": 21, "peakRssDeltaMiB": 26.78, "peakFootprintMiB": 48.9}
+      ],
+      [
+        {"mode": "load", "size": 10, "pace": 4, "elapsedMs": 734, "peakBuffersDeltaMiB": 15.69, "peakRssDeltaMiB": 18.83, "peakFootprintMiB": 40.8},
+        {"mode": "load", "size": 40, "pace": 0, "elapsedMs": 70, "peakBuffersDeltaMiB": 23.19, "peakRssDeltaMiB": 32.42, "peakFootprintMiB": 54.6},
+        {"mode": "preload", "size": 10, "pace": 4, "elapsedMs": 732, "peakBuffersDeltaMiB": 14.82, "peakRssDeltaMiB": 18.52, "peakFootprintMiB": 40.9},
+        {"mode": "preload", "size": 40, "pace": 0, "elapsedMs": 57, "peakBuffersDeltaMiB": 21.31, "peakRssDeltaMiB": 28.45, "peakFootprintMiB": 50.5}
+      ],
+      [
+        {"mode": "load", "size": 10, "pace": 4, "elapsedMs": 731, "peakBuffersDeltaMiB": 12.94, "peakRssDeltaMiB": 18.27, "peakFootprintMiB": 40.2},
+        {"mode": "load", "size": 40, "pace": 0, "elapsedMs": 84, "peakBuffersDeltaMiB": 23.25, "peakRssDeltaMiB": 31.19, "peakFootprintMiB": 53.5},
+        {"mode": "preload", "size": 10, "pace": 4, "elapsedMs": 725, "peakBuffersDeltaMiB": 14.29, "peakRssDeltaMiB": 17.5, "peakFootprintMiB": 39.5},
+        {"mode": "preload", "size": 40, "pace": 0, "elapsedMs": 194, "peakBuffersDeltaMiB": 22.38, "peakRssDeltaMiB": 35.59, "peakFootprintMiB": 57.7}
+      ]
+    ],
+    "new": [
+      [
+        {"mode": "load", "size": 10, "pace": 4, "elapsedMs": 735, "peakBuffersDeltaMiB": 8.32, "peakRssDeltaMiB": 11.44, "peakFootprintMiB": 33.4},
+        {"mode": "load", "size": 40, "pace": 0, "elapsedMs": 60, "peakBuffersDeltaMiB": 11.75, "peakRssDeltaMiB": 23.16, "peakFootprintMiB": 45.1},
+        {"mode": "preload", "size": 10, "pace": 4, "elapsedMs": 722, "peakBuffersDeltaMiB": 8.19, "peakRssDeltaMiB": 10.2, "peakFootprintMiB": 32.4},
+        {"mode": "preload", "size": 40, "pace": 0, "elapsedMs": 56, "peakBuffersDeltaMiB": 11.94, "peakRssDeltaMiB": 18.36, "peakFootprintMiB": 40.6}
+      ],
+      [
+        {"mode": "load", "size": 10, "pace": 4, "elapsedMs": 736, "peakBuffersDeltaMiB": 8.44, "peakRssDeltaMiB": 10.3, "peakFootprintMiB": 32.3},
+        {"mode": "load", "size": 40, "pace": 0, "elapsedMs": 64, "peakBuffersDeltaMiB": 11.75, "peakRssDeltaMiB": 18.59, "peakFootprintMiB": 40.7},
+        {"mode": "preload", "size": 10, "pace": 4, "elapsedMs": 803, "peakBuffersDeltaMiB": 8.69, "peakRssDeltaMiB": 11.16, "peakFootprintMiB": 33.3},
+        {"mode": "preload", "size": 40, "pace": 0, "elapsedMs": 64, "peakBuffersDeltaMiB": 11.31, "peakRssDeltaMiB": 18.28, "peakFootprintMiB": 40.4}
+      ],
+      [
+        {"mode": "load", "size": 10, "pace": 4, "elapsedMs": 751, "peakBuffersDeltaMiB": 7.69, "peakRssDeltaMiB": 10.58, "peakFootprintMiB": 32.7},
+        {"mode": "load", "size": 40, "pace": 0, "elapsedMs": 244, "peakBuffersDeltaMiB": 12.31, "peakRssDeltaMiB": 16.03, "peakFootprintMiB": 40.3},
+        {"mode": "preload", "size": 10, "pace": 4, "elapsedMs": 756, "peakBuffersDeltaMiB": 8.57, "peakRssDeltaMiB": 10.81, "peakFootprintMiB": 33},
+        {"mode": "preload", "size": 40, "pace": 0, "elapsedMs": 38, "peakBuffersDeltaMiB": 11.81, "peakRssDeltaMiB": 18.47, "peakFootprintMiB": 40.5}
+      ]
+    ]
+  },
+  "ui": {
+    "old": [
+      {
+        "registrationBuffersMiB": 11.943,
+        "browser": "HeadlessChrome/159.0.0.0",
+        "visible": {"heapMiB": 1.855, "elements": 226, "rows": 24},
+        "hidden": {"heapMiB": 1.965, "elements": 271, "rows": 24},
+        "large": {"heapMiB": 4.051, "elements": 4223, "rows": 1000},
+        "largeHidden": {"heapMiB": 4.097, "elements": 4223, "rows": 1000},
+        "spritePixels": 4399432,
+        "afterServingBuffersMiB": 12.065
+      },
+      {
+        "registrationBuffersMiB": 11.943,
+        "browser": "HeadlessChrome/159.0.0.0",
+        "visible": {"heapMiB": 1.856, "elements": 226, "rows": 24},
+        "hidden": {"heapMiB": 1.965, "elements": 271, "rows": 24},
+        "large": {"heapMiB": 4.043, "elements": 4223, "rows": 1000},
+        "largeHidden": {"heapMiB": 4.09, "elements": 4223, "rows": 1000},
+        "spritePixels": 4399432,
+        "afterServingBuffersMiB": 12.065
+      },
+      {
+        "registrationBuffersMiB": 11.943,
+        "browser": "HeadlessChrome/159.0.0.0",
+        "visible": {"heapMiB": 1.856, "elements": 226, "rows": 24},
+        "hidden": {"heapMiB": 1.965, "elements": 271, "rows": 24},
+        "large": {"heapMiB": 4.483, "elements": 4223, "rows": 1000},
+        "largeHidden": {"heapMiB": 4.1, "elements": 4223, "rows": 1000},
+        "spritePixels": 4399432,
+        "afterServingBuffersMiB": 12.065
+      }
+    ],
+    "new": [
+      {
+        "registrationBuffersMiB": 0,
+        "browser": "HeadlessChrome/159.0.0.0",
+        "visible": {"heapMiB": 1.852, "elements": 226, "rows": 24},
+        "hidden": {"heapMiB": 1.932, "elements": 223, "rows": 0},
+        "large": {"heapMiB": 3.97, "elements": 4223, "rows": 1000},
+        "largeHidden": {"heapMiB": 2.314, "elements": 223, "rows": 0},
+        "spritePixels": 1119744,
+        "afterServingBuffersMiB": 0.122
+      },
+      {
+        "registrationBuffersMiB": 0,
+        "browser": "HeadlessChrome/159.0.0.0",
+        "visible": {"heapMiB": 1.852, "elements": 226, "rows": 24},
+        "hidden": {"heapMiB": 1.928, "elements": 223, "rows": 0},
+        "large": {"heapMiB": 3.97, "elements": 4223, "rows": 1000},
+        "largeHidden": {"heapMiB": 2.314, "elements": 223, "rows": 0},
+        "spritePixels": 1119744,
+        "afterServingBuffersMiB": 0.122
+      },
+      {
+        "registrationBuffersMiB": 0,
+        "browser": "HeadlessChrome/159.0.0.0",
+        "visible": {"heapMiB": 1.845, "elements": 226, "rows": 24},
+        "hidden": {"heapMiB": 1.921, "elements": 223, "rows": 0},
+        "large": {"heapMiB": 3.949, "elements": 4223, "rows": 1000},
+        "largeHidden": {"heapMiB": 2.372, "elements": 223, "rows": 0},
+        "spritePixels": 1119744,
+        "afterServingBuffersMiB": 0.122
+      }
+    ]
+  },
+  "nativeMiB": [
+    {"name": "old", "playing": 15.9, "standby": 16.8, "switched": 17.2, "requests": 1},
+    {"name": "new", "playing": 15.9, "standby": 16.8, "switched": 20.2, "requests": 1},
+    {"name": "new", "playing": 15.9, "standby": 16.8, "switched": 18.9, "requests": 1},
+    {"name": "old", "playing": 15.9, "standby": 16.8, "switched": 17.3, "requests": 1},
+    {"name": "old", "playing": 15.9, "standby": 16.8, "switched": 23.4, "requests": 1},
+    {"name": "new", "playing": 15.8, "standby": 16.7, "switched": 20.3, "requests": 1},
+    {"name": "old", "playing": 15.8, "standby": 16.6, "switched": 21.6, "requests": 1},
+    {"name": "new", "playing": 15.9, "standby": 16.6, "switched": 18.7, "requests": 1},
+    {"name": "new", "playing": 15.8, "standby": 16.6, "switched": 19.9, "requests": 1},
+    {"name": "old", "playing": 15.8, "standby": 16.6, "switched": 21.7, "requests": 1},
+    {"name": "old", "playing": 14.2, "standby": 15.1, "switched": 17, "requests": 1},
+    {"name": "new", "playing": 15.8, "standby": 16.5, "switched": 17.1, "requests": 1},
+    {"name": "old", "playing": 15.8, "standby": 16.6, "switched": 17, "requests": 1},
+    {"name": "new", "playing": 15.8, "standby": 16.7, "switched": 22.8, "requests": 1},
+    {"name": "new", "playing": 15.9, "standby": 16.6, "switched": 19.9, "requests": 1},
+    {"name": "old", "playing": 15.8, "standby": 16.6, "switched": 18.5, "requests": 1},
+    {"name": "old", "playing": 15.8, "standby": 16.7, "switched": 20.5, "requests": 1},
+    {"name": "new", "playing": 14.3, "standby": 15.1, "switched": 18.6, "requests": 1}
+  ]
+}
