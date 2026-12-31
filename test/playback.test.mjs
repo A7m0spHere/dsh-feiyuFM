@@ -731,3 +731,23 @@ test('a ready marker wakes a pending retry but the protocol greeting still ident
   assert.equal(second.pid, first.pid);
   assert.equal(first.protocol, PROTOCOL_VERSION);
 });
+
+test('host markers and diagnostics keep bounded recent lines while live logging continues', async () => {
+  const { PassThrough } = await import('node:stream');
+  const stdout = new PassThrough(), stderr = new PassThrough();
+  let logged = 0;
+  const supervisor = new PlaybackSupervisor({ backend: fakeBackend(), onLog() { logged++; } });
+  supervisor._attachOutput({ stdout, stderr });
+  for (let i = 0; i < 500; i++) stdout.write('FISHFM_PLAYBACK_PRELOAD_SWAP ' + i + '\n');
+  stderr.write('x'.repeat(16384));
+  stderr.write('FISHFM_PLAYBACK_BAD\nFISHFM_PLAY');
+  stderr.write('BACK_OWNER_GONE\r\n');
+  assert.equal(logged, 502);
+  assert.equal(supervisor.markers.length, 40);
+  assert.equal(supervisor.diagnostics.length, 40);
+  assert.ok(supervisor.diagnostics.every(line => line.length <= 4096));
+  assert.equal(supervisor.markers.at(-1), 'FISHFM_PLAYBACK_OWNER_GONE');
+  assert.ok(!supervisor.markers.some(line => line.includes('BAD')));
+  stdout.end(); stderr.end();
+  await supervisor.dispose();
+});

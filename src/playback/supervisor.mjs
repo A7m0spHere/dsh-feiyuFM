@@ -10,6 +10,13 @@ import { backendForPlatform, candidateCommandLine, requireSupportedPlatform } fr
 
 const MARKER_PREFIX = 'FISHFM_PLAYBACK_';
 const DIAGNOSTIC_LIMIT = 40;
+const MAX_LINE_CHARS = 4096;
+
+// Keep the recent failure context, not the entire lifetime of the host.
+function remember(lines, text) {
+  if (lines.length >= DIAGNOSTIC_LIMIT) lines.shift();
+  lines.push(text.slice(0, MAX_LINE_CHARS));
+}
 
 function waitForExit(child, timeoutMs) {
   if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
@@ -148,11 +155,11 @@ export class PlaybackSupervisor {
           this._killChild();
           throw playbackError('host_unavailable', 'Playback supervisor was disposed');
         }
-        this.markers.push(`shell:${candidate.label}`);
+        remember(this.markers, `shell:${candidate.label}`);
         return;
       } catch (error) {
         failures.push(`${candidate.label}: ${error.message}`);
-        this.diagnostics.push(`${candidate.label} failed: ${error.message}`);
+        remember(this.diagnostics, `${candidate.label} failed: ${error.message}`);
         this._killChild();
         if (this.disposed) throw playbackError('host_unavailable', 'Playback supervisor was disposed');
       }
@@ -191,7 +198,7 @@ export class PlaybackSupervisor {
     let spawnFailure = null;
     child.once('error', (error) => { spawnFailure = error; });
     child.once('exit', (code) => {
-      this.diagnostics.push(`host exited with code ${String(code)}`);
+      remember(this.diagnostics, `host exited with code ${String(code)}`);
       if (this.child === child) {
         // macOS may deliver child exit before the socket's close event.
         // Teardown suppresses the latter, so forward an unreported loss only
@@ -325,14 +332,19 @@ export class PlaybackSupervisor {
       let buffer = '';
       stream.setEncoding('utf8');
       stream.on('data', (chunk) => {
-        buffer += chunk;
-        for (let index; (index = buffer.indexOf('\n')) >= 0;) {
-          const line = buffer.slice(0, index).trim();
-          buffer = buffer.slice(index + 1);
+        // Cap partial lines too. A host can write diagnostics without a
+        // newline; never interpret the truncated tail as another marker.
+        for (let offset = 0; offset < chunk.length;) {
+          const end = chunk.indexOf('\n', offset);
+          const limit = offset + MAX_LINE_CHARS - buffer.length;
+          buffer += chunk.slice(offset, Math.min(end < 0 ? chunk.length : end, limit));
+          if (end < 0) break;
+          offset = end + 1;
+          const line = buffer.trim();
+          buffer = '';
           if (!line) continue;
-          this.diagnostics.push(`${name}: ${line}`);
-          if (this.diagnostics.length > DIAGNOSTIC_LIMIT) this.diagnostics.shift();
-          if (line.includes(MARKER_PREFIX)) this.markers.push(line);
+          remember(this.diagnostics, `${name}: ${line}`);
+          if (line.includes(MARKER_PREFIX)) remember(this.markers, line);
           if (ready && line.startsWith(this.backend.readyMarker)) ready.abort();
           try { this.onLog({ stream: name, line }); } catch { /* Diagnostics only. */ }
         }
@@ -380,7 +392,7 @@ export class PlaybackSupervisor {
       this.hello = null;
       if (!child) return;
       if (!await waitForExit(child, gracefulTimeoutMs)) {
-        this.diagnostics.push('host ignored shutdown; killing it');
+        remember(this.diagnostics, 'host ignored shutdown; killing it');
         try { child.kill(); } catch { /* Already gone. */ }
         await waitForExit(child, killTimeoutMs);
       }
