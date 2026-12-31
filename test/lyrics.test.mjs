@@ -70,3 +70,53 @@ test('an anonymous lyric permission failure cannot expire the saved playback acc
   await assert.rejects(provider.lyrics(track), { code: 'lyrics_unavailable' });
   assert.equal(provider.getAccount().status, 'authorized');
 });
+
+test('large lyric cache preserves every field, coalesces reads and keeps the original LRU and expiry', async () => {
+  let now = 0, calls = 0;
+  const lines = Array.from({ length: 200 }, (_, i) => ({ id: String(i), startMs: i * 1000,
+    endMs: i === 199 ? null : (i + 1) * 1000, text: '测试 ' + i, translation: 'sample ' + i, romanization: 'shi li' }));
+  const service = createLyricsService({ providerFor: () => ({ async lyrics() {
+    calls++;
+    return { status: 'synced', lines };
+  } }), now: () => now, maxEntries: 2 });
+  const get = id => service.get({ ...track, providerTrackId: String(id) });
+  try {
+    await get(1); await get(2);
+    now = 600000;
+    const [one, two] = await Promise.all([get(1), get(1)]);
+    one.lines[0].text = 'changed';
+    assert.deepEqual(two.lines, lines);
+    assert.equal(calls, 2);
+    await get(3);
+    assert.deepEqual((await get(1)).lines, lines);
+    assert.equal(calls, 3);
+    await get(2);
+    assert.equal(calls, 4);
+    now = 86400000;
+    await get(1);
+    assert.equal(calls, 5);
+  } finally { service.close(); }
+});
+
+test('lyric cache reset rejects old inflight and expanding reads without dropping the next account request', async () => {
+  let calls = 0;
+  const old = Promise.withResolvers();
+  const service = createLyricsService({ providerFor: () => ({ async lyrics() {
+    if (++calls === 1) return old.promise;
+    return { status: 'unsynced', text: '测试'.repeat(4096), lines: [] };
+  } }) });
+  try {
+    const stale = service.get(track);
+    await Promise.resolve();
+    service.clear();
+    const fresh = service.get(track);
+    old.resolve({ status: 'unavailable' });
+    await assert.rejects(stale, { code: 'cancelled' });
+    assert.equal((await fresh).text.length, 8192);
+    const expanding = service.get(track);
+    service.clear();
+    await assert.rejects(expanding, { code: 'cancelled' });
+    assert.equal((await service.get(track)).text.length, 8192);
+    assert.equal(calls, 3);
+  } finally { service.close(); }
+});

@@ -712,6 +712,7 @@ export function createCoreHost({
       if (musicAccount(store).provider === name) {
         ++inputEpoch;
         platformsFacade.cancelAccountWork();
+        lyrics.clear();
         core.resetAccountPlayback();
         activateMusicAccount(store);
         initializeRecentPlayback(store);
@@ -1139,6 +1140,7 @@ export function createCoreHost({
           let result;
           try { result = await accountProvider.logout(); }
           finally {
+            lyrics.clear();
             core.suspendProvider(message.provider);
             if (message.provider === playbackSourceView(store).provider) platformsFacade.clearDiscovery();
             publishIfChanged();
