@@ -30,6 +30,8 @@ const plugin = await import(pathToFileURL(join(root, 'index.js')));
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const expectedVersion = sourceManifest.version;
 assert.equal(manifest.version, expectedVersion, 'Installed package does not match the prepared release');
+const swift = readFileSync(join(root, 'src/playback/host/fishfm-macos-host.swift'), 'utf8');
+assert.ok(swift.includes('\r\n') && !/(?<!\r)\n/.test(swift), 'Release helper source must use stable CRLF bytes');
 assert.ok(existsSync(join(root, manifest.dsh.bundle.patch)));
 assert.ok(existsSync(join(root, manifest.exports['./client'])));
 const { clientArtwork } = await import(pathToFileURL(join(root, 'src/ui/artwork-assets.mjs')));

@@ -45,6 +45,13 @@ export function normalizeBundledFtpOverride(directory) {
   return [{ package: `${uri.name}@${uri.version}`, dependency: 'basic-ftp', from, to: version }];
 }
 
+// The helper cache key includes source bytes. Keep the published 0.2.2
+// line endings across build machines so an unchanged Swift program reuses
+// the same Keychain helper. Never rewrite the checkout or the cache key.
+export function releaseMacHelperSource(text) {
+  return text.replace(/\r?\n/g, '\r\n');
+}
+
 export function packRelease({ dryRun = false, destination = root } = {}) {
   const runtime = verifyLockedRuntime();
   const staging = mkdtempSync(join(tmpdir(), 'feiyufm-release-'));
@@ -54,6 +61,8 @@ export function packRelease({ dryRun = false, destination = root } = {}) {
       mkdirSync(dirname(join(staging, path)), { recursive: true });
       cpSync(join(root, path), join(staging, path), { recursive: true });
     }
+    const swift = join(staging, 'src/playback/host/fishfm-macos-host.swift');
+    writeFileSync(swift, releaseMacHelperSource(readFileSync(swift, 'utf8')));
     cpSync(join(root, 'node_modules'), join(staging, 'node_modules'), { recursive: true });
     manifest.bundleDependencies = Object.keys(manifest.dependencies);
     writeFileSync(join(staging, 'package.json'), JSON.stringify(manifest, null, 2) + '\n');

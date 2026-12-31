@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { normalizeBundledFtpOverride, verifyLockedRuntime } from '../scripts/pack-release.mjs';
+import { normalizeBundledFtpOverride, releaseMacHelperSource, verifyLockedRuntime } from '../scripts/pack-release.mjs';
 
 test('bundled FTP metadata describes the existing override without changing runtime code or versions', () => {
   const dir = mkdtempSync(join(tmpdir(), 'feiyufm-pack-override-'));
@@ -44,4 +44,13 @@ test('release integrity rejects a missing transitive dependency and version drif
     json('package.json', { version: '0.1.2' });
     assert.throws(() => verifyLockedRuntime(dir), /Release version and shrinkwrap version differ/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('release Swift bytes are identical for LF and CRLF checkouts without masking source changes', () => {
+  const source = readFileSync(new URL('../src/playback/host/fishfm-macos-host.swift', import.meta.url), 'utf8');
+  const lf = source.replaceAll('\r\n', '\n');
+  const crlf = lf.replaceAll('\n', '\r\n');
+  assert.equal(releaseMacHelperSource(lf), crlf);
+  assert.equal(releaseMacHelperSource(crlf), crlf);
+  assert.notEqual(releaseMacHelperSource(lf + '// changed'), crlf);
 });
