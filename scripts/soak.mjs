@@ -70,7 +70,6 @@ recorder.registerPromptSurface({
 });
 
 const store = new MusicStore(dbPath);
-const messages = [];
 /**
  * `--fake` also supplies a synthetic provider, so the run genuinely exercises
  * selection, resolution, playback and growth instead of failing at the first
@@ -87,7 +86,7 @@ const syntheticProvider = fake ? (() => {
 
 const host = createCoreHost({
   store,
-  output: { write: (chunk) => { for (const line of chunk.split('\n')) if (line.trim()) messages.push(JSON.parse(line)); } },
+  output: { write() {} }, // Don't retain every snapshot in the measuring process.
   playbackMode: fake ? 'fake' : 'real',
   ...(syntheticProvider ? { provider: syntheticProvider } : {}),
   stateIntervalMs: 400,
@@ -107,8 +106,8 @@ let selections = 0;
 let events = 0;
 let played = 0;
 let lastSnapshot = null;
-/** Play instances the agent chose, so each autonomous listen is counted once. */
-const autonomousInstances = new Set();
+// A new selection always has a new instance ID. Pause/resume keeps it.
+let lastAutonomousInstance = null;
 
 const log = (line) => console.log(`[soak ${String(Math.round((Date.now() - startedAt) / 1000)).padStart(5)}s] ${line}`);
 
@@ -153,8 +152,8 @@ try {
     // a track handed over by `ended` is one, so counting instances is the honest
     // measure of "how much music the agent started by itself".
     const started = host.snapshot().current;
-    if (started?.selectedBy === 'agent' && !autonomousInstances.has(started.playInstanceId)) {
-      autonomousInstances.add(started.playInstanceId);
+    if (started?.selectedBy === 'agent' && started.playInstanceId !== lastAutonomousInstance) {
+      lastAutonomousInstance = started.playInstanceId;
       selections += 1;
     }
 
@@ -175,6 +174,11 @@ try {
       }
     }
 
+    // These arrays are test spies, not Core queues.
+    if (fake) {
+      syntheticProvider.calls.length = 0;
+      host.playback.calls.length = 0;
+    }
     recorder.sample({
       label: snapshot.current ? 'playing' : 'idle',
       extra: { status: snapshot.status, queue: snapshot.queue.length },

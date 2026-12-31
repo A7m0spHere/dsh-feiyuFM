@@ -1,0 +1,366 @@
+{
+  "baseline": [
+    {"mode": "swap", "count": 120, "hold": 300, "node": "24.22.3"},
+    {"phase": "initial", "i": 0, "seconds": 4.9, "positionMs": 0, "heapMiB": 9.481, "buffersMiB": 0.265, "nodeMiB": 43.4, "nativeMiB": 11.7, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 34.2, "positionMs": 29946, "heapMiB": 9.655, "buffersMiB": 0.265, "nodeMiB": 33.5, "nativeMiB": 11.9, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 64.8, "positionMs": 59946, "heapMiB": 9.712, "buffersMiB": 0.265, "nodeMiB": 33.6, "nativeMiB": 11.4, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 94.4, "positionMs": 90147, "heapMiB": 9.731, "buffersMiB": 0.265, "nodeMiB": 33.7, "nativeMiB": 10.8, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 124.2, "positionMs": 119947, "heapMiB": 9.813, "buffersMiB": 0.265, "nodeMiB": 33.8, "nativeMiB": 10.8, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 154.2, "positionMs": 149947, "heapMiB": 9.816, "buffersMiB": 0.265, "nodeMiB": 33.8, "nativeMiB": 11.9, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 184.2, "positionMs": 180148, "heapMiB": 9.836, "buffersMiB": 0.265, "nodeMiB": 33.8, "nativeMiB": 12.4, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 214.4, "positionMs": 209949, "heapMiB": 9.867, "buffersMiB": 0.265, "nodeMiB": 33.9, "nativeMiB": 11.5, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 244.2, "positionMs": 239950, "heapMiB": 9.882, "buffersMiB": 0.265, "nodeMiB": 33.8, "nativeMiB": 10.8, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 274.3, "positionMs": 270151, "heapMiB": 9.895, "buffersMiB": 0.265, "nodeMiB": 33.9, "nativeMiB": 11.3, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 304.7, "positionMs": 300149, "heapMiB": 9.899, "buffersMiB": 0.265, "nodeMiB": 33.9, "nativeMiB": 11, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "switch", "i": 1, "seconds": 306.9, "positionMs": 0, "heapMiB": 10.164, "buffersMiB": 0.265, "nodeMiB": 36.4, "nativeMiB": 17.8, "files": 1, "tasks": 0, "resolves": 0, "cache": 2, "expiries": 2, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 1, "swaps": 1, "starts": 2},
+    {"phase": "switch", "i": 20, "seconds": 313.4, "positionMs": 0, "heapMiB": 9.867, "buffersMiB": 0.265, "nodeMiB": 45.1, "nativeMiB": 23.8, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 21, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 20, "swaps": 20, "starts": 21},
+    {"phase": "switch", "i": 40, "seconds": 319.7, "positionMs": 0, "heapMiB": 9.987, "buffersMiB": 0.265, "nodeMiB": 55.1, "nativeMiB": 29.3, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 40, "swaps": 40, "starts": 41},
+    {"phase": "switch", "i": 60, "seconds": 326.9, "positionMs": 0, "heapMiB": 10.089, "buffersMiB": 0.265, "nodeMiB": 55.2, "nativeMiB": 22.9, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 60, "swaps": 60, "starts": 61},
+    {"phase": "switch", "i": 80, "seconds": 335.1, "positionMs": 0, "heapMiB": 10.223, "buffersMiB": 0.265, "nodeMiB": 37.8, "nativeMiB": 26.1, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 80, "swaps": 80, "starts": 81},
+    {"phase": "switch", "i": 100, "seconds": 343.9, "positionMs": 0, "heapMiB": 10.32, "buffersMiB": 0.265, "nodeMiB": 45.6, "nativeMiB": 23.9, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 100, "swaps": 100, "starts": 101},
+    {"phase": "switch", "i": 120, "seconds": 350.5, "positionMs": 0, "heapMiB": 10.351, "buffersMiB": 0.265, "nodeMiB": 50, "nativeMiB": 23.4, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 120, "swaps": 120, "starts": 121},
+    {"phase": "paused", "i": 120, "seconds": 352.9, "positionMs": 2417, "heapMiB": 10.347, "buffersMiB": 0.265, "nodeMiB": 42, "nativeMiB": 15.9, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 120, "swaps": 120, "starts": 121},
+    {"phase": "stop", "i": 120, "seconds": 355.3, "positionMs": 2417, "heapMiB": 10.328, "buffersMiB": 0.265, "nodeMiB": 42.8, "nativeMiB": 15.9, "files": 0, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 120, "swaps": 120, "starts": 121},
+    {"phase": "settled", "i": 120, "seconds": 372.1, "positionMs": 2417, "heapMiB": 10.352, "buffersMiB": 0.265, "nodeMiB": 40.7, "nativeMiB": 10.3, "files": 0, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 120, "swaps": 120, "starts": 121},
+    {"closed": true}
+  ],
+  "node": "24.22.3",
+  "orderedTrials": "b1 a1 a2 b2 b3 a3",
+  "heapTrials": {
+    "markers": {
+      "b": [
+        [
+          {"phase": "markers", "count": 0, "heap": 8.42, "buffers": 0.202, "rss": 70.141, "kept": 0, "diagnostics": 0},
+          {"phase": "markers", "count": 1000, "heap": 8.607, "buffers": 0.202, "rss": 71.641, "kept": 1000, "diagnostics": 40},
+          {"phase": "markers", "count": 10000, "heap": 9.388, "buffers": 0.202, "rss": 75.828, "kept": 10000, "diagnostics": 40},
+          {"phase": "markers", "count": 50000, "heap": 12.783, "buffers": 0.202, "rss": 86.188, "kept": 50000, "diagnostics": 40},
+          {"phase": "markers", "count": 100000, "heap": 17.097, "buffers": 0.202, "rss": 96.516, "kept": 100000, "diagnostics": 40}
+        ],
+        [
+          {"phase": "markers", "count": 0, "heap": 8.42, "buffers": 0.202, "rss": 69.875, "kept": 0, "diagnostics": 0},
+          {"phase": "markers", "count": 1000, "heap": 9.006, "buffers": 0.202, "rss": 72.547, "kept": 1000, "diagnostics": 40},
+          {"phase": "markers", "count": 10000, "heap": 9.386, "buffers": 0.202, "rss": 75.703, "kept": 10000, "diagnostics": 40},
+          {"phase": "markers", "count": 50000, "heap": 12.789, "buffers": 0.202, "rss": 85.953, "kept": 50000, "diagnostics": 40},
+          {"phase": "markers", "count": 100000, "heap": 17.098, "buffers": 0.202, "rss": 96.109, "kept": 100000, "diagnostics": 40}
+        ],
+        [
+          {"phase": "markers", "count": 0, "heap": 8.42, "buffers": 0.202, "rss": 70.016, "kept": 0, "diagnostics": 0},
+          {"phase": "markers", "count": 1000, "heap": 8.623, "buffers": 0.202, "rss": 72.422, "kept": 1000, "diagnostics": 40},
+          {"phase": "markers", "count": 10000, "heap": 9.388, "buffers": 0.202, "rss": 75.703, "kept": 10000, "diagnostics": 40},
+          {"phase": "markers", "count": 50000, "heap": 12.788, "buffers": 0.202, "rss": 86.688, "kept": 50000, "diagnostics": 40},
+          {"phase": "markers", "count": 100000, "heap": 17.097, "buffers": 0.202, "rss": 96.578, "kept": 100000, "diagnostics": 40}
+        ]
+      ],
+      "a": [
+        [
+          {"phase": "markers", "count": 0, "heap": 8.513, "buffers": 0.202, "rss": 70.406, "kept": 0, "diagnostics": 0},
+          {"phase": "markers", "count": 1000, "heap": 8.636, "buffers": 0.202, "rss": 72.891, "kept": 40, "diagnostics": 40},
+          {"phase": "markers", "count": 10000, "heap": 8.66, "buffers": 0.202, "rss": 76.125, "kept": 40, "diagnostics": 40},
+          {"phase": "markers", "count": 50000, "heap": 8.685, "buffers": 0.202, "rss": 78.469, "kept": 40, "diagnostics": 40},
+          {"phase": "markers", "count": 100000, "heap": 8.694, "buffers": 0.202, "rss": 78.469, "kept": 40, "diagnostics": 40}
+        ],
+        [
+          {"phase": "markers", "count": 0, "heap": 8.513, "buffers": 0.202, "rss": 70.234, "kept": 0, "diagnostics": 0},
+          {"phase": "markers", "count": 1000, "heap": 8.622, "buffers": 0.202, "rss": 72.156, "kept": 40, "diagnostics": 40},
+          {"phase": "markers", "count": 10000, "heap": 8.647, "buffers": 0.202, "rss": 76.797, "kept": 40, "diagnostics": 40},
+          {"phase": "markers", "count": 50000, "heap": 8.68, "buffers": 0.202, "rss": 79.172, "kept": 40, "diagnostics": 40},
+          {"phase": "markers", "count": 100000, "heap": 8.694, "buffers": 0.202, "rss": 79.219, "kept": 40, "diagnostics": 40}
+        ],
+        [
+          {"phase": "markers", "count": 0, "heap": 8.506, "buffers": 0.202, "rss": 70.031, "kept": 0, "diagnostics": 0},
+          {"phase": "markers", "count": 1000, "heap": 8.636, "buffers": 0.202, "rss": 72.844, "kept": 40, "diagnostics": 40},
+          {"phase": "markers", "count": 10000, "heap": 8.64, "buffers": 0.202, "rss": 75.938, "kept": 40, "diagnostics": 40},
+          {"phase": "markers", "count": 50000, "heap": 8.669, "buffers": 0.202, "rss": 78.188, "kept": 40, "diagnostics": 40},
+          {"phase": "markers", "count": 100000, "heap": 8.682, "buffers": 0.202, "rss": 78.203, "kept": 40, "diagnostics": 40}
+        ]
+      ]
+    },
+    "lyrics-100": {
+      "b": [
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.379, "buffers": 0.202, "rss": 68.766, "rows": 100, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 9.457, "buffers": 0.202, "rss": 72.031, "rows": 100, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 10.413, "buffers": 0.202, "rss": 74.969, "rows": 100, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 10.434, "buffers": 0.202, "rss": 79.141, "rows": 100, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 10.457, "buffers": 0.202, "rss": 83.578, "rows": 100, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 10.459, "buffers": 0.202, "rss": 83.594, "rows": 100, "requests": 300, "totalMs": 4},
+          {"phase": "account-change", "count": 1, "heap": 10.459, "buffers": 0.202, "rss": 83.594, "rows": 100},
+          {"phase": "expired", "count": 1, "heap": 10.467, "buffers": 0.202, "rss": 83.594, "rows": 100},
+          {"phase": "closed", "count": 0, "heap": 8.54, "buffers": 0.202, "rss": 83.625, "rows": 100}
+        ],
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.384, "buffers": 0.202, "rss": 70.016, "rows": 100, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 9.458, "buffers": 0.202, "rss": 72.063, "rows": 100, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 10.42, "buffers": 0.202, "rss": 74.984, "rows": 100, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 10.441, "buffers": 0.202, "rss": 79.125, "rows": 100, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 10.464, "buffers": 0.202, "rss": 83.531, "rows": 100, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 10.466, "buffers": 0.202, "rss": 83.547, "rows": 100, "requests": 300, "totalMs": 5},
+          {"phase": "account-change", "count": 1, "heap": 10.467, "buffers": 0.202, "rss": 83.578, "rows": 100},
+          {"phase": "expired", "count": 1, "heap": 10.474, "buffers": 0.202, "rss": 83.594, "rows": 100},
+          {"phase": "closed", "count": 0, "heap": 8.547, "buffers": 0.202, "rss": 83.609, "rows": 100}
+        ],
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.383, "buffers": 0.202, "rss": 70.156, "rows": 100, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 9.458, "buffers": 0.202, "rss": 72.234, "rows": 100, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 10.42, "buffers": 0.202, "rss": 75.203, "rows": 100, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 10.441, "buffers": 0.202, "rss": 79.375, "rows": 100, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 10.464, "buffers": 0.202, "rss": 83.828, "rows": 100, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 10.466, "buffers": 0.202, "rss": 83.844, "rows": 100, "requests": 300, "totalMs": 5},
+          {"phase": "account-change", "count": 1, "heap": 10.466, "buffers": 0.202, "rss": 83.859, "rows": 100},
+          {"phase": "expired", "count": 1, "heap": 10.474, "buffers": 0.202, "rss": 83.875, "rows": 100},
+          {"phase": "closed", "count": 0, "heap": 8.547, "buffers": 0.202, "rss": 83.891, "rows": 100}
+        ]
+      ],
+      "a": [
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.47, "buffers": 0.202, "rss": 69.922, "rows": 100, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 9.557, "buffers": 0.202, "rss": 72.344, "rows": 100, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 10.545, "buffers": 0.202, "rss": 76.156, "rows": 100, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 10.567, "buffers": 0.202, "rss": 81.422, "rows": 100, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 10.589, "buffers": 0.202, "rss": 85.688, "rows": 100, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 10.592, "buffers": 0.202, "rss": 85.781, "rows": 100, "requests": 300, "totalMs": 5},
+          {"phase": "account-change", "count": 1, "heap": 8.648, "buffers": 0.202, "rss": 85.813, "rows": 100},
+          {"phase": "expired", "count": 1, "heap": 8.655, "buffers": 0.202, "rss": 85.813, "rows": 100},
+          {"phase": "closed", "count": 0, "heap": 8.647, "buffers": 0.202, "rss": 85.844, "rows": 100}
+        ],
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.47, "buffers": 0.202, "rss": 70.172, "rows": 100, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 9.557, "buffers": 0.202, "rss": 72.578, "rows": 100, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 10.545, "buffers": 0.202, "rss": 76.469, "rows": 100, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 10.567, "buffers": 0.202, "rss": 81.688, "rows": 100, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 10.59, "buffers": 0.202, "rss": 86, "rows": 100, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 10.592, "buffers": 0.202, "rss": 86.078, "rows": 100, "requests": 300, "totalMs": 5},
+          {"phase": "account-change", "count": 1, "heap": 8.648, "buffers": 0.202, "rss": 86.078, "rows": 100},
+          {"phase": "expired", "count": 1, "heap": 8.655, "buffers": 0.202, "rss": 86.078, "rows": 100},
+          {"phase": "closed", "count": 0, "heap": 8.647, "buffers": 0.202, "rss": 86.109, "rows": 100}
+        ],
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.477, "buffers": 0.202, "rss": 70.031, "rows": 100, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 9.564, "buffers": 0.202, "rss": 72.453, "rows": 100, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 10.552, "buffers": 0.202, "rss": 76.219, "rows": 100, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 10.574, "buffers": 0.202, "rss": 81.578, "rows": 100, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 10.597, "buffers": 0.202, "rss": 85.859, "rows": 100, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 10.599, "buffers": 0.202, "rss": 85.969, "rows": 100, "requests": 300, "totalMs": 6},
+          {"phase": "account-change", "count": 1, "heap": 8.655, "buffers": 0.202, "rss": 85.969, "rows": 100},
+          {"phase": "expired", "count": 1, "heap": 8.662, "buffers": 0.202, "rss": 85.969, "rows": 100},
+          {"phase": "closed", "count": 0, "heap": 8.654, "buffers": 0.202, "rss": 86.016, "rows": 100}
+        ]
+      ]
+    },
+    "lyrics-1000": {
+      "b": [
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.383, "buffers": 0.202, "rss": 70.438, "rows": 1000, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 18.384, "buffers": 0.202, "rss": 93.266, "rows": 1000, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 28.273, "buffers": 0.202, "rss": 119.547, "rows": 1000, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 28.295, "buffers": 0.202, "rss": 165.75, "rows": 1000, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 28.317, "buffers": 0.202, "rss": 173.781, "rows": 1000, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 28.32, "buffers": 0.202, "rss": 175.406, "rows": 1000, "requests": 300, "totalMs": 41},
+          {"phase": "account-change", "count": 1, "heap": 28.324, "buffers": 0.202, "rss": 175.609, "rows": 1000},
+          {"phase": "expired", "count": 1, "heap": 28.328, "buffers": 0.202, "rss": 175.719, "rows": 1000},
+          {"phase": "closed", "count": 0, "heap": 8.548, "buffers": 0.202, "rss": 175.75, "rows": 1000}
+        ],
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.383, "buffers": 0.202, "rss": 70.109, "rows": 1000, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 18.384, "buffers": 0.202, "rss": 92.953, "rows": 1000, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 28.273, "buffers": 0.202, "rss": 119.484, "rows": 1000, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 28.295, "buffers": 0.202, "rss": 165.875, "rows": 1000, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 28.317, "buffers": 0.202, "rss": 173.938, "rows": 1000, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 28.32, "buffers": 0.202, "rss": 175.641, "rows": 1000, "requests": 300, "totalMs": 44},
+          {"phase": "account-change", "count": 1, "heap": 28.324, "buffers": 0.202, "rss": 175.641, "rows": 1000},
+          {"phase": "expired", "count": 1, "heap": 28.328, "buffers": 0.202, "rss": 175.641, "rows": 1000},
+          {"phase": "closed", "count": 0, "heap": 8.548, "buffers": 0.202, "rss": 175.688, "rows": 1000}
+        ],
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.383, "buffers": 0.202, "rss": 70.141, "rows": 1000, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 18.384, "buffers": 0.202, "rss": 92.875, "rows": 1000, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 28.273, "buffers": 0.202, "rss": 119.234, "rows": 1000, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 28.295, "buffers": 0.202, "rss": 165.734, "rows": 1000, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 28.317, "buffers": 0.202, "rss": 173.813, "rows": 1000, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 28.32, "buffers": 0.202, "rss": 175.547, "rows": 1000, "requests": 300, "totalMs": 44},
+          {"phase": "account-change", "count": 1, "heap": 28.324, "buffers": 0.202, "rss": 175.531, "rows": 1000},
+          {"phase": "expired", "count": 1, "heap": 28.328, "buffers": 0.202, "rss": 175.531, "rows": 1000},
+          {"phase": "closed", "count": 0, "heap": 8.548, "buffers": 0.202, "rss": 175.547, "rows": 1000}
+        ]
+      ],
+      "a": [
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.47, "buffers": 0.202, "rss": 70.406, "rows": 1000, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 8.855, "buffers": 1.208, "rss": 91.25, "rows": 1000, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 8.93, "buffers": 2.216, "rss": 108.031, "rows": 1000, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 8.968, "buffers": 2.22, "rss": 122.328, "rows": 1000, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 7.653, "buffers": 2.22, "rss": 161.078, "rows": 1000, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 7.661, "buffers": 2.22, "rss": 176.406, "rows": 1000, "requests": 300, "totalMs": 60},
+          {"phase": "account-change", "count": 1, "heap": 7.598, "buffers": 0.223, "rss": 176.422, "rows": 1000},
+          {"phase": "expired", "count": 1, "heap": 7.598, "buffers": 0.223, "rss": 176.531, "rows": 1000},
+          {"phase": "closed", "count": 0, "heap": 7.609, "buffers": 0.202, "rss": 176.563, "rows": 1000}
+        ],
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.477, "buffers": 0.202, "rss": 70.25, "rows": 1000, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 8.862, "buffers": 1.208, "rss": 90.484, "rows": 1000, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 8.938, "buffers": 2.216, "rss": 111.109, "rows": 1000, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 8.975, "buffers": 2.22, "rss": 126.25, "rows": 1000, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 7.664, "buffers": 2.22, "rss": 145.5, "rows": 1000, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 7.668, "buffers": 2.22, "rss": 171.328, "rows": 1000, "requests": 300, "totalMs": 56},
+          {"phase": "account-change", "count": 1, "heap": 7.605, "buffers": 0.223, "rss": 171.344, "rows": 1000},
+          {"phase": "expired", "count": 1, "heap": 7.605, "buffers": 0.223, "rss": 171.344, "rows": 1000},
+          {"phase": "closed", "count": 0, "heap": 7.616, "buffers": 0.202, "rss": 171.391, "rows": 1000}
+        ],
+        [
+          {"phase": "lyrics", "count": 0, "heap": 8.477, "buffers": 0.202, "rss": 69.813, "rows": 1000, "requests": 0},
+          {"phase": "lyrics", "count": 50, "heap": 8.862, "buffers": 1.208, "rss": 91.063, "rows": 1000, "requests": 50},
+          {"phase": "lyrics", "count": 100, "heap": 8.937, "buffers": 2.216, "rss": 109.313, "rows": 1000, "requests": 100},
+          {"phase": "lyrics", "count": 200, "heap": 8.975, "buffers": 2.22, "rss": 122.188, "rows": 1000, "requests": 200},
+          {"phase": "lyrics", "count": 300, "heap": 7.66, "buffers": 2.22, "rss": 140.531, "rows": 1000, "requests": 300},
+          {"phase": "hits", "count": 100, "heap": 7.668, "buffers": 2.22, "rss": 172.5, "rows": 1000, "requests": 300, "totalMs": 52},
+          {"phase": "account-change", "count": 1, "heap": 7.605, "buffers": 0.223, "rss": 172.594, "rows": 1000},
+          {"phase": "expired", "count": 1, "heap": 7.605, "buffers": 0.223, "rss": 172.688, "rows": 1000},
+          {"phase": "closed", "count": 0, "heap": 7.616, "buffers": 0.202, "rss": 172.734, "rows": 1000}
+        ]
+      ]
+    }
+  },
+  "native": [
+    {"mode": "direct", "round": 1, "phase": "playing", "ms": 601, "footprint": 15.9, "mallocMiB": 8.683, "fragmentationMiB": 2.849},
+    {"mode": "direct", "round": 1, "phase": "before", "ms": 1847, "footprint": 15.9, "mallocMiB": 8.684, "fragmentationMiB": 2.848, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "direct", "round": 1, "phase": "after600", "ms": 600, "footprint": 16.9, "mallocMiB": 7.201, "fragmentationMiB": 5.424, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "direct", "round": 1, "phase": "after5000", "ms": 5004, "footprint": 15.3, "mallocMiB": 5.618, "fragmentationMiB": 5.96},
+    {"mode": "direct", "round": 1, "phase": "after15000", "ms": 15002, "footprint": 12.3, "mallocMiB": 4.068, "fragmentationMiB": 4.619, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "direct", "round": 1, "phase": "stop", "ms": 1001, "footprint": 12.5, "mallocMiB": 1.426, "fragmentationMiB": 7.027, "AVPlayer": 1, "AVPlayerItem": 0, "AVURLAsset": 0, "audioFiles": 0},
+    {"mode": "direct", "round": 1, "leaks": 0, "bytes": 0},
+    {"mode": "swap", "round": 2, "phase": "playing", "ms": 601, "footprint": 14.3, "mallocMiB": 7.143, "fragmentationMiB": 2.795},
+    {"mode": "swap", "round": 2, "phase": "before", "ms": 1785, "footprint": 15.2, "mallocMiB": 7.848, "fragmentationMiB": 2.934, "AVPlayer": 2, "AVPlayerItem": 2, "AVURLAsset": 2, "audioFiles": 2},
+    {"mode": "swap", "round": 2, "phase": "after600", "ms": 600, "footprint": 15.6, "mallocMiB": 7.239, "fragmentationMiB": 3.917, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "swap", "round": 2, "phase": "after5000", "ms": 5001, "footprint": 13.1, "mallocMiB": 5.654, "fragmentationMiB": 5.143},
+    {"mode": "swap", "round": 2, "phase": "after15000", "ms": 15002, "footprint": 13.1, "mallocMiB": 4.103, "fragmentationMiB": 5.351, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "swap", "round": 2, "phase": "stop", "ms": 1001, "footprint": 13.1, "mallocMiB": 1.459, "fragmentationMiB": 10.8, "AVPlayer": 1, "AVPlayerItem": 0, "AVURLAsset": 0, "audioFiles": 0},
+    {"mode": "swap", "round": 2, "leaks": 0, "bytes": 0},
+    {"mode": "swap", "round": 3, "phase": "playing", "ms": 606, "footprint": 14.2, "mallocMiB": 7.146, "fragmentationMiB": 2.761},
+    {"mode": "swap", "round": 3, "phase": "before", "ms": 1991, "footprint": 15.1, "mallocMiB": 6.321, "fragmentationMiB": 4.429, "AVPlayer": 2, "AVPlayerItem": 2, "AVURLAsset": 2, "audioFiles": 2},
+    {"mode": "swap", "round": 3, "phase": "after600", "ms": 601, "footprint": 19.8, "mallocMiB": 8.768, "fragmentationMiB": 5.123, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "swap", "round": 3, "phase": "after5000", "ms": 5000, "footprint": 16, "mallocMiB": 4.109, "fragmentationMiB": 8.063},
+    {"mode": "swap", "round": 3, "phase": "after15000", "ms": 15002, "footprint": 12.7, "mallocMiB": 5.625, "fragmentationMiB": 6.531, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "swap", "round": 3, "phase": "stop", "ms": 1001, "footprint": 12.7, "mallocMiB": 1.445, "fragmentationMiB": 10.7, "AVPlayer": 1, "AVPlayerItem": 0, "AVURLAsset": 0, "audioFiles": 0},
+    {"mode": "swap", "round": 3, "leaks": 0, "bytes": 0},
+    {"mode": "direct", "round": 4, "phase": "playing", "ms": 602, "footprint": 14.3, "mallocMiB": 7.147, "fragmentationMiB": 2.821},
+    {"mode": "direct", "round": 4, "phase": "before", "ms": 1772, "footprint": 14.3, "mallocMiB": 7.147, "fragmentationMiB": 2.821, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "direct", "round": 4, "phase": "after600", "ms": 600, "footprint": 16.6, "mallocMiB": 7.197, "fragmentationMiB": 5.225, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "direct", "round": 4, "phase": "after5000", "ms": 5001, "footprint": 15.6, "mallocMiB": 5.613, "fragmentationMiB": 6.277},
+    {"mode": "direct", "round": 4, "phase": "after15000", "ms": 15002, "footprint": 12.6, "mallocMiB": 4.063, "fragmentationMiB": 7.655, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "direct", "round": 4, "phase": "stop", "ms": 1001, "footprint": 10.9, "mallocMiB": 1.425, "fragmentationMiB": 7.169, "AVPlayer": 1, "AVPlayerItem": 0, "AVURLAsset": 0, "audioFiles": 0},
+    {"mode": "direct", "round": 4, "leaks": 0, "bytes": 0},
+    {"mode": "direct", "round": 5, "phase": "playing", "ms": 602, "footprint": 14.3, "mallocMiB": 7.149, "fragmentationMiB": 2.804},
+    {"mode": "direct", "round": 5, "phase": "before", "ms": 1727, "footprint": 14.3, "mallocMiB": 7.149, "fragmentationMiB": 2.804, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "direct", "round": 5, "phase": "after600", "ms": 599, "footprint": 17.8, "mallocMiB": 7.213, "fragmentationMiB": 6.178, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "direct", "round": 5, "phase": "after5000", "ms": 5002, "footprint": 14.2, "mallocMiB": 5.612, "fragmentationMiB": 3.028},
+    {"mode": "direct", "round": 5, "phase": "after15000", "ms": 15003, "footprint": 12.3, "mallocMiB": 4.068, "fragmentationMiB": 4.572, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "direct", "round": 5, "phase": "stop", "ms": 1001, "footprint": 12.3, "mallocMiB": 1.425, "fragmentationMiB": 7.153, "AVPlayer": 1, "AVPlayerItem": 0, "AVURLAsset": 0, "audioFiles": 0},
+    {"mode": "direct", "round": 5, "leaks": 0, "bytes": 0},
+    {"mode": "swap", "round": 6, "phase": "playing", "ms": 601, "footprint": 14.2, "mallocMiB": 7.15, "fragmentationMiB": 2.787},
+    {"mode": "swap", "round": 6, "phase": "before", "ms": 1775, "footprint": 15.2, "mallocMiB": 7.85, "fragmentationMiB": 2.947, "AVPlayer": 2, "AVPlayerItem": 2, "AVURLAsset": 2, "audioFiles": 2},
+    {"mode": "swap", "round": 6, "phase": "after600", "ms": 600, "footprint": 18.5, "mallocMiB": 8.776, "fragmentationMiB": 5.146, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "swap", "round": 6, "phase": "after5000", "ms": 5005, "footprint": 16, "mallocMiB": 4.128, "fragmentationMiB": 8.106},
+    {"mode": "swap", "round": 6, "phase": "after15000", "ms": 15001, "footprint": 13.2, "mallocMiB": 5.633, "fragmentationMiB": 6.758, "AVPlayer": 1, "AVPlayerItem": 1, "AVURLAsset": 1, "audioFiles": 1},
+    {"mode": "swap", "round": 6, "phase": "stop", "ms": 1001, "footprint": 10.1, "mallocMiB": 1.457, "fragmentationMiB": 7.809, "AVPlayer": 1, "AVPlayerItem": 0, "AVURLAsset": 0, "audioFiles": 0},
+    {"mode": "swap", "round": 6, "leaks": 0, "bytes": 0}
+  ],
+  "candidate": [
+    {"mode": "swap", "count": 120, "hold": 300, "node": "24.22.3"},
+    {"phase": "initial", "i": 0, "seconds": 1.8, "positionMs": 0, "heapMiB": 9.34, "buffersMiB": 0.265, "nodeMiB": 45.5, "nativeMiB": 11.6, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 31.1, "positionMs": 29825, "heapMiB": 9.51, "buffersMiB": 0.265, "nodeMiB": 33.6, "nativeMiB": 11.3, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 61, "positionMs": 59825, "heapMiB": 9.571, "buffersMiB": 0.265, "nodeMiB": 33.7, "nativeMiB": 11.3, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 91, "positionMs": 90026, "heapMiB": 9.599, "buffersMiB": 0.265, "nodeMiB": 33.8, "nativeMiB": 10.1, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 121.1, "positionMs": 120026, "heapMiB": 9.665, "buffersMiB": 0.265, "nodeMiB": 34, "nativeMiB": 11.3, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 151.1, "positionMs": 150027, "heapMiB": 9.682, "buffersMiB": 0.265, "nodeMiB": 34, "nativeMiB": 11.3, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 181.3, "positionMs": 179827, "heapMiB": 9.695, "buffersMiB": 0.265, "nodeMiB": 34.1, "nativeMiB": 10.2, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 211, "positionMs": 209628, "heapMiB": 9.725, "buffersMiB": 0.265, "nodeMiB": 34.1, "nativeMiB": 11.2, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 241.1, "positionMs": 240028, "heapMiB": 9.744, "buffersMiB": 0.265, "nodeMiB": 34.1, "nativeMiB": 11.2, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 271.1, "positionMs": 269630, "heapMiB": 9.757, "buffersMiB": 0.265, "nodeMiB": 34.2, "nativeMiB": 11, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "continuous", "i": 0, "seconds": 301.5, "positionMs": 299830, "heapMiB": 9.762, "buffersMiB": 0.265, "nodeMiB": 34.2, "nativeMiB": 11.5, "files": 0, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 0, "swaps": 0, "starts": 1},
+    {"phase": "switch", "i": 1, "seconds": 304.6, "positionMs": 0, "heapMiB": 10.068, "buffersMiB": 0.265, "nodeMiB": 39, "nativeMiB": 17.8, "files": 1, "tasks": 0, "resolves": 0, "cache": 2, "expiries": 2, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 1, "swaps": 1, "starts": 2},
+    {"phase": "switch", "i": 20, "seconds": 311, "positionMs": 0, "heapMiB": 9.798, "buffersMiB": 0.265, "nodeMiB": 50.7, "nativeMiB": 27.8, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 21, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 20, "swaps": 20, "starts": 21},
+    {"phase": "switch", "i": 40, "seconds": 318.6, "positionMs": 0, "heapMiB": 9.925, "buffersMiB": 0.265, "nodeMiB": 47.3, "nativeMiB": 28.7, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 40, "swaps": 40, "starts": 41},
+    {"phase": "switch", "i": 60, "seconds": 329.6, "positionMs": 0, "heapMiB": 10.027, "buffersMiB": 0.265, "nodeMiB": 50.7, "nativeMiB": 28.7, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 60, "swaps": 60, "starts": 61},
+    {"phase": "switch", "i": 80, "seconds": 336.4, "positionMs": 0, "heapMiB": 10.158, "buffersMiB": 0.265, "nodeMiB": 47.3, "nativeMiB": 28.4, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 80, "swaps": 80, "starts": 81},
+    {"phase": "switch", "i": 100, "seconds": 342.8, "positionMs": 0, "heapMiB": 10.256, "buffersMiB": 0.265, "nodeMiB": 50.3, "nativeMiB": 30.5, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 100, "swaps": 100, "starts": 101},
+    {"phase": "switch", "i": 120, "seconds": 349, "positionMs": 0, "heapMiB": 10.29, "buffersMiB": 0.265, "nodeMiB": 52.1, "nativeMiB": 32, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 120, "swaps": 120, "starts": 121},
+    {"phase": "paused", "i": 120, "seconds": 350.9, "positionMs": 2269, "heapMiB": 10.278, "buffersMiB": 0.265, "nodeMiB": 46.5, "nativeMiB": 20.6, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 120, "swaps": 120, "starts": 121},
+    {"phase": "stop", "i": 120, "seconds": 352.7, "positionMs": 2269, "heapMiB": 10.268, "buffersMiB": 0.265, "nodeMiB": 46.8, "nativeMiB": 17.3, "files": 0, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 120, "swaps": 120, "starts": 121},
+    {"phase": "settled", "i": 120, "seconds": 372.6, "positionMs": 2269, "heapMiB": 10.292, "buffersMiB": 0.265, "nodeMiB": 46.6, "nativeMiB": 10.3, "files": 0, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 120, "swaps": 120, "starts": 121},
+    {"closed": true}
+  ],
+  "old-swap": [
+    {"mode": "swap", "count": 120, "hold": 0, "node": "24.22.3"},
+    {"phase": "initial", "i": 0, "seconds": 1.4, "positionMs": 0, "heapMiB": 9.636, "buffersMiB": 0.265, "nodeMiB": 37.8, "nativeMiB": 15.7, "files": 1, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 1, "swaps": 0, "starts": 1},
+    {"phase": "switch", "i": 1, "seconds": 3, "positionMs": 0, "heapMiB": 9.89, "buffersMiB": 0.265, "nodeMiB": 34.6, "nativeMiB": 23.3, "files": 1, "tasks": 0, "resolves": 0, "cache": 2, "expiries": 2, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 2, "swaps": 1, "starts": 2},
+    {"phase": "switch", "i": 20, "seconds": 8, "positionMs": 0, "heapMiB": 11.017, "buffersMiB": 0.265, "nodeMiB": 46.7, "nativeMiB": 22.4, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 21, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 21, "swaps": 20, "starts": 21},
+    {"phase": "switch", "i": 40, "seconds": 13.9, "positionMs": 0, "heapMiB": 9.781, "buffersMiB": 0.265, "nodeMiB": 45.5, "nativeMiB": 24.1, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 41, "swaps": 40, "starts": 41},
+    {"phase": "switch", "i": 60, "seconds": 20.4, "positionMs": 0, "heapMiB": 9.904, "buffersMiB": 0.265, "nodeMiB": 41.8, "nativeMiB": 21.5, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 61, "swaps": 60, "starts": 61},
+    {"phase": "switch", "i": 80, "seconds": 25.6, "positionMs": 0, "heapMiB": 10.001, "buffersMiB": 0.265, "nodeMiB": 44.5, "nativeMiB": 31.1, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 81, "swaps": 80, "starts": 81},
+    {"phase": "switch", "i": 100, "seconds": 31, "positionMs": 0, "heapMiB": 10.121, "buffersMiB": 0.265, "nodeMiB": 43.9, "nativeMiB": 18.8, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 101, "swaps": 100, "starts": 101},
+    {"phase": "switch", "i": 120, "seconds": 36, "positionMs": 0, "heapMiB": 10.142, "buffersMiB": 0.265, "nodeMiB": 38.1, "nativeMiB": 12.8, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 121, "swaps": 120, "starts": 121},
+    {"phase": "paused", "i": 120, "seconds": 37.1, "positionMs": 1142, "heapMiB": 10.155, "buffersMiB": 0.265, "nodeMiB": 38.2, "nativeMiB": 12.8, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 121, "swaps": 120, "starts": 121},
+    {"phase": "stop", "i": 120, "seconds": 38.3, "positionMs": 1142, "heapMiB": 10.145, "buffersMiB": 0.265, "nodeMiB": 36.9, "nativeMiB": 11.5, "files": 0, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 121, "swaps": 120, "starts": 121},
+    {"phase": "settled", "i": 120, "seconds": 54.5, "positionMs": 1142, "heapMiB": 10.144, "buffersMiB": 0.265, "nodeMiB": 36.2, "nativeMiB": 10.4, "files": 0, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 121, "swaps": 120, "starts": 121},
+    {"closed": true}
+  ],
+  "new-swap": [
+    {"mode": "swap", "count": 120, "hold": 0, "node": "24.22.3"},
+    {"phase": "initial", "i": 0, "seconds": 6, "positionMs": 0, "heapMiB": 9.804, "buffersMiB": 0.265, "nodeMiB": 32.7, "nativeMiB": 15.9, "files": 1, "tasks": 0, "resolves": 0, "cache": 1, "expiries": 1, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 1, "swaps": 0, "starts": 1},
+    {"phase": "switch", "i": 1, "seconds": 8.3, "positionMs": 0, "heapMiB": 10.031, "buffersMiB": 0.265, "nodeMiB": 37.2, "nativeMiB": 23, "files": 1, "tasks": 0, "resolves": 0, "cache": 2, "expiries": 2, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 2, "swaps": 1, "starts": 2},
+    {"phase": "switch", "i": 20, "seconds": 15.6, "positionMs": 0, "heapMiB": 11.131, "buffersMiB": 0.265, "nodeMiB": 48.8, "nativeMiB": 21.2, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 21, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 21, "swaps": 20, "starts": 21},
+    {"phase": "switch", "i": 40, "seconds": 22.7, "positionMs": 0, "heapMiB": 9.876, "buffersMiB": 0.265, "nodeMiB": 40.6, "nativeMiB": 19.1, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 41, "swaps": 40, "starts": 41},
+    {"phase": "switch", "i": 60, "seconds": 29.2, "positionMs": 0, "heapMiB": 9.982, "buffersMiB": 0.265, "nodeMiB": 43.4, "nativeMiB": 19.3, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 61, "swaps": 60, "starts": 61},
+    {"phase": "switch", "i": 80, "seconds": 35.8, "positionMs": 0, "heapMiB": 10.13, "buffersMiB": 0.265, "nodeMiB": 38.7, "nativeMiB": 13.5, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 81, "swaps": 80, "starts": 81},
+    {"phase": "switch", "i": 100, "seconds": 42.8, "positionMs": 0, "heapMiB": 10.208, "buffersMiB": 0.265, "nodeMiB": 42.4, "nativeMiB": 18.5, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 101, "swaps": 100, "starts": 101},
+    {"phase": "switch", "i": 120, "seconds": 48.2, "positionMs": 0, "heapMiB": 10.242, "buffersMiB": 0.265, "nodeMiB": 38.9, "nativeMiB": 13.6, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 121, "swaps": 120, "starts": 121},
+    {"phase": "paused", "i": 120, "seconds": 49.4, "positionMs": 1191, "heapMiB": 10.253, "buffersMiB": 0.265, "nodeMiB": 35.8, "nativeMiB": 13.6, "files": 1, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 121, "swaps": 120, "starts": 121},
+    {"phase": "stop", "i": 120, "seconds": 50.5, "positionMs": 1191, "heapMiB": 10.233, "buffersMiB": 0.265, "nodeMiB": 35.8, "nativeMiB": 12.3, "files": 0, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 121, "swaps": 120, "starts": 121},
+    {"phase": "settled", "i": 120, "seconds": 66.8, "positionMs": 1191, "heapMiB": 10.233, "buffersMiB": 0.265, "nodeMiB": 36.7, "nativeMiB": 10.4, "files": 0, "tasks": 0, "resolves": 0, "cache": 8, "expiries": 32, "pending": 0, "markers": 3, "diagnostics": 2, "requests": 121, "swaps": 120, "starts": 121},
+    {"closed": true}
+  ],
+  "old-10k": [
+    {"phase": "switches", "count": 500, "heap": 9.88, "buffers": 0.202, "rss": 93.234, "timers": 0, "history": 499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 1000, "heap": 10.097, "buffers": 0.202, "rss": 67.719, "timers": 0, "history": 999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 1500, "heap": 10.198, "buffers": 0.202, "rss": 71.094, "timers": 0, "history": 1499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 2000, "heap": 10.129, "buffers": 0.202, "rss": 91.844, "timers": 0, "history": 1999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 2500, "heap": 10.27, "buffers": 0.202, "rss": 90.609, "timers": 0, "history": 2499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 3000, "heap": 10.171, "buffers": 0.202, "rss": 93.594, "timers": 0, "history": 2999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 3500, "heap": 10.3, "buffers": 0.202, "rss": 93.609, "timers": 0, "history": 3499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 4000, "heap": 10.192, "buffers": 0.202, "rss": 93.266, "timers": 0, "history": 3999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 4500, "heap": 10.375, "buffers": 0.202, "rss": 133.016, "timers": 0, "history": 4499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 5000, "heap": 10.264, "buffers": 0.202, "rss": 133.047, "timers": 0, "history": 4999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 5500, "heap": 10.418, "buffers": 0.202, "rss": 144.703, "timers": 0, "history": 5499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 6000, "heap": 10.28, "buffers": 0.202, "rss": 145.406, "timers": 0, "history": 5999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 6500, "heap": 10.415, "buffers": 0.202, "rss": 145.313, "timers": 0, "history": 6499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 7000, "heap": 10.267, "buffers": 0.202, "rss": 145.766, "timers": 0, "history": 6999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 7500, "heap": 10.413, "buffers": 0.202, "rss": 145.406, "timers": 0, "history": 7499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 8000, "heap": 10.271, "buffers": 0.202, "rss": 145.125, "timers": 0, "history": 7999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 8500, "heap": 10.42, "buffers": 0.202, "rss": 145.344, "timers": 0, "history": 8499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 9000, "heap": 10.273, "buffers": 0.202, "rss": 145.375, "timers": 0, "history": 8999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 9500, "heap": 10.428, "buffers": 0.202, "rss": 145.453, "timers": 0, "history": 9499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 10000, "heap": 10.276, "buffers": 0.202, "rss": 145.531, "timers": 0, "history": 9999, "cache": 8, "expiry": 32, "evidence": 2000}
+  ],
+  "new-10k": [
+    {"phase": "switches", "count": 500, "heap": 9.971, "buffers": 0.202, "rss": 99.766, "timers": 0, "history": 499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 1000, "heap": 10.319, "buffers": 0.202, "rss": 97.953, "timers": 0, "history": 999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 1500, "heap": 10.204, "buffers": 0.202, "rss": 100.297, "timers": 0, "history": 1499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 2000, "heap": 10.348, "buffers": 0.202, "rss": 123.156, "timers": 0, "history": 1999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 2500, "heap": 10.231, "buffers": 0.202, "rss": 123.469, "timers": 0, "history": 2499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 3000, "heap": 10.387, "buffers": 0.202, "rss": 100.609, "timers": 0, "history": 2999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 3500, "heap": 10.262, "buffers": 0.202, "rss": 99.438, "timers": 0, "history": 3499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 4000, "heap": 10.413, "buffers": 0.202, "rss": 99.609, "timers": 0, "history": 3999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 4500, "heap": 10.34, "buffers": 0.202, "rss": 138.563, "timers": 0, "history": 4499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 5000, "heap": 10.486, "buffers": 0.202, "rss": 149.297, "timers": 0, "history": 4999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 5500, "heap": 10.389, "buffers": 0.202, "rss": 149.5, "timers": 0, "history": 5499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 6000, "heap": 10.502, "buffers": 0.202, "rss": 150.141, "timers": 0, "history": 5999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 6500, "heap": 10.379, "buffers": 0.202, "rss": 150.391, "timers": 0, "history": 6499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 7000, "heap": 10.489, "buffers": 0.202, "rss": 151.125, "timers": 0, "history": 6999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 7500, "heap": 10.377, "buffers": 0.202, "rss": 151.172, "timers": 0, "history": 7499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 8000, "heap": 10.494, "buffers": 0.202, "rss": 151.297, "timers": 0, "history": 7999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 8500, "heap": 10.38, "buffers": 0.202, "rss": 151.266, "timers": 0, "history": 8499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 9000, "heap": 10.491, "buffers": 0.202, "rss": 150.625, "timers": 0, "history": 8999, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 9500, "heap": 10.389, "buffers": 0.202, "rss": 150.672, "timers": 0, "history": 9499, "cache": 8, "expiry": 32, "evidence": 2000},
+    {"phase": "switches", "count": 10000, "heap": 10.494, "buffers": 0.202, "rss": 150.047, "timers": 0, "history": 9999, "cache": 8, "expiry": 32, "evidence": 2000}
+  ]
+}

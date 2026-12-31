@@ -71,6 +71,7 @@
 |---|---|---|
 | 主面板保留什么 | 陪伴视图聚焦歌曲、理由和底栏控制，模型配置与用量移入设置。第四个标签页取代抽屉和重复入口，保留草稿。请求即时显示等待，暂停可抢占。沿用 PHL 视觉和本地单文件构建。 | [U7](spikes/U7-phl-ui-motion.md)、[U15](spikes/U15-balanced-layout.md)、[N22](spikes/N22-platform-first-recommendations.md)、[U23](spikes/U23-controls-and-panel.md)、[U24](spikes/U24-companion-player.md) |
 | 初始化失败怎么办 | 状态分项返回，曲库独立超时与重试，避免阻塞登录入口。引导复用实际控件，数据未知时等待，老用户默认静默。 | [P0-07](spikes/P0-07-initial-state.md)、[P0-08](spikes/P0-08-client-state-ordering.md)、[U25](spikes/U25-first-use-guide.md) |
+| 长时间切歌如何限制歌词占用 | 保留最近 100 首的命中能力，以异步无损压缩减少长歌词常驻对象。短歌词保持原始结构，避免每次读取都承担解压成本。账号变更与过期清理规则见契约。 | [R9](spikes/R9-retention.md)、[歌词契约](CORE_CONTRACT.md) |
 | 哪些变化应触发重绘 | 整面板曾每 200ms 重绘。进度条订阅时间，歌词订阅行号，定位保留暂停，窄屏歌词下移。隐藏页保留草稿并退订进度，悬浮窗隐藏时停止计时。播放版本未变时也要检查平台和曲库版本。 | [U26](spikes/U26-console-lyrics.md)、[U27](spikes/U27-companion-horizontal-layout.md)、[提案对照](design/README.md)、[架构](ARCHITECTURE.md)、[浏览器记录](archive/README.md)、[U28](spikes/U28-ui-refresh.md) |
 | 展示能否影响选曲 | 发现记录只投影当前有效批次，按 `modelCallId` 关联经历，有声听过须达到实测阈值。表达采用结构化预设与独立版本，避免引入自由指令，仅改本地说明，不进入模型事实。 | [U19](spikes/U19-recent-discoveries-prototype.md)、[U20](spikes/U20-expression-style-prototype.md) |
 | 频谱为何用模拟输入 | DSH 缺少会话背景插槽，WPF 协议没有音频样本。用 `shell.overlay` 测量留白，局部 Canvas 绘制左锚横条，鲸鱼共用字符矩阵。固定步长独立于帧率，短暂切歌不重置冷却。 | [U22](spikes/U22-ascii-spectrum-backdrop.md)、[频谱测试](../test/spectrum-backdrop.test.mjs) |
