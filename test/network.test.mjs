@@ -52,7 +52,8 @@ async function proxyFor(t, secure = false) {
     upstream.on('error', () => socket.destroy());
     socket.on('error', () => upstream.destroy());
     socket.on('close', () => upstream.destroy());
-    upstream.on('close', () => socket.destroy());
+    // A normal close can precede the last buffered writes to the client.
+    upstream.on('close', () => socket.end());
   });
   const port = await listen(t, server);
   return { url: `${secure ? 'https' : 'http'}://127.0.0.1:${port}`, calls };
